@@ -1,0 +1,7 @@
+# The loader uses content hashes and byte counts. Keep checkouts identical on Windows.
+*.html text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.md text eol=lf
+*.py text eol=lf
+/assets/* -text
