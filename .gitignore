@@ -1,0 +1,13 @@
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.env
+.env.*
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+playwright-report/
+test-results/
+*.log
