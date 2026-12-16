@@ -3015,6 +3015,53 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #gym #gymFrame{position:absolute;inset:0;width:100%;height:100%;z-index:-3;pointer-events:none;background:#101324}
 #gym.gymLite:before{content:"";position:absolute;inset:0;pointer-events:none;background:inherit;z-index:-2}
 #gym.gymWaiting:after{content:"Открываем зал…";font:650 clamp(16px,3vh,28px) Onest,sans-serif;position:absolute;left:0;right:0;top:43%;text-align:center;padding:12px;background:#101324dd;pointer-events:none;z-index:-1}
+/* Workout dialogue sits at the edge of the shot, outside the action. */
+#gym #workScene{position:absolute;inset:0;width:100%;height:100%;z-index:-3;touch-action:manipulation}
+#gym.closeUp:before,#gym:not(.gymLite):before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-2;background:linear-gradient(#06081b94,transparent 23%,transparent 60%,#070915d1)}
+#gym.closeUp.gymWaiting:after{display:none}
+#gym #gymConsole{background:none;border:0;box-shadow:none;padding:0;text-shadow:0 2px 6px #050613,0 0 16px #050613}
+#gym.closeUp:not([data-phase=done]) #gymConsole{display:flex;flex-direction:column;align-items:flex-start;gap:12px;left:var(--pad);transform:none;width:min(34vw,460px);bottom:max(8vh,env(safe-area-inset-bottom))}
+#gym.closeUp:before{background:linear-gradient(90deg,#090919cb,transparent 55%),linear-gradient(180deg,#0b0c1a8c,transparent 22%)}
+#workChoices{display:flex;flex-direction:column;align-items:stretch;max-width:100%}
+#workChoices:empty{display:none}
+#workChoices button{counter-increment:pick;display:flex;align-items:center;gap:.8em;width:100%;text-align:left;color:#fff;text-shadow:inherit;font:620 clamp(16px,2.4vh,24px)/1.13 Onest,sans-serif;min-height:48px;padding:.4em .5em .4em 0;letter-spacing:0;border:0;border-radius:0;background:none;box-shadow:none;touch-action:manipulation}
+#workChoices button:before{content:counter(pick);display:grid;place-items:center;flex:none;width:1.75em;height:1.75em;border:1px solid currentColor;border-radius:50%;font:700 .8em Onest,sans-serif;color:var(--gold)}
+#workChoices button:only-child:before{content:"›";font-size:1em;width:1.4em;height:1.4em}
+#workChoices button:is(:hover,:focus-visible),#gym.inZone #workChoices button{color:var(--gold);outline:none}
+#workChoices button:is(:focus-visible,:hover):before,#gym.inZone #workChoices button:before{color:#19141c;background:var(--gold);border-color:var(--gold);text-shadow:none}
+#gym[data-phase=spot] #workChoices button:before{color:#19141c;background:var(--gold);text-shadow:none}
+#gym[data-phase=spot] #gymProgress{transition:none}
+#gym.closeUp #gymTrack{height:2px}
+#gym.closeUp #gymMenu button{background:#0b0d1b73}
+@media(max-aspect-ratio:1/1){
+ #gym.closeUp:before{background:linear-gradient(180deg,#07091b94,transparent 21%,transparent 52%,#080816d4 76%,#080816ed)}
+ #gym.closeUp:not([data-phase=done]) #gymConsole{width:calc(100% - var(--pad)*2);bottom:max(4vh,env(safe-area-inset-bottom));gap:7px}
+ #workChoices button{min-height:44px}
+}
+@media(max-height:600px){
+ #workChoices button{font-size:15px;min-height:40px;padding-block:4px}
+ #gym.closeUp:not([data-phase=done]) #gymConsole{gap:4px;bottom:max(2vh,env(safe-area-inset-bottom))}
+}
+@media(max-height:450px) and (min-aspect-ratio:1/1){
+ #gym.closeUp:not([data-phase=done]) #gymConsole{width:38vw}
+ #gym.closeUp #gymWho{font-size:12px}
+ #gym.closeUp #gymText{font-size:13px}
+ #workChoices button{min-height:36px;font-size:14px}
+}
+#gym:focus{outline:none}
+#gym[data-phase=mix] #workScene{touch-action:none;cursor:grab}
+#gym[data-phase=mix] #workChoices button:before{content:"↔"}
+#workLift{position:absolute;inset:0;z-index:2;--door:1;pointer-events:none}
+#workLift:before,#workLift:after{content:"";position:absolute;top:0;bottom:0;width:50.1%;background:repeating-linear-gradient(#ffffff04 0 1px,#0000 1px 3px),linear-gradient(112deg,#161725,#514e56 30%,#272736 52%,#45404c 71%,#181924);box-shadow:inset -2px 0 #12101b,inset -4px 0 #ffe6b645,inset 0 6vh 8vh -8vh #ffc362;transform:translateX(calc(-100% * var(--door)))}
+#workLift:after{right:0;transform:scaleX(-1) translateX(calc(-100% * var(--door)))}
+#workLift span{position:absolute;left:50%;top:40%;z-index:1;transform:translate(-50%,-50%);padding:.26em .6em;border-radius:.2em;color:#ffdf73;background:#0e0e19;font:600 clamp(32px,7vh,65px) Unbounded,Onest,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #0807188c,inset 0 1px 1px #ffdc8599;text-shadow:0 0 14px #ffa30077;opacity:calc(1 - var(--door))}
+#workLift span:before{content:"↓";margin-right:.45em}
+#gym[data-phase=spot] #workChoices button:before{content:"!";outline:3px solid transparent;box-shadow:0 0 0 2px #11111d,0 0 12px #f7bb138c}
+#gym[data-phase=spot] #workChoices button{position:relative;padding-left:6px}
+#gym[data-phase=spot] #workChoices button:after{content:"";position:absolute;left:1px;width:calc(1.4em + 12px);height:calc(1.4em + 12px);border-radius:50%;background:conic-gradient(var(--gold) calc(var(--spot,1)*1turn),#fff3 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));pointer-events:none}
+@media(prefers-reduced-motion:reduce){#gymProgress{transition:none}}
+
+
 #gymCity{padding-right:10px;border-right:1px solid #fff6;color:#fff}
 #chooser .officeMap .roomEntry:is(#gymMap,#gymMoscow){flex:0 0 auto;min-height:46px;display:flex;align-items:center;gap:11px;padding:10px 12px;text-align:left;font-size:clamp(15px,1.3vw,18px);font-weight:700;color:#fff9ef;border:1px solid #ffdc8463;background:linear-gradient(107deg,#242237,#393156);text-shadow:none}
 #chooser .officeMap #gymMoscow.roomEntry{background:linear-gradient(107deg,#113333,#16504d)}
@@ -3650,6 +3697,7 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 
 </style>
 <link rel="stylesheet" href="./assets/floors-fac8235f0849cc.css">
+<script src="./assets/training-7ab8b320846028.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
 <script src="./assets/floors-39c11fd6368747.js"></script>
 </head><body>
@@ -5366,7 +5414,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 })();
 
 window.canPlay3D = () => {
-  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
+  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
   try {return !!document.querySelector('#office').getContext('webgl2',
     {alpha:true,antialias:false,depth:true,stencil:false,powerPreference:'high-performance'});}
@@ -5375,7 +5423,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-13f6555dff3482.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-e9dc1e9bb40ac2.js';
  document.head.append(startLink);
 }
 
@@ -5530,9 +5578,11 @@ window.iskraMenu = function(library){
  <button id="gymJoin">В зал с Павлом</button>
  <button id="gymLater" aria-label="Позже">×</button>
 </aside>
-<section id="gym" role="dialog" aria-modal="true" aria-labelledby="gymHeading" hidden>
+<section id="gym" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="gymHeading" hidden>
+ <canvas id="workScene" aria-hidden="true" hidden></canvas>
  <div id="gymCurtain"></div>
  <div id="gymBoard">
+  <div id="workLift" hidden aria-hidden="true"><span>17</span></div>
   <div class="gymHeader">
    <div class="gymLabel">
     <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 10h3V6h3V3h4v7h8V3h4v3h3v4h3v4h-3v4h-3v3h-4v-7h-8v7H8v-3H5v-4H2z"/></svg>
@@ -5544,6 +5594,7 @@ window.iskraMenu = function(library){
   <div id="gymConsole">
    <div id="gymMessage" aria-live="polite" aria-atomic="true"><b id="gymWho"></b><span id="gymText"></span></div>
    <div id="gymGauge" hidden aria-hidden="true"><i id="gymZone"></i><i id="gymPin"></i></div>
+   <div id="workChoices" role="group" aria-label="Действия"></div>
    <button id="gymAct" aria-describedby="gymMessage"><span id="gymAction"></span><kbd id="gymKey">Пробел</kbd></button>
   </div>
   <div id="gymCounter"></div>
@@ -5554,7 +5605,7 @@ window.iskraMenu = function(library){
  </div>
  <div id="gymRest" hidden>
   <strong>Передышка</strong>
-  <span>Завершённые повторы сохранены</span>
+  <span>Сборы и повторы сохраняются автоматически</span>
   <button class="gold" id="gymResume">Продолжить</button>
  </div>
 </section>
@@ -7364,303 +7415,12 @@ window.iskraLiteTraining=function({main,ring,partyView}){
       leave(){mix.width=mix.height=canvas.width=canvas.height=1;for(const key in sheets)delete sheets[key];waiting(false)}
     };
   }
-      const gymQuest=(()=>{
-      const locker="iskra.gym.round.1";
-      const drinks=[
-        ["Протеин","Искра","Паш, мы в зал на пять минут. Зачем ты взял чемодан?"],
-        ["Предтрен","Павел","Протеин есть. Теперь предтрен. Я от одного названия уже ответил на три письма."],
-        ["Аминокислоты","Искра","Аминокислоты? Ты же сказал, что в чемодане осталась только форма."],
-        ["BCAA","Павел","Так и есть. BCAA — те же аминокислоты, только в английской форме."],
-        ["Креатин","Искра","Креатин тоже твой? Я на всякий случай проверила, нет ли на дне второго Павла."]
-      ];
-      const stations=[
-        ["curl","Сгибания с гантелями",3,1.04,.65,"Начнём с гантелей. Ты считай, а я буду делать вид, что мне легко."],
-        ["press","Жим от груди",3,1.24,.70,"Искра, пострахуй. Только не облизывай мне ухо, я сразу теряю концентрацию."],
-        ["squat","Присед со штангой",3,1.39,.73,"Если внизу мне понравится, напомни, что у нас ещё корпоратив."],
-        ["split","Болгарские выпады",4,1.16,.75,"Два на каждую ногу. Тебе повезло, что сегодня тренируюсь я."]
-      ];
-      const banter=[
-        ["Раз!","Два. Дышим!","Гантели на место!"],
-        ["Есть контакт!","Ещё один!","Скамья свободна!"],
-        ["Встал!","Ещё присед!","Все три!"],
-        ["Ещё один!","Смена ноги!","Последний!","Финиш!"]
-      ];
-      const state={mode:"sip",t:0,side:1,item:0,hop:0};
-      const root=x("gym"),act=x("gymAct"),meter=x("gymGauge"),pin=x("gymPin");
-      let moscow=false,room=null,source="play",phase="off",stage=-1,rep=0,perfect=0,seq=0,miss=0,
-        paid=!!zi.gymMedal,prior=load(),owner=null,paused=false,offerTime=0,early=false,
-        elapsed=0,rise=0,level=0,target=.66,ok=false,prize=false,fx=0;
-      function load(){
-        try{
-          const saved=JSON.parse(localStorage.getItem(locker));
-          if(saved && Number.isInteger(saved.seq)&&saved.seq>=0&&saved.seq<=18)
-            return {seq:saved.seq,perfect:Number.isInteger(saved.perfect)?Math.min(Math.max(0,saved.perfect),Math.max(0,saved.seq-5)):0};
-        }catch{}
-        return {seq:0,perfect:0};
-      }
-      function persist(){
-        prior={seq,perfect};
-        try{localStorage.setItem(locker,JSON.stringify(prior));}catch{}
-      }
-      function label(){
-        return prior.seq===18?"Повторить тренировку":prior.seq?"Продолжить тренировку":"В зал с Павлом";
-      }
-      function refresh(){
-        const title=prior.seq===18?"Зал · Ещё раз":prior.seq?"Зал · Продолжить":"Тренажёрный зал";
-        x("gymMoscow").textContent=x("gymMap").textContent=title;
-        x("gymTalk").textContent=label();
-        x("gymMoscow").disabled=x("gymMap").disabled=false;
-      }
-      function progress(){
-        const value=seq<=5&&stage<0?seq:Math.max(0,seq-5);
-        const max=stage<0?5:13;
-        x("gymStatus").textContent=stage<0?"Сумка Павла  ·  "+value+" / 5":stage>=4?"Квест пройден":"Зал  /  "+(stage+1)+" из 4";
-        x("gymProgress").style.transform="scaleX("+(value/max)+")";
-      }
-      function say(speaker,line){
-        x("gymWho").textContent=speaker;
-        x("gymText").textContent=line;
-      }
-      function control(caption,key=true){
-        x("gymAction").textContent=caption;
-        x("gymKey").hidden=Bi||!key;
-      }
-      function lower(caption,disable=false){
-        act.disabled=disable;control(caption,!disable);
-        root.classList.toggle("isWorking",false);
-        meter.hidden=true;
-      }
-      function change(name){
-        phase=name;elapsed=0;owner=null;early=false;
-      }
-      function cut(){
-        if(!window.iskraDisco?.calm)x("gymCurtain").animate?.([{opacity:.68},{opacity:0}],{duration:230,easing:"ease-out"});
-      }
-      function prep(){
-        change("bag");state.mode="sip";state.item=seq;state.t=0;stage=-1;
-        const [drink,who,line]=drinks[seq];
-        x("gymHeading").textContent=seq?"Ещё одна банка":"Пять минут в зале";
-        x("gymCounter").textContent="";
-        say(who,moscow&&seq===0?"Паш, мы спустились на второй этаж. Почему у тебя чемодан, как на рейс в Питер?":line);
-        lower("Дать "+(seq===3?drink:drink.toLowerCase()));
-        progress();
-      }
-      function station(){
-        stage=seq<8?0:seq<11?1:seq<14?2:3;
-        rep=seq-[5,8,11,14][stage];
-        const [mode,title,count,,,line]=stations[stage];
-        state.mode=mode;state.t=0;state.side=rep<2||stage!==3?1:-1;
-        miss=0;change("intro");cut();
-        x("gymHeading").textContent=title;
-        x("gymCounter").textContent=rep+" / "+count;
-        say("Павел",stage===0&&rep===0?"Пять шейкеров — правую руку размял. Теперь гантели. Искра, считай повторы!":line);
-        lower(rep?"Продолжить":"К подходу");
-        progress();
-      }
-      function stance(){
-        return stage===3?(rep<2?"Первая нога":"Другая нога"):"Повтор "+(rep+1)+" из "+stations[stage][2];
-      }
-      function ready(){
-        change("ready");level=0;state.t=0;
-        state.side=stage===3&&rep>=2?-1:1;
-        root.classList.add("isWorking");meter.hidden=false;
-        root.classList.remove("inZone","tooSoon");
-        act.disabled=false;
-        target=Math.max(.46,stations[stage][4]-.10*Math.min(miss,3));
-        x("gymZone").style.left=(100*target)+"%";
-        x("gymZone").style.setProperty("--perfect",(13/(1-target))+"%");
-        pin.style.left="0%";
-        say(stance(),miss?"Попробуй ещё раз. Отпусти в жёлтой зоне.":"Зажми и отпусти в жёлтой зоне.");
-        control("Удерживать");
-        x("gymCounter").textContent=rep+" / "+stations[stage][2];
-        progress();
-      }
-      function finish(){
-        change("done");stage=4;state.mode="idle";state.t=0;state.hop=0;
-        prize=!paid&&!zi.gymMedal;
-        if(prize){zi.gymMedal=1;paid=true;oa(500,13);}
-        seq=18;persist();refresh();progress();cut();
-        x("gymHeading").textContent="Железные рога";
-        x("gymCounter").textContent=prize?"+500 ₽":"13 / 13";
-        say("Павел",moscow?"Искра, нажми за меня кнопку лифта. Ещё один жим я сегодня не вывезу.":"У меня завтра в календаре день ног. Передвинь его мышкой, пожалуйста. Я уже не могу.");
-        x("gymStatus").textContent="13 / 13  ·  Идеальных "+perfect;
-        lower("Вернуться");
-        Yt("clear");fx=.52;
-      }
-      function checkpoint(){
-        // A held repetition counts only when the weights are back at rest.
-        if(ok){
-          rep++;seq++;miss=0;if(rise>=.87)perfect++;
-          persist();progress();
-          x("gymCounter").textContent=rep+" / "+stations[stage][2];
-          if(seq===18){finish();return;}
-          if(rep===stations[stage][2]){
-            change("next");
-            say("Подход выполнен",stations[stage+1][5]);
-            lower("Дальше");Yt("gold");return;
-          }
-          if(stage===3&&rep===2){
-            change("switch");say("Искра","Теперь меняем ногу. Нет, Паш, у меня запасных нет.");
-            lower("Сменить ногу");Yt("gold");return;
-          }
-        }
-        ready();
-      }
-      function closeOffer(){
-        offerTime=0;x("gymInvite").hidden=true;
-      }
-      function invite(){
-        if(!paid){offerTime=11;x("gymInvite").hidden=false;x("gymJoin").textContent=label();}
-      }
-      function open(city){
-        if(!["lift","play","home","win"].includes(p))return;
-        const from=p==="lift"?Y4:p;
-        if(!["play","home","win"].includes(from))return;
-        source=from;closeOffer();Vr();pe();
-        // No change of floor, career save or side-job clock.
-        moscow=typeof city==="boolean"?city:true;
-        room??=makeTrainingRoom(moscow);room.enter(moscow);
-        x("gymCity").textContent=moscow?"Москва":"Петербург";
-        be("gym");root.hidden=false;x("gymBoard").hidden=x("gymPause").hidden=false;
-        x("gymRest").hidden=true;
-        paused=false;state.hop=fx=0;state.side=1;
-        if(prior.seq===18){seq=0;perfect=0;}
-        else {seq=prior.seq;perfect=prior.perfect;}
-        document.body.classList.add("isTraining");
-        if(seq<5)prep();else station();
-        Ie=performance.now();act.focus({preventScroll:true});
-      }
-      function exit(){
-        if(p!=="gym")return;
-        change("off");paused=false;root.hidden=true;x("gymRest").hidden=true;
-        room.leave();document.body.classList.remove("isTraining");
-        refresh();be(source);Ie=performance.now();
-        if(source==="play"){Xi(0,true);de(seq===18?"Железные рога · Тренировка завершена":"Продолжить можно на карте или у Павла",2.8);}
-        f0(0);
-      }
-      function pause(value=true){
-        if(p!=="gym"||value===paused)return;
-        if(value&&phase==="charge")ready();
-        paused=value;owner=null;x("gymRest").hidden=!value;
-        x("gymBoard").hidden=value;x("gymPause").hidden=value;
-        (value?x("gymResume"):act).focus({preventScroll:true});Ie=performance.now();
-      }
-      function down(who){
-        if(p!=="gym"||paused||owner!==null||act.disabled)return;
-        Vr();
-        switch(phase){
-          case "bag":change("drink");lower("Павел пьёт…",true);Yt("click");break;
-          case "intro":ready();Yt("click");break;
-          case "ready":
-            change("charge");owner=who;level=0;control("Держи…",false);Yt("move");break;
-          case "charge":release();break;
-          case "next":station();ready();Yt("click");break;
-          case "switch":cut();ready();break;
-          case "done":exit();break;
-        }
-      }
-      function release(){
-        if(phase!=="charge")return;
-        ok=level>=target;
-        rise=level;
-        change("return");
-        if(ok){
-          say(rise>=.87?"Идеально!":"Зачёт!",banter[stage][rep]);
-          control("+1",false);Yt("gift",rep+1);fx=.35;
-        }else{
-          miss++;
-          say("Ещё раз",level<.1?"Ориентир — жёлтая зона.":"Почти! Лови жёлтую зону.");
-          control("Ещё раз",false);Yt("land");root.classList.add("tooSoon");
-        }
-        act.disabled=true;
-      }
-      function up(who){
-        if(phase!=="charge"||who!==owner)return;
-        if(elapsed<.18){
-          early=true;owner=null;control("Стоп",false);say(stance(),"Нажми ещё раз в жёлтой зоне.");
-        }else release();
-      }
-      function tick(dt){
-        if(paused)return;
-        const prev=elapsed;elapsed+=dt;
-        if(phase==="drink"){
-          state.t=Math.min(1,elapsed/1.52);
-          if(prev<.62&&elapsed>=.62)Yt("sip");
-          if(state.t>=1){
-            seq++;persist();
-            if(seq===5){station();Yt("gold");}
-            else prep();
-          }
-        }else if(phase==="charge"){
-          const at=elapsed/stations[stage][3];
-          level=Math.max(0,1-Math.abs(1-at));
-          state.t=N0(level/target);
-          pin.style.left=(level*100)+"%";
-          if(root.classList.contains("inZone")!==(level>=target)){
-            root.classList.toggle("inZone",level>=target);
-            if(level>=target){Yt("callButton");control(early?"Стоп!":"Отпусти!",false);}
-            else control(early?"Стоп":"Держи…",false);
-          }
-          if(at>=2)release();
-        }else if(phase==="return"){
-          const span=ok?.54:.41;
-          state.t=N0(rise/target)*(1-N0(elapsed/span));
-          if(elapsed>=span)checkpoint();
-        }
-        fx=Math.max(0,fx-dt);
-        state.hop=fx>0?Math.sin(Math.PI*Math.min(1,fx/.35)):0;
-        room.render(state,dt);
-      }
-      act.onpointerdown=ev=>{
-        if(ev.button>0||!ev.isPrimary&&ev.isPrimary!==undefined||p!=="gym")return;
-        ev.preventDefault();act.setPointerCapture?.(ev.pointerId);down(ev.pointerId);
-      };
-      act.onpointerup=ev=>up(ev.pointerId);
-      act.onpointercancel=act.onlostpointercapture=ev=>{if(owner===ev.pointerId&&phase==="charge")ready()};
-      act.onclick=ev=>{if(!ev.detail){down("assist");up("assist")}};
-      act.oncontextmenu=ev=>ev.preventDefault();
-      x("gymPause").onclick=()=>pause(true);
-      x("gymResume").onclick=()=>pause(false);
-      x("gymExit").onclick=exit;
-      x("gymTalk").onclick=()=>{if(p==="chat"&&is?.id===23)Vl(open)};
-      x("gymMap").onclick=()=>{if(p==="lift")open(false)};
-      x("gymMoscow").onclick=()=>{if(p==="lift")open(true)};
-      x("gymJoin").onclick=()=>{if(p==="play"&&kt===2&&offerTime)open(false)};
-      x("gymLater").onclick=closeOffer;
-      document.addEventListener("visibilitychange",()=>{if(document.hidden)pause(true)});
-      window.addEventListener("blur",()=>pause(true));
-      window.addEventListener("keydown",ev=>{
-        if(p!=="gym"||ev.ctrlKey||ev.altKey||ev.metaKey)return;
-        ev.stopImmediatePropagation();
-        if(ev.code==="Tab"){
-          ev.preventDefault();
-          const buttons=paused?[x("gymResume"),x("gymExit")]:[act,x("gymPause"),x("gymExit")].filter(btn=>!btn.disabled);
-          const n=buttons.indexOf(document.activeElement);
-          buttons[(n+(ev.shiftKey?-1:1)+buttons.length)%buttons.length].focus({preventScroll:true});return;
-        }
-        if(["KeyP","Escape"].includes(ev.code)){
-          ev.preventDefault();if(!ev.repeat)pause(!paused);return;
-        }
-        if(!["KeyE","Enter","NumpadEnter","Space"].includes(ev.code))return;
-        ev.preventDefault();if(ev.repeat)return;
-        if(paused){if(ev.target===x("gymExit"))exit();else pause(false);return;}
-        if(ev.target===x("gymExit")||ev.target===x("gymPause")){ev.target.click();return;}
-        down(ev.code);
-      },true);
-      window.addEventListener("keyup",ev=>{
-        if(p==="gym"&&["KeyE","Enter","Space","NumpadEnter"].includes(ev.code)){
-          ev.preventDefault();ev.stopImmediatePropagation();up(ev.code);
-        }
-      },true);
-      function updateOffer(dt){
-        if(!offerTime)return;
-        offerTime-=dt;
-        if(offerTime<=0||kt!==2||p!=="play")closeOffer();
-      }
-      return {open,tick,exit,refresh,invite,updateOffer,state,get moscow(){return moscow},get phase(){return phase},get progress(){return seq},
-        
-      };
-    })();
+      const gymQuest=window.iskraTraining({
+        x, Bi, N0, zi, oa, Yt, Vr, pe, be, Xi, de, f0, makeTrainingRoom,
+        get mode(){return p}, get from(){return Y4}, get floor(){return kt},
+        get contact(){return is}, resetClock(){Ie=performance.now()},
+        inMoscow:()=>true
+      });
 
   return gymQuest;
 };
@@ -10332,7 +10092,7 @@ window.iskraStartLite = function(){
   if(window.iskraSRE)button('Дежурство с Машей',()=>visitMasha(false),'',stories);
   if(liteGym)button('В зал с Павлом',()=>{
     show('desk','ИСКРА    /    СПОРТ','В зал с Павлом','В каком городе тренируемся? Прогресс общий для двух залов.','liteHome');
-    button('Москва · 2 этаж',()=>liteGym.open(true));
+    button('Москва · 17 → 2 этаж',()=>liteGym.open(true));
     button('Санкт-Петербург',()=>liteGym.open(false),'outline');
     button('В меню',intro,'quiet',sub);
   },'',extras);
@@ -10340,7 +10100,7 @@ window.iskraStartLite = function(){
   const resetShift=button('С начала',()=>{
     if(state.step===8||confirm('Начать короткую смену заново?'))startShort();
   },'',settings);
-  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
+  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
   function startShort(){
     window.iskraFilm.reset();state=empty();state.step=1;persist();playTune();movie('arrival','intro',render);
   }
@@ -10621,7 +10381,7 @@ window.iskraStartLite = function(){
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   if(['#floor3','#dolyame'].includes(location.hash)){intro();visitFloor(location.hash==='#floor3'?3:4,false);return;}
   if(location.hash==='#lena'&&window.iskraLena){intro();lenaLite();return;}
-  if((location.hash==='#gym'||location.hash==='#gym-msk')&&liteGym){intro();liteGym.open(location.hash==='#gym-msk');return;}
+  if(['#pavel','#gym','#gym-msk'].includes(location.hash)&&liteGym){intro();liteGym.open(location.hash!=='#gym');return;}
   intro();
 };
 
@@ -10635,7 +10395,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-13f6555dff3482.js',bytes:4824717};
+ const engine={url:'./assets/iskra-e9dc1e9bb40ac2.js',bytes:4809589};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
@@ -10791,7 +10551,7 @@ window.iskraStartLite = function(){
   return result;
  }
  window.iskraTicketPhoto=manifest.find(item=>item.id==='portrait')?.url;
- if (location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
+ if (location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
  // A mode change reloads the page after changing the hash. Ignore late
  // completions from the old page, even if the 3D startup was already queued.
  window.addEventListener('hashchange',()=>{
