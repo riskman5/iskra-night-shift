@@ -1,0 +1,536 @@
+/* Moscow annex: shared walk, counter and team interactions in 3D and short shifts. */
+(()=>{
+'use strict';
+const dishes=[
+  {id:'soup',name:'Тыквенный суп',price:180}, {id:'pasta',name:'Паста',price:290},
+  {id:'cakes',name:'Сырники',price:210}, {id:'salad',name:'Салат',price:160}
+];
+const methods=[['card','Картой'],['face','Лицом'],['ring','Кольцом'],['blue','По Bluetooth'],['sticker','Стикером']];
+const price=n=>n.toLocaleString('ru-RU')+' ₽';
+const amount=mask=>dishes.reduce((s,d,i)=>s+(mask&(1<<i)?d.price:0),0);
+const itinerary=['tray','fork','salad','soup','pasta','cakes','till'];
+const pi=Math.PI;
+const stations={
+  lift:['Лифт',0,18.3,pi], drinkit:['Дринкит',-.58,10.55,1.30,-.10],
+  tennis:['Настольный теннис',-1.08,5.04,-1.22,-.22],
+  tray:['Подносы',-2.75,-5.59,0,-.325], fork:['Столовые приборы',-5.48,-8.6,pi/2,-.345],
+  salad:['Салат',-5.50,-12.8,pi/2,-.275], soup:['Тыквенный суп',-1.9,-16.56,pi,-.295],
+  pasta:['Паста',2.1,-16.56,pi,-.295], cakes:['Сырники',5.50,-12,-pi/2,-.295],
+  till:['Касса',5.88,-8.1,-pi/2,-.14], table:['Столик у окна',6.82,-10.25,1.31,-.42],
+  lift4:['Лифт',0,7.25,pi], mira:['Мира · Дизайн',-1.57,2.1,-pi/2,-.045],
+  lev:['Лев · Разработка',1.57,2.1,pi/2,-.045], asya:['Ася · Продукт',0,-2.8,0,-.04],
+  studio:['Мастерская',-5,-2.25,0,-.25]
+};
+const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio']};
+const input=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const point=k=>({x:stations[k][1],z:stations[k][2]});
+const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+function free(f,x,z){
+  if(f===3){
+    if(z>19.47||z< -18.3||Math.abs(x)>6.99)return false;
+    if(z> -2.46 && (x< -2.22||x>3.55||(x>1&&z<14.5&&z>5.5)))return false;
+    return !(Math.abs(x)<4.68&&z< -6.31&&z> -15.68);
+  }
+  return Math.abs(x)<6.65&&Math.abs(z)<8.38&&
+    !(Math.abs(x)>2.58&&z>.5&&z<3.53)&&!(x< -2.5&&z< -3.48&&z> -7.5)&&
+    !(Math.abs(x)<.57&&Math.abs(z+5.7)<.68);
+}
+// Shortest visible paths around the serving island and desks. Manual movement
+// uses the same obstacles so it can interrupt a walk anywhere along the way.
+function path(f,start,end){
+  const corners=f===3?[[-2.08,-2.75],[.55,5.15],[.7,14.8],[3.4,-2.75],[-4.92,-6.06],[4.92,-6.06],
+    [-4.92,-15.92],[4.92,-15.92]]:[[-2.35,3.8],[2.35,3.8],[-2.35,.2],[2.35,.2],[-2.32,-3.22],[-2.32,-7.72],[-.8,-4.8],[.8,-4.8],[-.8,-6.6],[.8,-6.6]];
+  const nodes=[start,...corners.map(([x,z])=>({x,z})),end];
+  const visible=(a,b)=>{
+    const steps=Math.ceil(dist(a,b)*12);
+    for(let i=1;i<steps;i++)if(!free(f,a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false;
+    return true;
+  };
+  const costs=nodes.map(()=>Infinity),prev=[],visited=new Set();costs[0]=0;
+  while(visited.size<nodes.length){
+    let u=-1;
+    nodes.forEach((v,j)=>{if(!visited.has(j)&&(u<0||costs[j]<costs[u]))u=j});
+    if(!isFinite(costs[u]))return null;
+    if(u===nodes.length-1){
+      const route=[];
+      while(u){route.unshift(nodes[u]);u=prev[u]}
+      return route;
+    }
+    visited.add(u);
+    nodes.forEach((v,j)=>{
+      const d=costs[u]+dist(nodes[u],v);
+      if(!visited.has(j)&&d<costs[j]&&visible(nodes[u],v)){prev[j]=u;costs[j]=d}
+    });
+  }
+}
+let active=false;
+const scripts=new Map();
+function load(src){
+  if(!scripts.has(src))scripts.set(src,new Promise((resolve,reject)=>{
+    const el=document.createElement('script');el.src=src;el.onload=resolve;
+    el.onerror=()=>{scripts.delete(src);el.remove();reject(new Error(src))};
+    document.head.append(el);
+  }));
+  return scripts.get(src);
+}
+function open(opts={}){
+  if(active||window.night25.active||window.iskraDuel?.active)return;
+  const files=window.iskraFloorFiles;
+  active=true;
+  const origin=document.activeElement, dlg=document.createElement('dialog');
+  dlg.id='floors';dlg.setAttribute('aria-label','Москва · Третий и четвёртый этажи');
+  dlg.innerHTML=`
+    <canvas id="floorWorld" aria-hidden="true"></canvas>
+    <div class="sfVeil"></div>
+    <header>
+      <button id="floorNav" aria-label="Маршруты по этажу"><span id="floorNumber"></span><span id="floorPlace"></span> <i>⌄</i></button>
+      <button id="floorLift">Лифт <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3v18m-5-13 5-5 5 5m5 13V3m-5 13 5 5 5-5"/></svg></button>
+      <button id="floorExit" aria-label="Выйти с этажа" title="Выйти с этажа">×</button>
+    </header>
+    <div id="floorHint"></div>
+    <div id="floorTray" hidden><div id="floorFood">
+      <span id="floorPlates"></span>
+      <svg id="floorCutlery" viewBox="0 0 42 72" aria-label="Приборы" role="img">
+        <path d="M5 4v17q6 9 12 0V4m-6 0v19M11 25v41M32 25v41" stroke="currentColor" fill="none" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="32" cy="16" rx="8" ry="14" fill="currentColor"/>
+      </svg></div><span id="floorCost"></span></div>
+    <div id="floorStick" aria-label="Джойстик движения"><b></b></div>
+    <section id="floorTasks">
+      <small id="floorCue"></small>
+      <div id="floorActions">
+        <button id="floorAct"></button>
+        <button id="floorGo"></button>
+      </div>
+    </section>
+    <div id="floorCaption" class="sceneCaption"><section id="floorReply" hidden><small></small><p aria-live="polite"></p><div></div></section></div>
+    <div id="floorLoading" role="status">Лифт поднимается…</div>`;
+  const el=id=>dlg.querySelector('#floor'+id);
+  const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const keys=new Set(),p={x:0,z:0,y:1.62,yaw:0,pitch:0};
+  const trial=!opts.wallet;
+  let cash=2000,tickets=0;
+  const wallet=opts.wallet||{
+    balance:()=>cash,
+    pay(mask){const total=amount(mask);if(cash<total)return false;
+      cash-=total;return {total,balance:cash,number:++tickets}},
+    finishMeal(){cash+=50;return true}
+  };
+  const project={design:'',tested:false,launched:false};
+  let view=null,dirty=true,frame=0,last=0,painted=0,closed=false,ready=false,nested=false;
+  let floor=opts.floor===4?4:3,here='',route=null,order=opts.order;
+  let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
+  let joystick=null,look=null,axisX=0,axisY=0;
+  function refresh(){dirty=true}
+  function stop(){
+    keys.clear();joystick=look=null;axisX=axisY=0;
+    el('Stick').firstChild.style.transform='';
+    route=null;
+  }
+  function pause(){
+    stop();
+    if(ready)update(true);
+  }
+  function close(){
+    if(closed)return;
+    closed=true;active=false;stop();cancelAnimationFrame(frame);
+    window.removeEventListener('keydown',down,true);
+    window.removeEventListener('keyup',up,true);
+    window.removeEventListener('blur',pause);
+    window.removeEventListener('resize',resize);
+    dlg.close();dlg.remove();view?.dispose();
+    window.dispatchEvent(new Event('iskra:duelclose'));
+    if(origin?.isConnected)origin.focus({preventScroll:true});
+    opts.onClose?.();
+  }
+  function say(name,line,items,kind=''){
+    stop();dlg.dataset.mode='reply';reply.hidden=false;reply.className=kind;
+    reply.querySelector('small').textContent=name;
+    reply.querySelector('p').textContent=line;
+    const list=reply.querySelector('div');list.replaceChildren();
+    choices=items.filter(Boolean).map(([label,fn],i)=>{
+      const btn=document.createElement('button');btn.type='button';btn.dataset.key=i+1;
+      btn.textContent=label;
+      btn.onclick=()=>{if(!closed&&choices[i]===btn){resume();fn()}};
+      list.append(btn);return btn;
+    });
+    if(kind==='sfPay'){
+      const change=document.createElement('button');change.id='floorBack';
+      change.textContent='Изменить заказ';change.onclick=foodMenu;list.append(change);choices.push(change);
+    }
+    reply.scrollTop=0;choices[0]?.focus({preventScroll:true});
+  }
+  function resume(){
+    choices=[];reply.hidden=true;dlg.dataset.mode='walk';
+    dirty=true;update(true);
+  }
+  const back=['Назад',()=>{}];
+  function lift(){
+    say('Москва   /   Лифт','На какой этаж?',[
+      ['3   Столовая и Дринкит',()=>enter(3)],
+      ['4   Долями',()=>enter(4)],
+      [opts.onClose?'Вернуться в офис':'В меню',close]
+    ]);
+  }
+  function navigation(){
+    const to=(label,k)=>[label,()=>walk(k)];
+    if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
+      to('Дринкит','drinkit'),to('Столовая',paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'),
+      tray&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),back
+    ]);
+    else say('Долями   /   4 этаж','К кому заглянем?',[
+      to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
+      to('Ася · продукт','asya'),to('Мастерская','studio'),back
+    ]);
+  }
+  function foodMenu(){
+    say('Столовая','К какой стойке подойти?',[
+      ...dishes.map((d,i)=>[(cart&(1<<i)?'✓ ':'')+d.name+' · '+price(d.price),()=>walk(d.id)]),back
+    ]);
+  }
+  function coffee(studio=false){
+    if(opts.canOrder===false){
+      say('Павел','Сначала разнесём подарки. Потом заглянем за напитками для команды.',[['В столовую',()=>walk('tray')],back]);return;
+    }
+    stop();nested=true;
+    window.night25.open({bridge:true,studio,sound:opts.sound,order,
+      onOrder(value){order=value;opts.onOrder?.(value)},
+      onClose(){nested=false;resume();last=performance.now()},
+      onTennis:opts.onTennis?tennis:undefined,
+      onStudio:()=>{enter(4);walk('studio')},
+      onCanteen:()=>{if(floor!==3)enter(3);walk(paid?'table':tray?'till':'tray')}
+    });
+  }
+  function tennis(){close();opts.onTennis?.()}
+  function projectGoal(){
+    return !project.design?'mira':!project.tested?'lev':!project.launched?'asya':'studio';
+  }
+  function speak(k){
+    if(k==='mira'){
+      const design=v=>()=>{
+        if(v!==project.design){project.design=v;project.tested=project.launched=false}
+        view?.design?.(v,project.launched);dirty=true;
+        say('Мира   /   Дизайнер',v==='Даты платежей'?'Выделила ближайшую дату. Проверим, попадёт ли платёж на каникулы?':'Сумма на первом плане. Проверим, сколько останется после первого платежа?',[
+          ['Пойти к Льву',()=>walk('lev')],['Посмотреть эскиз ещё раз',()=>speak('mira')]
+        ]);
+      };
+      say('Мира   /   Дизайнер','Делаем календарь для Долями. Что показать первым?',[
+        ['Даты платежей',design('Даты платежей')],['Остаток к оплате',design('Остаток к оплате')],back
+      ]);
+    }else if(k==='lev'){
+      if(!project.design)return say('Лев   /   Разработчик','Жду макет от Миры. Поможешь ей выбрать главный показатель?',[
+        ['К Мире',()=>walk('mira')],back
+      ]);
+      const dates=project.design==='Даты платежей';
+      const test=ok=>()=>{
+        if(ok)project.tested=true;
+        say('Лев   /   Разработчик',ok?'Всё сходится! Ася у большого экрана, покажем ей календарь.':
+          dates?'Считаем ровно две недели от 31 декабря.':'Всего четыре части по 200 ₽. Одну уже внесли.',[
+          ok?['Показать Асе',()=>walk('asya')]:['Попробовать ещё раз',()=>speak('lev')],back
+        ]);
+      };
+      say('Лев   /   Разработчик',dates?'Первый платёж 31 декабря. Следующий через две недели. Какая дата на экране?':'Из 800 ₽ внесли первую четверть. Сколько ещё к оплате?',[
+        [dates?'7 января':'600 ₽',test(!dates)],[dates?'14 января':'400 ₽',test(dates)],back
+      ]);
+    }else if(k==='asya'){
+      if(!project.tested)return say('Ася   /   Руководитель продукта','Хочу показать команде новый календарь покупок. Мира делает макет, Лев проверяет расчёты. Выручишь?',[
+        [project.design?'К Льву':'К Мире',()=>walk(projectGoal())],back
+      ]);
+      const focus=project.design==='Даты платежей'?'Следующий платёж 14 января':'Осталось 600 ₽ из 800 ₽';
+      say('Ася   /   Руководитель продукта',project.launched?'Календарь уже на экране. Спасибо, Искра!':'«'+focus+'». Покажем этот вариант команде?',[
+        project.launched?['В мастерскую',()=>walk('studio')]:['Запустить показ',()=>{
+          project.launched=true;view?.design?.(project.design,true);dirty=true;
+          say('Команда Долями',focus+'. Календарь готов к показу!',[
+            ['Зайти в мастерскую',()=>walk('studio')],['К лифту',lift]
+          ]);
+        }],['Изменить макет',()=>walk('mira')],back
+      ]);
+    }else if(order?.picked)coffee(true);
+    else say('Мастерская   /   Долями','Ребята ждут горячие напитки из Дринкита. Принесёшь их — сложим украшение для открытки.',[
+      ['Спуститься за напитками',()=>{enter(3);walk('drinkit')}],back
+    ]);
+  }
+  function updateTray(){
+    el('Tray').hidden=floor!==3||!tray;
+    const food=el('Plates');food.replaceChildren();
+    el('Cutlery').style.display=fork?'block':'none';
+    view?.serve(here==='table'&&paid?cart:0);refresh();
+    if(!tray)return;
+    for(const [i,d] of dishes.entries())if(cart&(1<<i)){
+      const pic=document.createElement('canvas');
+      pic.setAttribute('role','img');pic.setAttribute('aria-label',d.name);pic.title=d.name;
+      window.iskraInteriorKit.drawDish(pic,i);food.append(pic);
+    }
+    el('Cost').textContent=cart?(paid?'Оплачено · ':'')+price(amount(cart)):fork?'Поднос и приборы':'Поднос';
+  }
+  function checkout(){
+    if(!cart)return foodMenu();
+    if(paid)return walk('table');
+    const total=amount(cart);
+    if(wallet.balance()<total)return say('Кассир','На подносе '+price(total)+', а в кошельке '+price(wallet.balance())+'. Что вернём?',[
+      ...dishes.map((d,i)=>(cart&(1<<i))&&['Убрать · '+d.name,()=>{
+        cart&=~(1<<i);updateTray();if(cart)checkout();else walk('salad')
+      }]),back
+    ]);
+    const method=(id,label)=>()=>{
+      if(paid||!cart)return;
+      const receipt=wallet.pay(cart,id);
+      if(!receipt)return checkout();
+      paid=receipt;
+      updateTray();update(true);
+      const detail=trial?'На прогулку осталось '+price(receipt.balance)+'.':'Бонусных забегов с четвёртой жизнью · '+receipt.bonus+'.';
+      say('Чек № '+receipt.number+'   /   '+label,'Оплачено '+price(receipt.total)+'. '+detail,[
+        ['К столику у окна',()=>walk('table')],['Продолжить прогулку',()=>{}]
+      ]);
+    };
+    const sorted=methods.slice().sort(([a],[b])=>Number(b===wallet.preferred)-Number(a===wallet.preferred));
+    say('Касса   /   '+(trial?'Тренировка':'В кошельке')+'   '+price(wallet.balance()),price(total)+'. Как оплатим?',
+      sorted.map(([id,label])=>[label,method(id,label)]),'sfPay');
+  }
+  function eat(){
+    if(!paid)return walk(!tray?'tray':!fork?'fork':cart?'till':'salad');
+    const earned=wallet.finishMeal(paid.number);
+    paid=null;cart=0;tray=fork=false;updateTray();update(true);
+    say('Столик у окна',earned?'Обед в хорошей компании. Кешбэк 50 ₽ уже в кошельке.':'Спасибо за обед!',[
+      ['Заглянуть в Долями',()=>enter(4)],['К лифту',lift],['Остаться на этаже',()=>{}]
+    ]);
+  }
+  function run(){
+    if(!here||route||choices.length||nested||!ready)return;
+    const k=here;
+    if(k.startsWith('lift'))return lift();
+    if(k==='drinkit')return coffee();
+    if(k==='tennis')return tennis();
+    if(floor===4)return speak(k);
+    if(k==='table')return eat();
+    if(paid)return walk('table');
+    if(!tray&&k!=='tray')return walk('tray');
+    if(tray&&!fork&&k!=='fork')return walk('fork');
+    if(k==='tray'){if(tray)return walk('salad');tray=true}
+    else if(k==='fork'){if(fork)return walk('salad');fork=true}
+    else if(k==='till')return checkout();
+    else{
+      const i=dishes.findIndex(d=>d.id===k);
+      if(i<0)return;
+      cart^=1<<i;
+    }
+    updateTray();update(true);
+  }
+  function options(k){
+    if(k.startsWith('lift'))return ['Вызвать лифт',floor===3?(paid?'table':'drinkit'):projectGoal()];
+    if(k==='drinkit')return [order&&!order.picked?'Забрать заказ':'Зайти в Дринкит',paid?'table':!tray?'tray':!fork?'fork':'salad'];
+    if(k==='tennis')return ['Сыграть в теннис','tray'];
+    if(floor===4){
+      const label={mira:'Поговорить с Мирой',lev:'Проверить расчёт со Львом',asya:'Поговорить с Асей',studio:'Войти в мастерскую'};
+      const next=projectGoal();
+      return [label[k],k!==next?next:{mira:'lev',lev:'asya',asya:'studio',studio:'lift4'}[k]];
+    }
+    if(k==='table')return [paid?'Пообедать':cart?'К кассе':'К раздаче',paid?'':'drinkit'];
+    if(paid)return ['Отнести обед к окну',''];
+    if(!tray)return k==='tray'?['Взять поднос','']:['К подносам',''];
+    if(!fork)return k==='fork'?['Взять приборы','']:['К приборам',''];
+    if(k==='till')return [cart?'Выбрать способ оплаты':'Выбрать блюдо',cart?'salad':''];
+    if(k==='tray'||k==='fork')return ['К раздаче',cart?'till':''];
+    const index=dishes.findIndex(d=>d.id===k);
+    const verb=cart&(1<<index)?'Вернуть':'Взять';
+    return [verb+' · '+price(dishes[index].price),itinerary[itinerary.indexOf(k)+1]];
+  }
+  function nearest(){
+    if(route)return '';
+    let closest='',range=1.58;
+    for(const k of names[floor]){
+      if(k==='tennis'&&!opts.onTennis)continue;
+      const d=dist(p,point(k));
+      if(d<range){range=d;closest=k}
+    }
+    return closest;
+  }
+  const toLabel={tray:'К подносам',fork:'К приборам',salad:'К салату',soup:'К супу',pasta:'К пасте',
+    cakes:'К сырникам',till:'К кассе',table:'К столику',drinkit:'К Дринкиту',lev:'К Льву',mira:'К Мире',
+    asya:'К Асе',studio:'В мастерскую',lift4:'К лифту'};
+  function update(force=false){
+    const k=nearest(),location=floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
+    if(k===here&&!force&&el('Place').textContent===location)return;
+    const atRegister=k==='till'&&here!=='till'&&cart&&!paid;
+    here=k;dlg.dataset.station=k;
+    view?.serve(here==='table'&&paid?cart:0);
+    el('Place').textContent=location;
+    el('Number').textContent=floor+' этаж';
+    if(route){
+      cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
+    }
+    const suggested=floor===4?projectGoal():paid?'table':!tray?(p.z>12?'drinkit':'tray'):!fork?'fork':cart?'till':'salad';
+    const [label,next]=k?options(k):['',suggested];
+    goal=next;act.hidden=!label;act.textContent=label;
+    go.hidden=!goal;go.textContent=toLabel[goal]||'';
+    cue.textContent=k?stations[k][0]:floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
+    if(atRegister&&ready&&!choices.length)checkout();
+  }
+  function arrive(k){
+    route=null;
+    Object.assign(p,point(k),{yaw:stations[k][3],pitch:stations[k][4]||0,y:1.62});
+    if(k==='table')p.y=1.34;
+    if(!view)still(k);
+    update(true);refresh();
+  }
+  function walk(k){
+    if(!k||!ready)return;
+    stop();goal=k;
+    if(reduced||!view||dist(p,point(k))<.1)return arrive(k);
+    route=path(floor,p,point(k));
+    if(!route)return arrive(k);
+    update(true);
+  }
+  function still(k){
+    if(k==='asya'&&project.design==='Остаток к оплате')k='remainder';
+    const image=files.still[k]||files.still.lift;
+    dlg.style.backgroundImage='url("'+image+'")';
+  }
+  function enter(n,entry){
+    stop();
+    if(!ready||floor!==n){
+      floor=n;
+      if(view)try{
+        view.make(floor);
+        if(n===4)view.design?.(project.design,project.launched);
+      }catch(err){
+        console.warn('Переход к короткой прогулке',err);
+        view.dispose();view=null;
+      }
+    }
+    canvas.hidden=!view;
+    dlg.dataset.floor=n;dlg.classList.toggle('sfSteps',!view);
+    el('Hint').textContent=view?'WASD · идти      Тяни мышью · осмотр      E · действие':'Выбирай следующую остановку';
+    if(entry==='drinkit')arrive('drinkit');
+    else{
+      Object.assign(p,{x:0,z:n===3?17.95:6.62,y:1.62,yaw:n===3?.16:0,pitch:-.045});
+      if(!view)still(n===3?'lift':'lift4');
+      update(true);
+    }
+    ready=true;updateTray();refresh();
+    if(!act.hidden)act.focus({preventScroll:true});else go.focus({preventScroll:true});
+  }
+  function resize(){view?.fit();refresh()}
+  function down(e){
+    if(nested||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
+    const code=e.code;
+    const digit=Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
+    if(!input.has(code)&&!digit&&!['Escape','Enter','Space','KeyE','KeyJ','KeyL'].includes(code))return;
+    e.stopImmediatePropagation();
+    if((code==='Enter'||code==='Space')&&e.target.closest('button')&&!e.repeat)return;
+    e.preventDefault();
+    if(e.repeat)return;
+    if(code==='Escape'){choices.length?resume():close();return}
+    if(!ready)return;
+    if(choices.length){
+      if(digit)choices[digit-1]?.click();
+      if(code==='ArrowDown'||code==='ArrowUp'){
+        const step=code==='ArrowDown'?1:-1;
+        choices[(choices.indexOf(document.activeElement)+step+choices.length)%choices.length].focus();
+      }
+      return;
+    }
+    if(code==='KeyJ')navigation();
+    else if(code==='KeyL')lift();
+    else if(code==='KeyE'||code==='Enter'||digit===1)(act.hidden?go:act).click();
+    else if(digit===2&&!go.hidden)go.click();
+    else if(input.has(code)&&view){if(route){route=null;update(true)}keys.add(code)}
+  }
+  function up(e){keys.delete(e.code)}
+  function joystickStart(e){
+    if(joystick!==null)return;
+    joystick=e.pointerId;el('Stick').setPointerCapture(e.pointerId);joystickMove(e);
+  }
+  function joystickMove(e){
+    if(e.pointerId!==joystick)return;
+    const r=el('Stick').getBoundingClientRect();
+    const x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
+    const radius=r.width*.31,den=Math.max(radius,Math.hypot(x,y));
+    axisX=x/den;axisY=-y/den;
+    if(route){route=null;update(true)}
+    el('Stick').firstChild.style.transform='translate('+axisX*radius+'px,'+-axisY*radius+'px)';
+  }
+  function releaseStick(){joystick=null;axisX=axisY=0;el('Stick').firstChild.style.transform=''}
+  el('Stick').onpointerdown=joystickStart;el('Stick').onpointermove=joystickMove;
+  el('Stick').onlostpointercapture=releaseStick;
+  canvas.onpointerdown=e=>{
+    if(look||!ready||choices.length)return;
+    look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
+  };
+  canvas.onpointermove=e=>{
+    if(!look||look.id!==e.pointerId)return;
+    p.yaw-=(e.clientX-look.x)*.006;p.pitch=clamp(p.pitch-(e.clientY-look.y)*.005,-1.13,.99);
+    look.x=e.clientX;look.y=e.clientY;refresh();
+  };
+  canvas.onlostpointercapture=()=>{look=null};
+  function turn(target,dt){
+    const angle=Math.atan2(Math.sin(target-p.yaw),Math.cos(target-p.yaw));
+    p.yaw+=angle*(1-Math.exp(-11*dt));
+  }
+  function move(dt){
+    if(route){
+      const next=route[0],distance=dist(p,next),delta=Math.min(1,dt*5.9/Math.max(.0001,distance));
+      const target=route.length===1&&distance<1.6?stations[goal][3]:Math.atan2(next.x-p.x,p.z-next.z);
+      turn(target,dt);p.pitch+=(-.06-p.pitch)*delta;
+      p.x+=(next.x-p.x)*delta;p.z+=(next.z-p.z)*delta;p.y=1.62;
+      if(delta>=1&&route.shift()&&!route.length)arrive(goal);
+      refresh();
+    }else if(axisX||axisY||keys.size){
+      const held=k=>Number(keys.has(k));
+      const forward=held('KeyW')-held('KeyS')+held('ArrowUp')-held('ArrowDown')+axisY;
+      const side=held('KeyD')-held('KeyA')+axisX;
+      p.yaw+=dt*2.35*(held('ArrowRight')-held('ArrowLeft'));
+      const delta=dt*3.65/Math.max(1,Math.hypot(forward,side));
+      const x=p.x+(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*side)*delta;
+      const z=p.z+(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*side)*delta;
+      if(free(floor,x,p.z))p.x=x;
+      if(free(floor,p.x,z))p.z=z;
+      p.y=1.62;refresh();
+    }
+    update();
+  }
+  function tick(now){
+    if(closed)return;
+    frame=requestAnimationFrame(tick);
+    const dt=Math.min(.09,(now-last)/1000);last=now;
+    if(!ready||nested||document.hidden||!view)return;
+    if(!choices.length)move(dt);
+    if(dirty||(!reduced&&now-painted>85)){
+      dirty=false;painted=now;view.render(p,reduced?0:now/1000);
+    }
+  }
+  let pressed=false;
+  dlg.addEventListener('pointerdown',()=>{pressed=true},{once:true,capture:true});
+  dlg.addEventListener('click',e=>{if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}},true);
+  el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready)navigation()};
+  el('Lift').onclick=()=>{if(ready)lift()};
+  go.onclick=()=>{if(route){stop();update(true)}else walk(goal)};
+  act.onclick=run;
+  dlg.oncancel=e=>{e.preventDefault();if(choices.length)resume();else close()};
+  window.addEventListener('keydown',down,true);
+  window.addEventListener('keyup',up,true);
+  window.addEventListener('blur',pause);
+  window.addEventListener('resize',resize);
+  document.body.append(dlg);dlg.showModal();
+  window.dispatchEvent(new Event('iskra:duelopen'));
+  Promise.all([window.iskraInteriorKit?null:load(files.engine),...files.modules.map(load),
+    document.fonts.load('700 18px Onest').catch(()=>{})]).then(()=>{
+    if(closed)return;
+    if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
+    try{
+      if(window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'}))view=window.iskraFloorView(canvas,window.iskraInteriorKit,files,refresh);
+    }catch{view=null}
+    el('Loading').hidden=true;
+    enter(floor,opts.entry);
+    frame=requestAnimationFrame(tick);
+  }).catch(err=>{
+    if(closed)return;
+    console.error('Загрузка этажа',err);el('Loading').hidden=true;
+    say('Лифт','Не удалось загрузить этаж. Проверим соединение?',[
+      ['Повторить',()=>{close();open(opts)}],['Вернуться',close]
+    ]);
+  });
+}
+window.iskraFloors={open,get active(){return active}};
+})();

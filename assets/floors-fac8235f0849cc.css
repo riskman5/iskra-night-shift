@@ -1,0 +1,106 @@
+/* Same uncluttered captions as the office, with the floor itself behind them. */
+#floors[open]{
+  --edge:max(4vw,env(safe-area-inset-left),18px);--right:max(4vw,env(safe-area-inset-right),18px);
+  --top:max(2.6vh,env(safe-area-inset-top),12px);--base:max(5vh,env(safe-area-inset-bottom),16px);
+  --ink:#ffdf80;
+  position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;max-width:none;max-height:none;overflow:hidden;
+  color:#fffaf0;border:0;background:#0b0e1b center/cover no-repeat;isolation:isolate;
+  font:500 clamp(16px,1.3vw,20px)/1.32 Onest,sans-serif;text-shadow:0 1px 5px #070917,0 1px 18px #090a10;
+}
+#floors::backdrop{background:#090f1d}
+#floors button{color:inherit;min-height:44px;min-width:44px;border:0;box-shadow:none;padding:.25em 0;gap:.56em;font:600 1em/1.26 Onest,sans-serif;background:none;border-radius:4px;text-align:left;justify-content:flex-start;text-shadow:inherit;touch-action:manipulation}
+#floors button:is(:hover,:focus-visible){color:var(--ink);outline:0;transform:none}
+#floors button:focus-visible{text-decoration:underline;text-underline-offset:.2em}
+#floors canvas{position:static;inset:auto}
+#floors #floorWorld,#floors .sfVeil,#floors #floorLoading{position:absolute;inset:0;width:100%;height:100%}
+#floorWorld{cursor:grab;touch-action:none}
+#floorWorld:active{cursor:grabbing}
+#floors .sfVeil{pointer-events:none;background:linear-gradient(#090d1bb3,transparent 17%),linear-gradient(0deg,#050a16ba,transparent 25%)}
+#floors[data-mode=reply] .sfVeil{background:linear-gradient(#090d1bb3,transparent 17%)}
+#floors header{display:flex;align-items:center;gap:1em;position:absolute;top:var(--top);left:var(--edge);right:var(--right);pointer-events:none}
+#floors header button{pointer-events:auto;font-size:clamp(14px,1.2vw,18px)}
+#floors #floorNav{margin-right:auto;gap:.86em}
+#floorNav i{font-style:normal;color:var(--ink);margin-top:-.28em}
+#floorNumber{color:var(--ink);white-space:nowrap;letter-spacing:.04em}
+#floorLift svg{width:1em;height:1em;fill:none}
+#floors #floorExit{font-size:28px;justify-content:center;line-height:1;padding:0}
+#floorHint{position:absolute;top:calc(var(--top) + 52px);left:var(--edge);font-size:clamp(13px,1vw,16px);color:#fff7e2cc;pointer-events:none;white-space:pre-wrap}
+#floorTasks,#floorCaption{position:absolute;left:var(--edge);bottom:var(--base);right:var(--right);pointer-events:none}
+#floorActions{display:flex;align-items:baseline;gap:1.75em;flex-wrap:wrap}
+#floorTasks small,#floorReply small{display:block;color:var(--ink);font:680 clamp(13px,1.12vw,18px)/1.25 Onest,sans-serif;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.38em}
+#floors #floorActions button{font-size:clamp(18px,1.75vw,29px);pointer-events:auto}
+#floors #floorAct:before{content:'E';font-size:.75em;color:var(--ink);padding-right:.42em;border-right:2px solid currentColor}
+#floors #floorGo:before{content:'→';color:var(--ink)}
+#floors #floorAct:not([hidden])+#floorGo{font-size:clamp(16px,1.37vw,22px)}
+#floorTray{position:absolute;bottom:var(--base);right:var(--right);pointer-events:none;text-align:right}
+#floorCost{font-weight:690;font-size:clamp(18px,1.56vw,24px)}
+#floorFood{
+  --plate:clamp(44px,5.5vw,99px);
+  display:inline-flex;align-items:center;justify-content:space-evenly;vertical-align:bottom;
+  min-width:calc(var(--plate)*2);min-height:calc(var(--plate)*.93);padding:3px 8px;gap:8px;
+  background:linear-gradient(155deg,#48847b,#16433f 65%);border:3px solid #6b9b8d;border-radius:12px;
+  box-shadow:inset 1px 3px 4px #062e32aa,0 3px 0 #113b38,0 5px 16px #0a1119a3;
+  transform:perspective(380px) rotateX(18deg);margin:0 6px 6px 0;
+}
+#floorPlates{display:flex;gap:2px;filter:drop-shadow(0 3px 3px #00101799)}
+#floorFood canvas{height:auto;width:var(--plate)}
+#floorFood #floorCutlery{height:calc(var(--plate)*.78);width:calc(var(--plate)*.44);color:#e8e7dd;filter:drop-shadow(1px 2px 1px #082a2d)}
+#floorCost{display:block}
+#floors #floorBack{font-size:.92em;min-height:42px;color:#ffe4a8}
+#floors #floorReply #floorBack:before{content:'↶'}
+#floors:not(.sfSteps)[data-station=table] #floorTray{display:none}
+#floors[data-mode=reply] :is(#floorTasks,#floorStick,#floorHint){display:none}
+#floors:not([data-mode=reply]) #floorCaption{display:none}
+#floorCaption{--side:var(--edge);--safeB:var(--base);max-width:min(47vw,720px);width:fit-content}
+#floorReply{position:relative;max-height:calc(100vh - var(--base) - var(--top) - 64px);max-height:calc(100dvh - var(--base) - var(--top) - 64px);overflow:auto;pointer-events:auto;overscroll-behavior:contain}
+#floors #floorReply,#floors #floorReply *{touch-action:pan-y}
+#floorReply p{font-size:clamp(22px,min(2.26vw,4.7vh),38px);font-weight:560;letter-spacing:-.02em;line-height:1.22;margin:.4em 0 .58em;text-wrap:pretty}
+#floors #floorReply button{font-size:clamp(17px,1.52vw,25px);min-height:clamp(44px,6.1vh,70px)}
+#floorReply div button:before{content:attr(data-key);color:var(--ink);font-size:.76em;flex:none;width:1.1em}
+#floors #floorLoading{display:grid;place-items:center;background:radial-gradient(ellipse at 60% 30%,#222d50,#080e1a);color:var(--ink);z-index:2}
+#floorStick{display:none;position:absolute;left:var(--edge);bottom:var(--base);width:clamp(86px,20vw,120px);aspect-ratio:1;border:1.5px solid #fff9;border-radius:50%;background:#10203842;touch-action:none}
+#floorStick b{background:#fffaf0c9;width:36%;height:36%;display:block;border-radius:50%;pointer-events:none;box-shadow:0 2px 10px #0004}
+@media (pointer:coarse){
+ #floorHint{display:none}
+ #floors:not(.sfSteps):not([data-mode=reply]) #floorStick{display:grid;place-items:center}
+ #floors:not(.sfSteps) #floorTasks{left:calc(var(--edge) + clamp(86px,20vw,120px) + 14px)}
+ #floors #floorAct:before,#floors #floorReply div button:before{content:'›';font-size:1.1em;border:0;padding:0;width:auto}
+ #floorActions{display:grid;gap:0;justify-items:start}
+ #floorTray{bottom:calc(var(--base) + 144px)}
+ #floors[data-mode=reply] #floorTray{bottom:var(--base)}
+}
+@media(max-aspect-ratio:1/1),(max-width:680px){
+ #floors header{gap:.65em}
+ #floors #floorNav{flex-wrap:wrap;gap:0 .6em;align-content:center}
+ #floorPlace{display:block;max-width:44vw}
+ #floorLift{flex:none}
+ #floorCaption{width:auto;max-width:none}
+ #floorReply.sfPay>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+ #floors[data-mode=reply] #floorTray{top:calc(var(--top) + 64px);bottom:auto}
+ #floorActions{display:grid;gap:0;justify-items:start}
+ #floorTray{bottom:calc(var(--base) + 148px)}
+ #floorTasks small{letter-spacing:.04em}
+ #floors #floorActions button{font-size:17px}
+}
+@media(max-width:480px){
+ #floors[open]{--edge:max(15px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right))}
+ #floors #floorNav{max-width:56vw}
+ #floors #floorNav i{display:none}
+ #floorPlace{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #floorActions button{max-width:100%}
+ #floorFood{--plate:11vw}
+ #floors[data-mode=reply] #floorTray{display:none}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #floors[open]{--base:max(10px,env(safe-area-inset-bottom));--top:max(5px,env(safe-area-inset-top))}
+ #floorHint{display:none}
+ #floorCaption{width:76vw;max-width:none}
+ #floors #floorReply{max-height:calc(100vh - var(--base) - var(--top) - 47px);max-height:calc(100dvh - var(--base) - var(--top) - 47px)}
+ #floorReply>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+ #floorReply p{font-size:18px;margin:.27em 0}
+ #floors #floorReply button{font-size:16px;min-height:40px}
+ #floors[data-mode=reply] #floorTray{display:none}
+ #floorTray{top:calc(var(--top) + 48px);bottom:auto}
+ #floorFood{--plate:34px}
+}
+@media(forced-colors:active){#floors button:focus-visible{outline:2px solid Highlight}}
