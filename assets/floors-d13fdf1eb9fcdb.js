@@ -11,13 +11,13 @@ const amount=mask=>dishes.reduce((s,d,i)=>s+(mask&(1<<i)?d.price:0),0);
 const itinerary=['tray','fork','salad','soup','pasta','cakes','till'];
 const pi=Math.PI;
 const stations={
-  lift:['Лифт',0,18.3,pi], drinkit:['Дринкит',-.58,10.55,1.30,-.10],
+  lift:['Лифт',0,17.73,pi], drinkit:['Дринкит',-.58,10.55,1.30,-.10],
   tennis:['Настольный теннис',-1.08,5.04,-1.22,-.22],
   tray:['Подносы',-2.75,-5.59,0,-.325], fork:['Столовые приборы',-5.48,-8.6,pi/2,-.345],
   salad:['Салат',-5.50,-12.8,pi/2,-.275], soup:['Тыквенный суп',-1.9,-16.56,pi,-.295],
   pasta:['Паста',2.1,-16.56,pi,-.295], cakes:['Сырники',5.50,-12,-pi/2,-.295],
   till:['Касса',5.88,-8.1,-pi/2,-.14], table:['Столик у окна',6.82,-10.25,1.31,-.42],
-  lift4:['Лифт',0,7.25,pi], mira:['Мира · Дизайн',-1.57,2.1,-pi/2,-.045],
+  lift4:['Лифт',0,6.53,pi], mira:['Мира · Дизайн',-1.57,2.1,-pi/2,-.045],
   lev:['Лев · Разработка',1.57,2.1,pi/2,-.045], asya:['Ася · Продукт',0,-2.8,0,-.04],
   studio:['Мастерская',-5,-2.25,0,-.25]
 };
@@ -108,7 +108,11 @@ function open(opts={}){
   const el=id=>dlg.querySelector('#floor'+id);
   const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const keys=new Set(),p={x:0,z:0,y:1.62,yaw:0,pitch:0};
+  const keys=new Set();
+  // Orbit yaw and character heading are independent. At a stop, focus
+  // blends to a shoulder view; a free look keeps the player in place.
+  const p={x:0,z:0,yaw:0,pitch:0,facing:0,stride:0,skin:opts.skin||0,
+    shot:null,focus:0,speaking:false,framed:false};
   const trial=!opts.wallet;
   let cash=2000,tickets=0;
   const wallet=opts.wallet||{
@@ -124,7 +128,7 @@ function open(opts={}){
   let joystick=null,look=null,axisX=0,axisY=0;
   function refresh(){dirty=true}
   function stop(){
-    keys.clear();joystick=look=null;axisX=axisY=0;
+    keys.clear();p.stride=0;refresh();joystick=look=null;axisX=axisY=0;
     el('Stick').firstChild.style.transform='';
     route=null;
   }
@@ -145,7 +149,9 @@ function open(opts={}){
     opts.onClose?.();
   }
   function say(name,line,items,kind=''){
-    stop();dlg.dataset.mode='reply';reply.hidden=false;reply.className=kind;
+    stop();
+    p.speaking=p.framed&&p.shot===here&&(kind==='sfPay'||kind==='sfTalk');
+    dlg.dataset.mode='reply';reply.hidden=false;reply.className=kind;
     reply.querySelector('small').textContent=name;
     reply.querySelector('p').textContent=line;
     const list=reply.querySelector('div');list.replaceChildren();
@@ -162,7 +168,7 @@ function open(opts={}){
     reply.scrollTop=0;choices[0]?.focus({preventScroll:true});
   }
   function resume(){
-    choices=[];reply.hidden=true;dlg.dataset.mode='walk';
+    p.speaking=false;choices=[];reply.hidden=true;dlg.dataset.mode='walk';
     dirty=true;update(true);
   }
   const back=['Назад',()=>{}];
@@ -207,38 +213,39 @@ function open(opts={}){
     return !project.design?'mira':!project.tested?'lev':!project.launched?'asya':'studio';
   }
   function speak(k){
+    const talk=(name,line,items)=>say(name,line,items,'sfTalk');
     if(k==='mira'){
       const design=v=>()=>{
         if(v!==project.design){project.design=v;project.tested=project.launched=false}
         view?.design?.(v,project.launched);dirty=true;
-        say('Мира   /   Дизайнер',v==='Даты платежей'?'Выделила ближайшую дату. Проверим, попадёт ли платёж на каникулы?':'Сумма на первом плане. Проверим, сколько останется после первого платежа?',[
+        talk('Мира   /   Дизайнер',v==='Даты платежей'?'Выделила ближайшую дату. Проверим, попадёт ли платёж на каникулы?':'Сумма на первом плане. Проверим, сколько останется после первого платежа?',[
           ['Пойти к Льву',()=>walk('lev')],['Посмотреть эскиз ещё раз',()=>speak('mira')]
         ]);
       };
-      say('Мира   /   Дизайнер','Делаем календарь для Долями. Что показать первым?',[
+      talk('Мира   /   Дизайнер','Делаем календарь для Долями. Что показать первым?',[
         ['Даты платежей',design('Даты платежей')],['Остаток к оплате',design('Остаток к оплате')],back
       ]);
     }else if(k==='lev'){
-      if(!project.design)return say('Лев   /   Разработчик','Жду макет от Миры. Поможешь ей выбрать главный показатель?',[
+      if(!project.design)return talk('Лев   /   Разработчик','Жду макет от Миры. Поможешь ей выбрать главный показатель?',[
         ['К Мире',()=>walk('mira')],back
       ]);
       const dates=project.design==='Даты платежей';
       const test=ok=>()=>{
         if(ok)project.tested=true;
-        say('Лев   /   Разработчик',ok?'Всё сходится! Ася у большого экрана, покажем ей календарь.':
+        talk('Лев   /   Разработчик',ok?'Всё сходится! Ася у большого экрана, покажем ей календарь.':
           dates?'Считаем ровно две недели от 31 декабря.':'Всего четыре части по 200 ₽. Одну уже внесли.',[
           ok?['Показать Асе',()=>walk('asya')]:['Попробовать ещё раз',()=>speak('lev')],back
         ]);
       };
-      say('Лев   /   Разработчик',dates?'Первый платёж 31 декабря. Следующий через две недели. Какая дата на экране?':'Из 800 ₽ внесли первую четверть. Сколько ещё к оплате?',[
+      talk('Лев   /   Разработчик',dates?'Первый платёж 31 декабря. Следующий через две недели. Какая дата на экране?':'Из 800 ₽ внесли первую четверть. Сколько ещё к оплате?',[
         [dates?'7 января':'600 ₽',test(!dates)],[dates?'14 января':'400 ₽',test(dates)],back
       ]);
     }else if(k==='asya'){
-      if(!project.tested)return say('Ася   /   Руководитель продукта','Хочу показать команде новый календарь покупок. Мира делает макет, Лев проверяет расчёты. Выручишь?',[
+      if(!project.tested)return talk('Ася   /   Руководитель продукта','Хочу показать команде новый календарь покупок. Мира делает макет, Лев проверяет расчёты. Выручишь?',[
         [project.design?'К Льву':'К Мире',()=>walk(projectGoal())],back
       ]);
       const focus=project.design==='Даты платежей'?'Следующий платёж 14 января':'Осталось 600 ₽ из 800 ₽';
-      say('Ася   /   Руководитель продукта',project.launched?'Календарь уже на экране. Спасибо, Искра!':'«'+focus+'». Покажем этот вариант команде?',[
+      talk('Ася   /   Руководитель продукта',project.launched?'Календарь уже на экране. Спасибо, Искра!':'«'+focus+'». Покажем этот вариант команде?',[
         project.launched?['В мастерскую',()=>walk('studio')]:['Запустить показ',()=>{
           project.launched=true;view?.design?.(project.design,true);dirty=true;
           say('Команда Долями',focus+'. Календарь готов к показу!',[
@@ -369,8 +376,7 @@ function open(opts={}){
   }
   function arrive(k){
     route=null;
-    Object.assign(p,point(k),{yaw:stations[k][3],pitch:stations[k][4]||0,y:1.62});
-    if(k==='table')p.y=1.34;
+    Object.assign(p,point(k),{yaw:stations[k][3],pitch:stations[k][4]||0,facing:stations[k][3],stride:0,shot:k,focus:1,framed:true});
     if(!view)still(k);
     update(true);refresh();
   }
@@ -384,11 +390,12 @@ function open(opts={}){
   }
   function still(k){
     if(k==='asya'&&project.design==='Остаток к оплате')k='remainder';
-    const image=files.still[k]||files.still.lift;
+    const images=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
+    const image=images[k]||images.lift;
     dlg.style.backgroundImage='url("'+image+'")';
   }
   function enter(n,entry){
-    stop();
+    stop();p.speaking=false;
     if(!ready||floor!==n){
       floor=n;
       if(view)try{
@@ -404,14 +411,18 @@ function open(opts={}){
     el('Hint').textContent=view?'WASD · идти      Тяни мышью · осмотр      E · действие':'Выбирай следующую остановку';
     if(entry==='drinkit')arrive('drinkit');
     else{
-      Object.assign(p,{x:0,z:n===3?17.95:6.62,y:1.62,yaw:n===3?.16:0,pitch:-.045});
+      Object.assign(p,{x:0,z:n===3?16.24:5.10,yaw:n===3?.09:0,pitch:-.025,facing:0,stride:0,focus:0,shot:null,framed:false});
       if(!view)still(n===3?'lift':'lift4');
       update(true);
     }
     ready=true;updateTray();refresh();
     if(!act.hidden)act.focus({preventScroll:true});else go.focus({preventScroll:true});
   }
-  function resize(){view?.fit();refresh()}
+  function resize(){
+    if(view)view.fit();
+    else if(ready)still(here);
+    refresh();
+  }
   function down(e){
     if(nested||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
     const code=e.code;
@@ -460,7 +471,8 @@ function open(opts={}){
   };
   canvas.onpointermove=e=>{
     if(!look||look.id!==e.pointerId)return;
-    p.yaw-=(e.clientX-look.x)*.006;p.pitch=clamp(p.pitch-(e.clientY-look.y)*.005,-1.13,.99);
+    p.framed=false;
+    p.yaw-=(e.clientX-look.x)*.006;p.pitch=clamp(p.pitch-(e.clientY-look.y)*.005,-.65,.20);
     look.x=e.clientX;look.y=e.clientY;refresh();
   };
   canvas.onlostpointercapture=()=>{look=null};
@@ -469,12 +481,15 @@ function open(opts={}){
     p.yaw+=angle*(1-Math.exp(-11*dt));
   }
   function move(dt){
+    const prevX=p.x,prevZ=p.z;
     if(route){
       const next=route[0],distance=dist(p,next),delta=Math.min(1,dt*5.9/Math.max(.0001,distance));
-      const target=route.length===1&&distance<1.6?stations[goal][3]:Math.atan2(next.x-p.x,p.z-next.z);
-      turn(target,dt);p.pitch+=(-.06-p.pitch)*delta;
-      p.x+=(next.x-p.x)*delta;p.z+=(next.z-p.z)*delta;p.y=1.62;
-      if(delta>=1&&route.shift()&&!route.length)arrive(goal);
+      const approaching=route.length===1&&distance<2;
+      turn(approaching?stations[goal][3]:Math.atan2(next.x-p.x,p.z-next.z),dt);
+      const tilt=approaching?(stations[goal][4]||0):-.06;
+      p.pitch+=(tilt-p.pitch)*Math.max(delta,1-Math.exp(-7*dt));
+      p.x+=(next.x-p.x)*delta;p.z+=(next.z-p.z)*delta;
+      if(delta>=1&&route.shift()&&!route.length)return arrive(goal);
       refresh();
     }else if(axisX||axisY||keys.size){
       const held=k=>Number(keys.has(k));
@@ -486,14 +501,31 @@ function open(opts={}){
       const z=p.z+(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*side)*delta;
       if(free(floor,x,p.z))p.x=x;
       if(free(floor,p.x,z))p.z=z;
-      p.y=1.62;refresh();
+      refresh();
     }
+    const dx=p.x-prevX,dz=p.z-prevZ,moved=Math.hypot(dx,dz);
+    if(moved||route||keys.size)p.framed=false;
+    if(route&&route.length===1&&dist(p,route[0])<2){
+      p.shot=goal;
+      p.focus=clamp(1-dist(p,route[0])/2,0,1);
+    }else if(moved||route||keys.size){
+      p.focus=Math.max(0,p.focus-dt*3);
+    }
+    if(moved>1e-5){
+      const desired=route&&p.focus>.65?stations[goal][3]:Math.atan2(dx,-dz);
+      const diff=desired-p.facing;
+      p.facing+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-18*dt));
+    }
+    const stride=reduced?0:Math.min(1,moved/(3*Math.max(dt,.001)));
+    if(Math.abs(stride-p.stride)>.01){
+      p.stride+=(stride-p.stride)*(1-Math.exp(-16*dt));refresh();
+    }else p.stride=stride;
     update();
   }
   function tick(now){
     if(closed)return;
     frame=requestAnimationFrame(tick);
-    const dt=Math.min(.09,(now-last)/1000);last=now;
+    const dt=clamp((now-last)/1000,0,.09);last=now;
     if(!ready||nested||document.hidden||!view)return;
     if(!choices.length)move(dt);
     if(dirty||(!reduced&&now-painted>85)){

@@ -1,4 +1,3 @@
-/* A short, first-person detour. The main office canvas is paused, never resized. */
 window.iskraFloorView = function(canvas, kit, files, repaint) {
   const T=kit.T;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
@@ -13,17 +12,94 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   logo.src=files.logo;
   let board, meal;
   let scene, callbacks=[], disposed=false, version=0;
+  // Orbit the same rig as the main office. A shorter horizontal boom rises
+  // over furniture, so turning at a wall never puts the lens in Iskra's head.
+  const hero=kit.walker();
+  const pivot=.63;
+  let contact,limits,defaultFov,boom=0,previous=-1;
+  // At a stop, frame the interaction over one shoulder; the player keeps
+  // facing the counter. Mirrored angles keep the tills and monitors clear.
+  const staffed=new Set(['mira','asya','lev','drinkit','till','salad']);
+  const shots={
+    drinkit:.67,tennis:-.51,tray:.51,fork:-.54,salad:.26,soup:-.58,pasta:.56,
+    cakes:-.55,till:.48,table:-.54,mira:-.62,lev:.62,asya:.68,studio:-.6
+  };
   function fit(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
     renderer.setPixelRatio(Math.min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h))));
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
-    camera.fov=Math.min(88,Math.max(58,70-15*(camera.aspect-1)));
+    defaultFov=Math.min(74,Math.max(54,65-13*(camera.aspect-1)));
+    camera.fov=defaultFov;
     camera.updateProjectionMatrix();
+    previous=-1;
+  }
+  // [left,right,back,front,height]. Include the overhangs of display cases
+  // and lights above the island, not just the footprint used by pathfinding.
+  const barriers={
+    3:[
+      [-12,12,19.55,24,4],[-12,12,-24,-19.45,4],
+      [-12,-8.4,-20,-2,4],[8.4,12,-20,-2,4],
+      [-12,-3.66,-2.36,20,4],[3.68,12,-2.36,20,4],
+      [1.32,4,5.48,14.48,2.78],[-4,-2.48,2.77,5.44,1.04],
+      [-4,-2.6,6,16.3,1.28],[-4.2,4.2,-15.27,-6.76,2.92],
+      [7.03,9,-18.5,-3,1.23],[-9,-7.03,-18.5,-3,1.23]
+    ],
+    4:[
+      [-10,10,8.35,12,4],[-10,10,-12,-8.28,4],
+      [-12,-8,-9,9,4],[8,12,-9,9,4],
+      [-7,-2.92,.74,3.24,1.92],[2.92,7,.74,3.24,1.92],
+      [-8,-2.82,-7.23,-3.79,2.7],[-.38,.38,-6.04,-5.36,1.8]
+    ]
+  };
+  function follow(p,t){
+    const portrait=camera.aspect<.93,weight=p.focus||0;
+    const talking=p.speaking;
+    const orbit=(shots[p.shot]||0)*weight;
+    // Keep Iskra's horns in the foreground during a conversation. The
+    // reverse angle at Mira's desk avoids the monitor between her and us.
+    const over=orbit*(portrait?.42:.74);
+    const azimuth=p.yaw-(talking?over:orbit*Math.min(1,camera.aspect/.86));
+    const dx=-Math.sin(azimuth),dz=Math.cos(azimuth);
+    const conversation=staffed.has(p.shot);
+    const radius=talking?1.98:(portrait?3.18:3.30)-(conversation ? .60 : .25)*weight;
+    const angle=talking ? .484 : Math.max(.22,Math.min(1.08,.355-p.pitch+(portrait ? .07 : 0)));
+    camera.fov=talking?(portrait?59:43):defaultFov;
+    let distance=radius*Math.cos(angle);
+    // Intersect the horizontal ray with the room. Keep clearance for the
+    // near plane and allow low obstacles only when the line of sight clears.
+    for(const [x0,x1,z0,z1,height] of limits){
+      const a=(x0-p.x)/(dx||1e-8),b=(x1-p.x)/(dx||1e-8);
+      const c=(z0-p.z)/(dz||1e-8),d=(z1-p.z)/(dz||1e-8);
+      const enter=Math.max(0,Math.min(a,b),Math.min(c,d));
+      if(enter>distance+.11||Math.min(Math.max(a,b),Math.max(c,d))<enter)continue;
+      const clearance=height+.12-pivot;
+      const above=clearance<2.48?radius*enter/Math.hypot(clearance,enter):0;
+      distance=Math.min(distance,Math.max(.08,enter-.13,above));
+    }
+    const dt=t-previous;
+    boom=previous<0||dt<=0||dt>.45?distance:Math.min(distance,boom+(distance-boom)*(1-Math.exp(-dt*9)));
+    previous=t;
+    const rise=Math.min(2.5,Math.sqrt(radius*radius-boom*boom));
+    camera.position.set(p.x+dx*boom,pivot+rise,p.z+dz*boom);
+    // Leave room under the hooves for the controls, and above for the route.
+    const lead=(talking ? (portrait ? .18 : .265) : (portrait ? .049 : .117))*Math.min(1,boom/1.65);
+    camera.rotation.set(lead-Math.atan2(rise,boom),-azimuth,0,'YXZ');
+    // Keep both the actor and the object of attention in the portrait crop.
+    const framing=talking ? (portrait ? over*.54 : over>0 ? -.029 : -.315) : orbit*(portrait ? .186 : .151);
+    const slide=framing*Math.min(1,boom/1.8);
+    camera.setViewOffset(canvas.width,canvas.height,canvas.width*slide,0,canvas.width,canvas.height);
+    hero.position.set(p.x,.018,p.z);
+    hero.rotation.y=Math.PI-(p.facing??p.yaw);
+    contact.position.set(p.x,.025,p.z);
+    contact.rotation.y=hero.rotation.y;
+    kit.poseWalker(hero,t,p.stride||0,p.skin||0);
   }
   function release(){
     version++;
     if(!scene)return;
+    // Rig materials are shared with the main campaign renderer.
+    scene.remove(hero);
     const resources=new Set();
     scene.traverse(o=>{
       if(o.isLight)o.shadow?.dispose();
@@ -169,8 +245,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       window.iskraCorridor(a);
       meal=window.iskraCanteen(a);
       crew('barista',2.65,9.4,-1.34);
-      crew('cashier',2.95,-8.1,Math.PI/2);
-      crew('cook',-2.95,-12.8,-Math.PI/2);
+      crew('cashier',2.69,-8.55,1.43);
+      crew('cook',-2.64,-12.03,-1.84);
     }else{
       board=window.iskraDolyame(a);
       crew('mira',-4.65,2,1.35);
@@ -206,12 +282,14 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const bounds=(mesh.isInstancedMesh?mesh:mesh.geometry).boundingBox.clone().applyMatrix4(mesh.matrix);
       mesh.castShadow=bounds.max.y>.055&&bounds.max.y<2.86;
     }
+    limits=barriers[floor];
+    contact=shadow(0,0,0,.49,.79,.64);
+    scene.add(hero);
     fit();
   }
   function render(p,t){
     if(!scene)return;
-    camera.position.set(p.x,p.y,p.z);
-    camera.rotation.set(p.pitch,-p.yaw,0,'YXZ');
+    follow(p,t);
     for(const animate of callbacks)animate(t);
     renderer.render(scene,camera);
   }

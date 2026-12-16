@@ -3614,8 +3614,8 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #night25 .sky25Shelf button:hover{color:#ffdf75}
 #night25 .sky25Shelf input{font-size:16px;max-width:100%;width:510px;padding:.65rem}
 #night25opt{grid-column:1/-1}
-#chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-4b4d52561cf8af.webp");background-position:center,right 11%;min-height:44px}
-#chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-5c0b58151e86f5.webp");background-position:center,right 56%;min-height:44px}
+#chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-c6976ed118f992.webp");background-position:center,right 11%;min-height:44px}
+#chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-e9899c422a066a.webp");background-position:center,right 56%;min-height:44px}
 #brief #bridgePlan{background:none;border:none;box-shadow:none;color:var(--y);min-height:44px;padding:5px 0;margin:0 0 6px}
 #brief:has(#bridgePlan:not([hidden])) #planList{margin-bottom:0}
 #night25.bridge .n25Frame{--scene:url("./assets/drinkit-6d30f0c626a7c2.webp");--focus:68%}
@@ -3699,7 +3699,7 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <link rel="stylesheet" href="./assets/floors-fac8235f0849cc.css">
 <script src="./assets/training-7ab8b320846028.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
-<script src="./assets/floors-39c11fd6368747.js"></script>
+<script src="./assets/floors-d13fdf1eb9fcdb.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5423,7 +5423,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-e9dc1e9bb40ac2.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-d89342774388bf.js';
  document.head.append(startLink);
 }
 
@@ -10395,29 +10395,48 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-e9dc1e9bb40ac2.js',bytes:4809589};
+ const engine={url:'./assets/iskra-d89342774388bf.js',bytes:4810130};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
-     lift:'./assets/view-hall-abfb5fba5e71a6.webp',
-     tray:'./assets/view-high-592ec8dc6cd4dd.webp',
-     lift4:'./assets/view-wide-5c0b58151e86f5.webp',
-     fork:'./assets/view-fork-89cc77f4141f7c.webp',
-     salad:'./assets/view-salad-9619f36c840242.webp',
-     soup:'./assets/view-soup-ba562ada5d91bb.webp',
-     pasta:'./assets/view-pasta-d89a64a9e4e8f7.webp',
-     cakes:'./assets/view-cakes-5060fe8cea6754.webp',
-     till:'./assets/view-till-96caa772cfffb4.webp',
-     table:'./assets/view-table-5305cb0bcdc07f.webp',
-     mira:'./assets/view-mira-c1ec8a570805fb.webp',
-     lev:'./assets/view-lev-a0d27f9b44d9d6.webp',
-     asya:'./assets/view-asya-68eede2fbba8ea.webp',
-     remainder:'./assets/view-remainder-67d76eebbfc327.webp',
-     tennis:'./assets/view-tennis-b7be363d11913d.webp',
-     drinkit:'./assets/view-drinkit-4b4d52561cf8af.webp',
-     studio:'./assets/view-studio-28446c408203dd.webp'
+     lift:'./assets/view-hall-8fa6760ca6b7a7.webp',
+     tray:'./assets/view-high-6913fc0a0351c6.webp',
+     lift4:'./assets/view-wide-e9899c422a066a.webp',
+     fork:'./assets/view-fork-46242348404ced.webp',
+     salad:'./assets/view-salad-73b7497a569e1b.webp',
+     soup:'./assets/view-soup-e31c4362b57ce9.webp',
+     pasta:'./assets/view-pasta-da1ecf86a27980.webp',
+     cakes:'./assets/view-cakes-d43e970b19f2d8.webp',
+     till:'./assets/view-till-38da1dee7a9546.webp',
+     table:'./assets/view-table-48e643dec4d1bc.webp',
+     mira:'./assets/view-mira-67f7f9e022aea3.webp',
+     lev:'./assets/view-lev-8d1473c2df0c4c.webp',
+     asya:'./assets/view-asya-3a42ae74af005e.webp',
+     remainder:'./assets/view-remainder-b63b8fdb8c9bd0.webp',
+     tennis:'./assets/view-tennis-bd8950dc36ec30.webp',
+     drinkit:'./assets/view-drinkit-c6976ed118f992.webp',
+     studio:'./assets/view-studio-750ef3ae5c4d1e.webp'
    },
-   modules:['./assets/floor-view-bd806241ed2eff.js','./assets/canteen-1d742847ad3df4.js','./assets/corridor-9cbf20e6f4a04f.js','./assets/dolyame-d0967f7f03786e.js','./assets/crew-f9ef32810fe21c.js']
+   vertical:{
+     lift:'./assets/view-hall-portrait-21c11fde95ca07.webp',
+     tray:'./assets/view-high-portrait-4cd3242f49f8fa.webp',
+     lift4:'./assets/view-wide-portrait-905c86fdb0c3d0.webp',
+     fork:'./assets/view-fork-portrait-4bc38a19b49e95.webp',
+     salad:'./assets/view-salad-portrait-776473f2720551.webp',
+     soup:'./assets/view-soup-portrait-15afc0e106168e.webp',
+     pasta:'./assets/view-pasta-portrait-d2889fbe685a4a.webp',
+     cakes:'./assets/view-cakes-portrait-00a7c19d47dd91.webp',
+     till:'./assets/view-till-portrait-859a5457edc150.webp',
+     table:'./assets/view-table-portrait-4e512ab82a9c30.webp',
+     mira:'./assets/view-mira-portrait-ec3ddfc1500a60.webp',
+     lev:'./assets/view-lev-portrait-0d1afc74b12fb3.webp',
+     asya:'./assets/view-asya-portrait-481a9bcbcc64ca.webp',
+     remainder:'./assets/view-remainder-portrait-657e9c1c7a639b.webp',
+     tennis:'./assets/view-tennis-portrait-540ebf92fc4088.webp',
+     drinkit:'./assets/view-drinkit-portrait-c7eb054e5bcd4f.webp',
+     studio:'./assets/view-studio-portrait-7c7c4d238de034.webp'
+   },
+   modules:['./assets/floor-view-74dc368d8f93e3.js','./assets/canteen-57d6c80dcebaa6.js','./assets/corridor-9cbf20e6f4a04f.js','./assets/dolyame-d0967f7f03786e.js','./assets/crew-2851e54098fe4b.js']
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();

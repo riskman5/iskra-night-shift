@@ -440,7 +440,7 @@ window.iskraCanteen = function (a) {
   station(-1.85,-14.02,pi,'Тыквенный суп','180 ₽',.27);
   station(2.05,-14.02,pi,'Паста','290 ₽',.07);
   station(3.15,-12.05,pi/2,'Сырники','210 ₽',.05);
-  station(3.14,-9.01,pi/2,'Касса','ОПЛАТА',.03);
+  station(3.14,-9.61,pi/2,'Касса','ОПЛАТА',.03);
 
   function tray(m,x,y,z,w,d,c) {
     m.plinth(x,y,z,w-.027,.011,d-.027,.041,c);
@@ -760,7 +760,7 @@ window.iskraCanteen = function (a) {
   for(let i=0;i<8;i++){
     box(3.638+i*.008,1.167+i*.012,-7.63,(i===4?.005:.003),.003,.086-(i%3)*.016,0x5e655e);
   }
-  herbPot(till,3.427,.953,-8.705,.82);
+  herbPot(till,3.427,.953,-9.17,.82);
   till.finish();
 
 
