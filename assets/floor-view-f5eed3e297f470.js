@@ -10,7 +10,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   const city=new Image(), logo=new Image();
   city.src=files.sky;
   logo.src=files.logo;
-  let board, meal;
+  let board, meal, kiosks;
   let scene, callbacks=[], disposed=false, version=0;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
   // over furniture, so turning at a wall never puts the lens in Iskra's head.
@@ -19,10 +19,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   let contact,limits,defaultFov,boom=0,previous=-1;
   // At a stop, frame the interaction over one shoulder; the player keeps
   // facing the counter. Mirrored angles keep the tills and monitors clear.
-  const staffed=new Set(['mira','asya','lev','drinkit','till','salad']);
+  const staffed=new Set(['mira','asya','lev','rita','anton','vera','drinkit','till','salad']);
   const shots={
     drinkit:.67,tennis:-.51,tray:.51,fork:-.54,salad:.26,soup:-.58,pasta:.56,
-    cakes:-.55,till:.48,table:-.54,mira:-.62,lev:.62,asya:.68,studio:-.6
+    cakes:-.55,till:.48,table:-.54,mira:-.62,lev:.62,asya:.68,studio:-.6,
+    rita:-.62,anton:.62,vera:.23,museum:-.26
   };
   function fit(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
@@ -114,7 +115,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     scene=null;callbacks=[];
   }
   function make(floor){
-    release();board=meal=null;
+    release();board=meal=kiosks=null;
     const id=version, materials=new Map(), geometries=new Map(), batches=new Map();
     scene=new T.Scene();
     scene.background=new T.Color(0x15213c);
@@ -247,6 +248,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       crew('barista',2.65,9.4,-1.34);
       crew('cashier',2.69,-8.55,1.43);
       crew('cook',-2.64,-12.03,-1.84);
+    }else if(floor===5){
+      kiosks=window.iskraTPay(a);
+      crew('rita',-4.65,2,1.35);
+      crew('anton',4.65,2,-1.35);
+      crew('vera',0,-5.7,.1);
     }else{
       board=window.iskraDolyame(a);
       crew('mira',-4.65,2,1.35);
@@ -282,7 +288,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const bounds=(mesh.isInstancedMesh?mesh:mesh.geometry).boundingBox.clone().applyMatrix4(mesh.matrix);
       mesh.castShadow=bounds.max.y>.055&&bounds.max.y<2.86;
     }
-    limits=barriers[floor];
+    limits=barriers[floor===5?4:floor];
     contact=shadow(0,0,0,.49,.79,.64);
     scene.add(hero);
     fit();
@@ -296,5 +302,5 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   function dispose(){
     disposed=true;release();renderer.dispose();renderer.forceContextLoss();
   }
-  return {make,fit,render,dispose,serve:mask=>meal?.(mask),design:(...v)=>board?.(...v)};
+  return {make,fit,render,dispose,payments:state=>kiosks?.(state),serve:mask=>meal?.(mask),design:(...v)=>board?.(...v)};
 };

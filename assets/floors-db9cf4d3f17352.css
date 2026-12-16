@@ -104,3 +104,19 @@
  #floorFood{--plate:34px}
 }
 @media(forced-colors:active){#floors button:focus-visible{outline:2px solid Highlight}}
+
+/* One-button timing cue at the contactless reader. */
+#floors #floorReply button:has(.sfReader){display:grid;grid-template-columns:1.1em 1fr;width:min(100%,300px);row-gap:.2em}
+#floors #floorReply button:has(.sfReader):before{grid-column:1;grid-row:2}
+#floors #floorReply .sfReader{
+  position:relative;grid-column:1/-1;grid-row:1;display:block;height:46px;
+  background:linear-gradient(90deg,transparent 0%,#fff9 15% 85%,transparent) center/100% 1px no-repeat;
+}
+.sfReader i{position:absolute;inset:1px 33%;border:1px solid #ffdc53;border-radius:20px;background:#ffcd2340;box-shadow:0 0 16px #fc3a}
+.sfReader b{position:absolute;top:6px;left:50%;width:21px;height:34px;border-radius:6px;border:2px solid #fff;background:#182736;box-shadow:0 2px 6px #000b;transform:translateX(-50%)}
+.sfReader b:before,.sfReader b:after{content:'';position:absolute;top:2px;left:5px;width:7px;height:2px;border-radius:2px;background:#fff}
+.sfReader b:after{top:11px;left:4px;width:9px;height:10px;background:#ffdb46;clip-path:polygon(0 0,100% 0,100% 70%,50% 100%,0 70%)}
+@media(prefers-reduced-motion:no-preference){
+ .sfReader:not(.still) b{animation:readerMove 1.65s linear infinite alternate}
+ @keyframes readerMove{from{left:6%}to{left:94%}}
+}

@@ -39552,7 +39552,10 @@ vCabin=position;`,
     // The Moscow office is scene 0 in saves and scene transitions.
     // These are the public numbers shared by the 3D lift and its controls.
     const moscowOfficeFloor = 17;
-    const liftStops = [[moscowOfficeFloor, 4, 3, 2, 1], [5, 2, 1]];
+    // Visits in Moscow return to the same office or lobby. Floor 5 in
+    // Petersburg still loads the hub and advances the journey.
+    const moscowSideStops = [5, 4, 3, 2];
+    const liftStops = [[moscowOfficeFloor, ...moscowSideStops, 1], [5, 2, 1]];
     const liftKeys = [1, 2, 3, 4, 5, moscowOfficeFloor];
     const liftKeyWidth = Math.floor(1024 / liftKeys.length);
     // Two rows in the atlas hold every number shown during travel, then ↑ and ↓.
@@ -40328,9 +40331,11 @@ void main(){
         for (let $ = 0; $ < 8; $++) t(1.304 * Z, 0.308 + 0.029 * $, 1.839, 0.02, 0.011, 0.629, a1);
       }
       t(1.294, 1.42, 0.841, 0.068, 1.568, 0.53, gs, er, 0.013), t(1.254, 1.42, 0.841, 0.027, 1.528, 0.491, a1, B2, 0.008);
-      const c = liftStops[e ? 1 : 0], o = [], radius = e ? .111 : .081;
+      const c = liftStops[e ? 1 : 0], o = [];
+      // Leave space between the display and speaker grille for all six keys.
+      const spacing = (e ? .584 : .82) / (c.length - 1), radius = e ? .111 : .067;
       for (let Z = 0; Z < c.length; Z++) {
-        const $ = c[Z], m = e ? 1.651 - Z * .292 : 1.718 - Z * .19;
+        const $ = c[Z], m = (e ? 1.651 : 1.764) - Z * spacing;
         l(1.217, m, 0.836, radius + .008, .054, gs, 1),
           l(1.187, m, 0.836, radius - .004, .019, o4, 1),
           n(1.175, m, 0.836, radius * 1.25, radius, liftKeys.indexOf($) * liftKeyWidth, 501, liftKeyWidth, 136, -kl * .5);
@@ -62150,6 +62155,7 @@ pierPos=position;`,
       aD(t, 12.24, 1.87, 7.51, 2.40, .49, "← К лифту", -h1 / 2);
       aD(t, 12.24, 1.37, 7.51, 2.40, .33, "3 · Дринкит и столовая", -h1 / 2, ["#183352", "#fff"]);
       aD(t, 12.24, .96, 7.51, 2.40, .33, "4 · Долями", -h1 / 2, ["#183352", "#fff"]);
+      aD(t, 12.24, .55, 7.51, 2.40, .33, "5 · T-Pay · Эквайринг", -h1 / 2, ["#183352", "#ffe072"]);
       e(12.05, 6.15, 12.69, 8.87, 2.32);
       // The existing rear wall bounds stop the player at the shortcut doors.
       for (const side of [-1, 1]) {
@@ -63368,7 +63374,7 @@ const journey = (() => {
   }
   function map(){
     const story=playing();
-    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","mashaMap"];
+    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap"];
     for(const el of x("chooser").querySelectorAll(".officeMap button")){
       el.disabled=story&&!local.includes(el.id);
       el.classList.toggle("nextStop",story && el.id===({1:z1()?"pierBtn":"lobbyBtn",2:"sportBtn",5:"hubBtn",[moscowOfficeFloor]:"deskBtn"})[suggestedFloor()]);
@@ -71561,7 +71567,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         si("leave", () => window.endRound(0, null)),
         window.addEventListener("keydown", (B) => {
           if((window.iskraDuel?.active||window.night25?.active)||p==="lena")return;
-          if (B.target?.closest?.("#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#guideMeal,#guideDolyame,.duelEntry") && ["Enter","Space"].includes(B.code))return;
+          if (B.target?.closest?.("#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
           if (B.target?.closest?.("#result button,#result a") && ["Enter","Space"].includes(B.code)) return;
           if (x("collection").open || B.ctrlKey || B.metaKey || B.altKey || p === "arcade" || p === "puzzle" || B.code === "Tab")
             return;
@@ -72480,6 +72486,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       for (let B of ["lobbyBtn", "sportBtn", "deskBtn", "hubBtn", "roofBtn", "runBtn"]) si(B, () => dp(B));
       si("bridgeMap", () => openMoscowFloor(3, "drinkit", x("bridgeMap")));
       si("dolyameMap", () => openMoscowFloor(4, "lift", x("dolyameMap")));
+      si("tpayMap", () => openMoscowFloor(5, "lift", x("tpayMap")));
       si("floorMap", Em), si("places", Em), si("shutLift", qm);
       function jc() {
         x("near").dataset.lift === "y" &&
@@ -73655,7 +73662,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
         if (B === "tasks" && !z1()) {
           tt += '<button class="goLift" id="guideMeal">3 этаж · Дринкит и столовая</button>' +
-            '<button class="goLift second" id="guideDolyame">4 этаж · Команда Долями</button>';
+            '<button class="goLift second" id="guideDolyame">4 этаж · Команда Долями</button>' +
+            '<button class="goLift second" id="guideTPay">5 этаж · T-Pay и эквайринг</button>';
         }
         if (((ve.innerHTML = tt), (ve.scrollTop = 0), B === "wallet" && FD(), B === "wallet"))
           for (let [Jt, Qt] of dJ())
@@ -73683,6 +73691,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           x(Jt) && (x(Jt).onclick = () => xl(() => wl(Qt)));
         if (!z1() && x("guideMeal")) x("guideMeal").onclick = () => openMoscowFloor(3, "lift", x("guideMeal"));
         if (x("guideDolyame")) x("guideDolyame").onclick = () => openMoscowFloor(4, "lift", x("guideDolyame"));
+        if (x("guideTPay")) x("guideTPay").onclick = () => openMoscowFloor(5, "lift", x("guideTPay"));
         x("travelGuide") &&
           (x("travelGuide").onclick = () => {
             Cr() === 1 && (!y0 || y0 === 1 || Mn) ? Pn("taxi") : xl(() => wl("trip"));
@@ -74647,6 +74656,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         return bt ? (kt === 2 ? 2 : kt ? 1 : 5) : moscowOfficeFloor;
       }
       function iB(B) {
+        if (!no && B === 5) return "T-Pay";
         return B === 2 && !no ? "Тренажёрный зал" : B === 1 && no ? "Вестибюль" : Xp[B];
       }
       function Rn() {
@@ -74762,7 +74772,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           z)
         ) {
           let ve = RZ.querySelector("button.nextStop:not([disabled])") || (!no && RZ.querySelector(ns===1?"#deck"+moscowOfficeFloor:"#deck1")) || RZ.querySelector("button:not([disabled])");
-          ve && !Bi && ve.focus({ preventScroll: !0 });
+          ve && !Bi && ve.focus();
         }
         B === "open" && Yt("arrival"), B === "close" && Yt("doors"), B === "ride" && Ur(0.29, 0), B === "open" && Ur(0, 0);
       }
@@ -74779,7 +74789,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       function rB() {
         // Moscow side floors use their own scenes and preserve the itinerary.
-        if (!no && [2, 3, 4].includes(Nr)) return;
+        if (!no && moscowSideStops.includes(Nr)) return;
         vu ||
           ns === Nr ||
           ((vu = !0),
@@ -74789,7 +74799,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (Ie = performance.now()));
       }
       function Du() {
-        if (p === "cabin" && !no && [2, 3, 4].includes(Nr)) {
+        if (p === "cabin" && !no && moscowSideStops.includes(Nr)) {
           Z3(Rn());Al=false;Ur(0,0);x("elevate").classList.remove("held");
           ln(0,bt?9.72:7.1,bt?Di:0);if(!bt)se=Di;
           ie=false;be("play");Xi(0,true);f0(0);
@@ -74830,7 +74840,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
         if (L1 >= 1)
           if (zl === "call") x("eEnter").hidden && ((x("eEnter").hidden = !1), (x("eNotice").textContent = "Можно войти"));
-          else if (zl === "exit" || (zl === "ride" && !no && [2, 3, 4].includes(Nr))) {
+          else if (zl === "exit" || (zl === "ride" && !no && moscowSideStops.includes(Nr))) {
             if(zl==="ride")Yt("arrival");
             Du();
             return;
@@ -74970,7 +74980,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               return Nu(!no && ns === 1 && (tt === 1 || tt === 7) ? moscowOfficeFloor : tt), !0;
             }
           }
-          Ke[Math.max(0, Le)]?.focus({ preventScroll: !0 });
+          Ke[Math.max(0, Le)]?.focus();
         } else Ve && zl !== "enter" && Du();
         return !0;
       }

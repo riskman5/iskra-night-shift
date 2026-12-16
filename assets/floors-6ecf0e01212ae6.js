@@ -19,9 +19,12 @@ const stations={
   till:['Касса',5.88,-8.1,-pi/2,-.14], table:['Столик у окна',6.82,-10.25,1.31,-.42],
   lift4:['Лифт',0,6.53,pi], mira:['Мира · Дизайн',-1.57,2.1,-pi/2,-.045],
   lev:['Лев · Разработка',1.57,2.1,pi/2,-.045], asya:['Ася · Продукт',0,-2.8,0,-.04],
-  studio:['Мастерская',-5,-2.25,0,-.25]
+  studio:['Мастерская',-5,-2.25,0,-.25],
+  lift5:['Лифт',0,6.53,pi], rita:['Рита · Интернет-магазин',-1.57,2.1,-pi/2,-.045],
+  anton:['Антон · Кофейня',1.57,2.1,pi/2,-.045], vera:['Вера · Сверка платежей',0,-2.8,0,.105],
+  museum:['Витрина · Бесконтактная оплата',-5,-2.25,0,.035]
 };
-const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio']};
+const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio'],5:['lift5','rita','anton','vera','museum']};
 const input=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const point=k=>({x:stations[k][1],z:stations[k][2]});
@@ -79,7 +82,7 @@ function open(opts={}){
   const files=window.iskraFloorFiles;
   active=true;
   const origin=document.activeElement, dlg=document.createElement('dialog');
-  dlg.id='floors';dlg.setAttribute('aria-label','Москва · Третий и четвёртый этажи');
+  dlg.id='floors';dlg.setAttribute('aria-label','Москва · Этажи 3–5');
   dlg.innerHTML=`
     <canvas id="floorWorld" aria-hidden="true"></canvas>
     <div class="sfVeil"></div>
@@ -123,7 +126,7 @@ function open(opts={}){
   };
   const project={design:'',tested:false,launched:false};
   let view=null,dirty=true,frame=0,last=0,painted=0,closed=false,ready=false,nested=false;
-  let floor=opts.floor===4?4:3,here='',route=null,order=opts.order;
+  let floor=[4,5].includes(opts.floor)?opts.floor:3,here='',route=null,order=opts.order;
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
   let joystick=null,look=null,axisX=0,axisY=0;
   function refresh(){dirty=true}
@@ -176,6 +179,7 @@ function open(opts={}){
     say('Москва   /   Лифт','На какой этаж?',[
       ['3   Столовая и Дринкит',()=>enter(3)],
       ['4   Долями',()=>enter(4)],
+      ['5   T-Pay · Эквайринг',()=>enter(5)],
       [opts.onClose?'Вернуться в офис':'В меню',close]
     ]);
   }
@@ -184,6 +188,10 @@ function open(opts={}){
     if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
       to('Дринкит','drinkit'),to('Столовая',paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'),
       tray&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),back
+    ]);
+    else if(floor===5)say('T-Pay   /   5 этаж','Куда пойдём?',[
+      to('Рита · Интернет-магазин','rita'),to('Антон · Кофейня','anton'),
+      to('Вера · Сверка платежей','vera'),to('Витрина терминалов','museum'),back
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
       to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
@@ -200,7 +208,7 @@ function open(opts={}){
       say('Павел','Сначала разнесём подарки. Потом заглянем за напитками для команды.',[['В столовую',()=>walk('tray')],back]);return;
     }
     stop();nested=true;
-    window.night25.open({bridge:true,studio,sound:opts.sound,order,
+    window.night25.open({bridge:true,studio,tpay:shift.done,sound:opts.sound,order,
       onOrder(value){order=value;opts.onOrder?.(value)},
       onClose(){nested=false;resume();last=performance.now()},
       onTennis:opts.onTennis?tennis:undefined,
@@ -209,6 +217,105 @@ function open(opts={}){
     });
   }
   function tennis(){close();opts.onTennis?.()}
+  // A local rehearsal. These two transactions never touch the lunch wallet.
+  const shift={web:false,pos:false,done:false};
+  const payGoal=()=>!shift.web?'rita':!shift.pos?'anton':'vera';
+  const payLabel={rita:'К Рите',anton:'К Антону',vera:'К Вере',museum:'К витрине',lift5:'К лифту'};
+  function payProgress(key){
+    shift[key]=true;
+    view?.payments(shift);
+    if(!view)still(here);
+    update(true);refresh();
+  }
+  function payStory(k){
+    const talk=(who,line,items)=>say(who,line,items,'sfTalk');
+    const rita='Рита   /   Интернет-эквайринг',anton='Антон   /   Торговый эквайринг';
+    const vera='Вера   /   Дежурная смена';
+    const to=target=>[payLabel[target],()=>walk(target)];
+    const more=()=>[to(payGoal()),['Осмотреть этаж',()=>{}]];
+    if(k==='museum'){
+      say('Витрина   /   История оплаты','Слева за стойкой — магазин в телефоне. Справа — касса, к которой прикладывают телефон. Что общего?',[
+        ['Заглянуть за кулисы',()=>say('Эквайринг','В обоих случаях банк помогает магазину принять оплату и сообщает, прошёл ли платёж.',[to('rita'),to('anton'),back])],
+        to(payGoal()),back
+      ]);
+      return;
+    }
+    if(k==='rita'){
+      if(shift.web)return talk(rita,'Заказ № 17 уже оплачен. Обе термокружки ждут упаковки.',more());
+      const account=()=>talk('Приложение Т-Банка   /   Тест','Заказ № 17 · Две термокружки за 980 ₽. С какого счёта спишем?',[
+        ['Карманные деньги · 800 ₽',()=>talk(rita,'Не хватает 180 ₽. Деньги остались на счёте. Давай попробуем другой.',[
+          ['Выбрать другой счёт',account],back])],
+        ['Ярмарка · 1 200 ₽',()=>talk('T-Bank Pay   /   Тест','Ярмарка · 2 × 490 ₽. После оплаты на счёте останется 220 ₽.',[
+          ['Оплатить 980 ₽',()=>{payProgress('web');talk(rita,'Магазин получил подтверждение. И ни одной цифры с карты вводить не пришлось!',more())}],
+          ['Сменить счёт',account],back])],
+        back
+      ]);
+      talk(rita,'Скоро открываем ярмарку! Купишь с телефона две термокружки без ввода номера карты?',[
+        ['Выбрать T-Pay',account],
+        ['Ввести номер карты',()=>talk(rita,'Оставим карту в кармане. Кнопка T-Pay на сайте откроет приложение Т-Банка.',[
+          ['Выбрать T-Pay',account],back])],back
+      ]);
+      return;
+    }
+    if(k==='anton'){
+      if(shift.pos)return talk(anton,'Заказ № 18 оплачен. Кофе уже готов, а подтверждение для кассы где-то задержалось.',more());
+      const tap=(steady=false)=>{
+        let aligned=steady||reduced;
+        const prompt=aligned?'Телефон над терминалом. Приложи его, чтобы оплатить кофе.':
+          'Нажми «Приложить», когда телефон окажется в жёлтой зоне.';
+        talk('T-Pay   /   Тест · 260 ₽',prompt,[
+          ['Приложить',()=>{
+            if(!aligned)return talk(anton,'Телефон прошёл мимо считывателя. Списания нет.',[
+              ['Ещё раз',()=>tap()],['Придержать телефон',()=>tap(true)],back]);
+            payProgress('pos');
+            talk(anton,'На терминале «Оплачено», а касса всё ещё ждёт ответ. Запомним номер заказа — 18.',more());
+          }],back
+        ]);
+        // Sample before resume() hides the choice. Use the actual rendered
+        // position, so animation speed and a screen rotation cannot drift.
+        const button=choices[0];
+        const rail=document.createElement('span');
+        rail.className='sfReader'+(aligned?' still':'');
+        rail.setAttribute('aria-hidden','true');
+        rail.innerHTML='<i></i><b></b>';
+        button.prepend(rail);
+        button.addEventListener('click',()=>{
+          const zone=rail.firstChild.getBoundingClientRect(),phone=rail.lastChild.getBoundingClientRect();
+          const centre=phone.left+phone.width/2;
+          aligned=aligned||(centre>=zone.left&&centre<=zone.right);
+        },true);
+      };
+      talk(anton,'А теперь кофе на месте. На терминале 260 ₽, на тестовом телефоне уже настроен T-Pay.',[
+        ['Поднести телефон',()=>tap()],
+        ['Сверить заказ',()=>talk(anton,'Заказ № 18 · Два капучино по 130 ₽. Сумма верная.',[['Поднести телефон',()=>tap()],back])],back
+      ]);
+      return;
+    }
+    if(k!=='vera')return;
+    const drinkit=()=>{enter(3);walk('drinkit')};
+    const finale=()=>talk(vera,order?.picked?'Ярмарка открыта! Две кружки, два кофе и ни одного двойного списания.':
+      order?'Заказ в Дринките уже ждёт тебя. Ярмарка открыта!':
+      opts.canOrder===false?'Ярмарка открыта! Павел просил помочь с подарками, дальше можно заглянуть за кофе.':
+      'Ярмарка открыта! Я включила T-Pay для нашего заказа в Дринките. Угостим команду?',[
+        opts.canOrder!==false&&['В Дринкит',drinkit],to('museum'),['Остаться на этаже',()=>{}]
+      ]);
+    if(shift.done)return finale();
+    if(!shift.web||!shift.pos)return talk(vera,'Нужны две пробные покупки. Рита проверяет магазин на сайте, Антон — терминал у стойки.',[
+      !shift.web&&to('rita'),!shift.pos&&to('anton'),back
+    ]);
+    const review=()=>talk(vera,'Касса ждёт ответ. Найди в журнале банка платёж за два капучино.',[
+      ['№ 17 · 980 ₽',()=>talk(vera,'Это кружки с сайта. Антон пробивал кофе на терминале.',[['Сверить ещё раз',review],back])],
+      ['№ 18 · 260 ₽',()=>talk('Банк   /   Заказ № 18','Платёж подтверждён. Повторно прикладывать телефон не нужно.',[
+        ['Передать статус на кассу',()=>{payProgress('done');finale()}],back
+      ])],back
+    ]);
+    talk(vera,'Гость торопится, касса зависла. Что делаем с заказом на кофе?',[
+      ['Проверить статус в банке',review],
+      ['Попросить оплатить снова',()=>talk(vera,'Стой! Если платёж уже прошёл, мы спишем деньги дважды. Сначала найдём заказ.',[
+        ['Открыть журнал',review],back])],back
+    ]);
+  }
+
   function projectGoal(){
     return !project.design?'mira':!project.tested?'lev':!project.launched?'asya':'studio';
   }
@@ -309,6 +416,7 @@ function open(opts={}){
     if(k.startsWith('lift'))return lift();
     if(k==='drinkit')return coffee();
     if(k==='tennis')return tennis();
+    if(floor===5)return payStory(k);
     if(floor===4)return speak(k);
     if(k==='table')return eat();
     if(paid)return walk('table');
@@ -325,6 +433,13 @@ function open(opts={}){
     updateTray();update(true);
   }
   function options(k){
+    if(floor===5){
+      const label={lift5:'Вызвать лифт',rita:shift.web?'Сверить заказ':'Проверить оплату',
+        anton:shift.pos?'Найти чек':'Испытать терминал',vera:shift.done?'Поговорить с Верой':'Проверить платежи',
+        museum:'Осмотреть витрину'};
+      const next=payGoal();
+      return [label[k],k!==next?next:{rita:'anton',anton:'vera',vera:shift.done?'lift5':'museum'}[k]];
+    }
     if(k.startsWith('lift'))return ['Вызвать лифт',floor===3?(paid?'table':'drinkit'):projectGoal()];
     if(k==='drinkit')return [order&&!order.picked?'Забрать заказ':'Зайти в Дринкит',paid?'table':!tray?'tray':!fork?'fork':'salad'];
     if(k==='tennis')return ['Сыграть в теннис','tray'];
@@ -353,11 +468,11 @@ function open(opts={}){
     }
     return closest;
   }
-  const toLabel={tray:'К подносам',fork:'К приборам',salad:'К салату',soup:'К супу',pasta:'К пасте',
+  const toLabel={...payLabel,tray:'К подносам',fork:'К приборам',salad:'К салату',soup:'К супу',pasta:'К пасте',
     cakes:'К сырникам',till:'К кассе',table:'К столику',drinkit:'К Дринкиту',lev:'К Льву',mira:'К Мире',
     asya:'К Асе',studio:'В мастерскую',lift4:'К лифту'};
   function update(force=false){
-    const k=nearest(),location=floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
+    const k=nearest(),location=floor===5?'T-Pay':floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
     if(k===here&&!force&&el('Place').textContent===location)return;
     const atRegister=k==='till'&&here!=='till'&&cart&&!paid;
     here=k;dlg.dataset.station=k;
@@ -367,11 +482,11 @@ function open(opts={}){
     if(route){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
     }
-    const suggested=floor===4?projectGoal():paid?'table':!tray?(p.z>12?'drinkit':'tray'):!fork?'fork':cart?'till':'salad';
+    const suggested=floor===5?payGoal():floor===4?projectGoal():paid?'table':!tray?(p.z>12?'drinkit':'tray'):!fork?'fork':cart?'till':'salad';
     const [label,next]=k?options(k):['',suggested];
     goal=next;act.hidden=!label;act.textContent=label;
     go.hidden=!goal;go.textContent=toLabel[goal]||'';
-    cue.textContent=k?stations[k][0]:floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
+    cue.textContent=k?stations[k][0]:floor===5?'Новогодняя ярмарка':floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
     if(atRegister&&ready&&!choices.length)checkout();
   }
   function arrive(k){
@@ -389,6 +504,10 @@ function open(opts={}){
     update(true);
   }
   function still(k){
+    if(k==='vera'&&shift.web&&shift.pos)k=shift.done?'fair':'review';
+    if(k==='lift5'&&shift.done)k='openFair';
+    if(k==='rita'&&shift.web)k='onlinePaid';
+    if(k==='anton'&&shift.pos)k='coffeePaid';
     if(k==='asya'&&project.design==='Остаток к оплате')k='remainder';
     const images=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
     const image=images[k]||images.lift;
@@ -400,6 +519,7 @@ function open(opts={}){
       floor=n;
       if(view)try{
         view.make(floor);
+        if(n===5)view.payments(shift);
         if(n===4)view.design?.(project.design,project.launched);
       }catch(err){
         console.warn('Переход к короткой прогулке',err);
@@ -411,8 +531,8 @@ function open(opts={}){
     el('Hint').textContent=view?'WASD · идти      Тяни мышью · осмотр      E · действие':'Выбирай следующую остановку';
     if(entry==='drinkit')arrive('drinkit');
     else{
-      Object.assign(p,{x:0,z:n===3?16.24:5.10,yaw:n===3?.09:0,pitch:-.025,facing:0,stride:0,focus:0,shot:null,framed:false});
-      if(!view)still(n===3?'lift':'lift4');
+      Object.assign(p,{x:0,z:n===3?16.24:5.10,yaw:n===3?.09:0,pitch:n===5?.10:-.025,facing:0,stride:0,focus:0,shot:null,framed:false});
+      if(!view)still(names[n][0]);
       update(true);
     }
     ready=true;updateTray();refresh();

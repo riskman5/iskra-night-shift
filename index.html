@@ -3616,6 +3616,23 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #night25opt{grid-column:1/-1}
 #chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-c6976ed118f992.webp");background-position:center,right 11%;min-height:44px}
 #chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-e9899c422a066a.webp");background-position:center,right 56%;min-height:44px}
+#chooser .officeMap #tpayMap{--shot:url("./assets/view-pay-lift5-9d2d55d9bf1542.webp");background-position:center,right 47%;min-height:44px}
+#inside{max-height:calc(100dvh - 26px);overflow-y:auto}
+#inside,#inside *{touch-action:pan-y}
+@media(max-width:680px),(max-aspect-ratio:4/5){
+ #inside #deckswitch:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #inside #deckswitch button{min-width:0;overflow-wrap:anywhere}
+}
+@media(max-width:680px),(max-aspect-ratio:4/5){
+ #inside #deckswitch button{font-size:clamp(12px,3.55vw,14px)}
+}
+@media(max-height:740px) and (min-aspect-ratio:5/4), (min-width:681px) and (max-height:740px){
+ #inside:has(#deck17){right:12px;left:auto;top:auto;bottom:12px;width:min(410px,64%);transform:none;padding:10px 11px}
+ #inside #deckswitch:has(#deck17){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ #inside #deckswitch:has(#deck17) button{font-size:clamp(13px,1.5vw,15px);gap:7px;min-width:0;min-height:44px;padding:5px 8px;flex-direction:row;text-align:left}
+ #inside #deckswitch:has(#deck17) button b{font-size:17px;width:29px;height:29px}
+}
+
 #brief #bridgePlan{background:none;border:none;box-shadow:none;color:var(--y);min-height:44px;padding:5px 0;margin:0 0 6px}
 #brief:has(#bridgePlan:not([hidden])) #planList{margin-bottom:0}
 #night25.bridge .n25Frame{--scene:url("./assets/drinkit-6d30f0c626a7c2.webp");--focus:68%}
@@ -3696,10 +3713,10 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 .ops25 .ops25-live{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 
 </style>
-<link rel="stylesheet" href="./assets/floors-fac8235f0849cc.css">
+<link rel="stylesheet" href="./assets/floors-db9cf4d3f17352.css">
 <script src="./assets/training-7ab8b320846028.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
-<script src="./assets/floors-d13fdf1eb9fcdb.js"></script>
+<script src="./assets/floors-6ecf0e01212ae6.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -3925,7 +3942,7 @@ const drinks={
  cocoa:{label:'Какао',price:200}
 };
 function readOrder(value){
- if(typeof value?.drink!=='string'||!Object.hasOwn(drinks,value.drink)||!['full','split'].includes(value.payment))return null;
+ if(typeof value?.drink!=='string'||!Object.hasOwn(drinks,value.drink)||!['full','split','tpay'].includes(value.payment))return null;
  const picked=value.picked===true;
  const decoration=picked&&['star','plane'].includes(value.decoration)?value.decoration:'';
  return {drink:value.drink,payment:value.payment,picked,decoration};
@@ -4066,6 +4083,12 @@ function open(opts={}){
    const drink=drinks[key];
    const panel=show('checkout',place,'Дринкит',drink.label+' на четверых — '+drink.price*4+' ₽.');
    note(panel,'Бюджет команды — 800 игровых ₽.');
+   if(opts.tpay)choice(panel.box,'Оплатить T-Pay · '+drink.price*4+' ₽',()=>{
+    const app=show('checkout',place,'T-Bank Pay','Дринкит · '+drink.label+' на четверых. Списать '+drink.price*4+' игровых ₽?');
+    note(app,'Бюджет команды · 800 ₽');
+    choice(app.box,'Подтвердить оплату',()=>pay(key,'tpay'));
+    choice(app.box,'Назад',()=>checkout(key));focus();
+   });
    choice(panel.box,'Оплатить сразу · '+drink.price*4+' ₽',()=>pay(key,'full'));
    choice(panel.box,'Оплатить Долями · 4 × '+drink.price+' ₽',()=>schedule(key));
    choice(panel.box,'Изменить заказ',menu);focus();
@@ -4094,7 +4117,7 @@ function open(opts={}){
    const drink=drinks[order.drink],split=order.payment==='split';
    const paid=split?drink.price:4*drink.price;
    const panel=show('pickup',place,'Дринкит','Все четыре стаканчика готовы. Видишь синюю подсветку?');
-   const receipt=split?'Долями · внесено '+paid+' ₽, осталось 3 × '+paid+' ₽.':'Оплачено сразу · '+paid+' ₽.';
+   const receipt=split?'Долями · внесено '+paid+' ₽, осталось 3 × '+paid+' ₽.':(order.payment==='tpay'?'Оплачено T-Pay · ':'Оплачено сразу · ')+paid+' ₽.';
    note(panel,receipt+' В бюджете '+(800-paid)+' игровых ₽.');
    const collect=choice(panel.box,'Забрать из ячейки 4',()=>{
     remember({...order,picked:true});
@@ -5414,7 +5437,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 })();
 
 window.canPlay3D = () => {
-  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
+  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
   try {return !!document.querySelector('#office').getContext('webgl2',
     {alpha:true,antialias:false,depth:true,stencil:false,powerPreference:'high-performance'});}
@@ -5423,7 +5446,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-d89342774388bf.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9e858d4bc07ea7.js';
  document.head.append(startLink);
 }
 
@@ -5694,6 +5717,7 @@ window.iskraMenu = function(library){
 <button id="deskBtn"><strong>Рабочий этаж</strong><small>17 этаж · Павел и Маша</small></button>
 <button type="button" id="bridgeMap" aria-haspopup="dialog"><strong>Дринкит</strong><small>3 этаж · Переход между башнями</small></button>
 <button type="button" id="dolyameMap" aria-haspopup="dialog"><strong>Долями</strong><small>4 этаж · Команда и мастерская</small></button>
+<button type="button" id="tpayMap" aria-haspopup="dialog"><strong>T-Pay</strong><small>5 этаж · Эквайринг</small></button>
 <button id="clubDoor" class="roomEntry" hidden><svg viewBox="0 0 26 20" aria-hidden="true"><path d="M1 7h3v6H1zM6 3h3v14H6zM11 0h3v20h-3zM16 4h3v12h-3zM21 7h3v6h-3z"/></svg><span>Баттл с Павлом</span></button>
 <button id="mashaMap" class="roomEntry" aria-haspopup="dialog"><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M1 10h6l4-8 6 16 4-10 2 2h4"/></svg><span>Дежурство с Машей</span></button>
 <button id="lenaMap" class="roomEntry" title="Лена · 17 этаж · Новогодняя открытка"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#ffdc69"/><path d="M1 2L14 12L27 2" stroke="#734322" fill="none" stroke-width="2"/><circle cx="14" cy="11" r="4" fill="#c73649"/></svg><span>Релиз с Леной</span></button><button id="gymMoscow" class="roomEntry" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button><button id="runBtn"><strong>Забег по ёлке</strong><small>Сразу на трассу · 49 рядов</small></button>
@@ -10100,7 +10124,7 @@ window.iskraStartLite = function(){
   const resetShift=button('С начала',()=>{
     if(state.step===8||confirm('Начать короткую смену заново?'))startShort();
   },'',settings);
-  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
+  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
   function startShort(){
     window.iskraFilm.reset();state=empty();state.step=1;persist();playTune();movie('arrival','intro',render);
   }
@@ -10379,7 +10403,8 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
-  if(['#floor3','#dolyame'].includes(location.hash)){intro();visitFloor(location.hash==='#floor3'?3:4,false);return;}
+  const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
+  if(floorLink){intro();visitFloor(floorLink,false);return;}
   if(location.hash==='#lena'&&window.iskraLena){intro();lenaLite();return;}
   if(['#pavel','#gym','#gym-msk'].includes(location.hash)&&liteGym){intro();liteGym.open(location.hash!=='#gym');return;}
   intro();
@@ -10395,10 +10420,20 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-d89342774388bf.js',bytes:4810130};
+ const engine={url:'./assets/iskra-9e858d4bc07ea7.js',bytes:4810893};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
+     lift5:'./assets/view-pay-lift5-9d2d55d9bf1542.webp',
+     rita:'./assets/view-pay-rita-24d05a0d28ac7a.webp',
+     anton:'./assets/view-pay-anton-ccbf470aa8dd74.webp',
+     vera:'./assets/view-pay-vera-cc1f3f744c67d9.webp',
+     museum:'./assets/view-pay-museum-e3121778646bf9.webp',
+     onlinePaid:'./assets/view-pay-onlinepaid-5d244533eaef50.webp',
+     coffeePaid:'./assets/view-pay-coffeepaid-2abf06fb4e2f55.webp',
+     review:'./assets/view-pay-review-c17fc8fe8ac22e.webp',
+     fair:'./assets/view-pay-fair-dc51a3ca22bd02.webp',
+     openFair:'./assets/view-pay-openfair-c56705efc9059b.webp',
      lift:'./assets/view-hall-8fa6760ca6b7a7.webp',
      tray:'./assets/view-high-6913fc0a0351c6.webp',
      lift4:'./assets/view-wide-e9899c422a066a.webp',
@@ -10418,6 +10453,16 @@ window.iskraStartLite = function(){
      studio:'./assets/view-studio-750ef3ae5c4d1e.webp'
    },
    vertical:{
+     lift5:'./assets/view-pay-lift5-portrait-4efcbd43e2368d.webp',
+     rita:'./assets/view-pay-rita-portrait-e0c0b6819367e8.webp',
+     anton:'./assets/view-pay-anton-portrait-f85c8ccfe63592.webp',
+     vera:'./assets/view-pay-vera-portrait-eb7807973a094f.webp',
+     museum:'./assets/view-pay-museum-portrait-426a5a95157c6d.webp',
+     onlinePaid:'./assets/view-pay-onlinepaid-portrait-7801acf0ec6dc0.webp',
+     coffeePaid:'./assets/view-pay-coffeepaid-portrait-dcbd7455a1cd9e.webp',
+     review:'./assets/view-pay-review-portrait-8cde4b0d119bcd.webp',
+     fair:'./assets/view-pay-fair-portrait-c6b2f302aad31f.webp',
+     openFair:'./assets/view-pay-openfair-portrait-948f8af2db799d.webp',
      lift:'./assets/view-hall-portrait-21c11fde95ca07.webp',
      tray:'./assets/view-high-portrait-4cd3242f49f8fa.webp',
      lift4:'./assets/view-wide-portrait-905c86fdb0c3d0.webp',
@@ -10436,7 +10481,7 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-c7eb054e5bcd4f.webp',
      studio:'./assets/view-studio-portrait-7c7c4d238de034.webp'
    },
-   modules:['./assets/floor-view-74dc368d8f93e3.js','./assets/canteen-57d6c80dcebaa6.js','./assets/corridor-9cbf20e6f4a04f.js','./assets/dolyame-d0967f7f03786e.js','./assets/crew-2851e54098fe4b.js']
+   modules:['./assets/tpay-3a1d7d11d665b2.js','./assets/floor-view-f5eed3e297f470.js','./assets/canteen-57d6c80dcebaa6.js','./assets/corridor-9cbf20e6f4a04f.js','./assets/dolyame-d0967f7f03786e.js','./assets/crew-d16aebc1478a8d.js']
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();
@@ -10570,7 +10615,7 @@ window.iskraStartLite = function(){
   return result;
  }
  window.iskraTicketPhoto=manifest.find(item=>item.id==='portrait')?.url;
- if (location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
+ if (location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
  // A mode change reloads the page after changing the hash. Ignore late
  // completions from the old page, even if the 3D startup was already queued.
  window.addEventListener('hashchange',()=>{

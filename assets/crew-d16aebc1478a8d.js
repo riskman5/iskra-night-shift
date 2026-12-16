@@ -5,6 +5,9 @@
     ? new URL('staff-edf74c2339dade.webp', document.currentScript.src).href
     : './assets/staff-edf74c2339dade.webp';
   const people = {
+    rita:    {tile:2, cx:131, eyes:121, gap:71, lips:195, chin:244, skin:0xe0b097, hair:0xb98d63, shirt:0xeab139, trousers:0x263344, height:1.72},
+    anton:   {tile:9, cx:130, eyes:117, gap:68, lips:190, chin:246, skin:0xd9a38a, hair:0x6e4a31, shirt:0x28616a, trousers:0x353d49, height:1.82},
+    vera:    {tile:0, cx:134, eyes:121, gap:69, lips:197, chin:246, skin:0xd9a388, hair:0x37292a, shirt:0x303443, trousers:0x212737, height:1.70},
     mira:    {tile:4, cx:133, eyes:114, gap:68, lips:187, chin:233, skin:0xdaaa94, hair:0x79442d, shirt:0xe7dacc, trousers:0x465b62, height:1.70},
     lev:     {tile:1, cx:130, eyes:113, gap:68, lips:188, chin:247, skin:0xd1a48f, hair:0x604430, shirt:0x50625e, trousers:0x333e4b, height:1.82},
     asya:    {tile:6, cx:131, eyes:119, gap:68, lips:193, chin:241, skin:0xd6a790, hair:0x30272a, shirt:0x934e47, trousers:0x333840, height:1.72},
@@ -65,6 +68,9 @@
     let edge=.081-.014*smooth(a/.95)-.038*smooth((a-.76)/.55)
       +.005*gaussian(a-1.54,.18)+(nape-.023)*smooth((a-1.58)/.57);
     edge+=front*(.0011*Math.sin(7*theta)+.0006*Math.sin(31*theta+.5)+.0005*Math.sin(theta*46));
+    if(tile===2)edge+=.009*gaussian(theta+.18,.42)-.006*gaussian(theta-.64,.31);
+    if(tile===9)edge+=.008*gaussian(a-.95,.36)-.010*front*gaussian(theta,.4)+.003*front*Math.sin(theta*23);
+    if(tile===0)edge+=.008*front-.006*gaussian(theta+.52,.30);
     if(tile===1)edge+=.014*gaussian(theta-.42,.35)-.016*gaussian(theta+.66,.41);
     if(tile===6)edge+=.005*gaussian(theta-.21,.63);
     if(tile===4)edge+=.006*gaussian(theta-.26,.35);
@@ -101,7 +107,7 @@
       src.drawImage(image,person.tile%4*sw,Math.floor(person.tile/4)*sh,sw,sh,0,0,sw,sh);
       const data=src.getImageData(0,0,sw,sh).data;
       const sample=(x,y)=>(Math.max(0,Math.min(sh-1,Math.floor(y*sh/256)))*sw+Math.max(0,Math.min(sw-1,Math.floor(x*sw/256))))*4;
-      const scale=person.gap/.064,beard=person.tile===3||person.tile===1;
+      const scale=person.gap/.064,beard=person.tile===3||person.tile===1||person.tile===9;
       const x0=person.cx;
       const top=rowEye-18;
       open=g.createImageData(w,h);
@@ -119,7 +125,7 @@
         const jaw=smooth((-y-.021)/.088);
         const sy=person.eyes-(y-.014)*(y>.014?1015:(person.lips-person.eyes)/.070);
         const brow=smooth((.089-y)/.021),chin=smooth((person.chin-sy)/12);
-        const temple=.070-.021*jaw-.014*smooth((y-.018)/.048)-(person.tile===4?.011:0)*smooth((-y-.040)/.047);
+        const temple=.070-.021*jaw-.014*smooth((y-.018)/.048)-(person.tile===4||person.tile===0?.011:0)*smooth((-y-.040)/.047);
         for(let i=0;i<w;i++){
           const [sin,cos,edgeY]=meridians[i];
           const x=sin*radius,ax=Math.abs(x);
@@ -200,7 +206,8 @@
   window.iskraCrew=function(a,role,x,z,ry){
     const T=a.T,person=people[role]||people.cashier;
     const mira=role==='mira',lev=role==='lev',asya=role==='asya',cashier=role==='cashier';
-    const cook=role==='cook',barista=role==='barista',slim=mira||asya||cashier;
+    const rita=role==='rita',anton=role==='anton',vera=role==='vera';
+    const cook=role==='cook',barista=role==='barista',slim=mira||asya||cashier||rita||vera;
     const root=new T.Group();
     root.name='crew-'+role;root.position.set(x,0,z);root.rotation.y=ry||0;
     root.scale.setScalar(person.height/1.741);a.scene.add(root);
@@ -246,10 +253,11 @@
 
     const pelvis=group(root,0,.91,0),body=group(pelvis,0,.025,0);
     const width=slim?.94:1.07;
-    const top=rings(body,shirt,[[-.074,.184*width,.117],[-.068,.186*width,.119],[-.045,.185*width,.116],[-.027,.185*width,.118],
+    const drape=[[-.074,.184*width,.117],[-.068,.186*width,.119],[-.045,.185*width,.116],[-.027,.185*width,.118],
       [.046,.167*width,.107],[.105,.161*width,.105],[.15,.155*width,.102],[.266,.175*width,.114,.004],[.355,.195*width,.116],
       [.409,.197*width,.105,-.007],[.443,.176*width,.097,-.009],[.465,.130*width,.084,-.006],
-      [.480,.094*width,.071,-.004],[.501,.061,.057]],32);
+      [.480,.094*width,.071,-.004],[.501,.061,.057]];
+    const top=rings(body,shirt,drape,32);
     // Let the hem drape around both legs, including the leading thigh.
     const fabric=top.geometry.attributes.position;
     for(let i=0;i<fabric.count;i++){
@@ -277,6 +285,62 @@
     }else if(mira){
       rings(body,shirt,[[.456,.100,.079],[.480,.081,.075],[.512,.066,.062],[.516,.064,.061],[.521,.062,.060]]);
       rings(body,ivory,[[.507,.071,.066],[.512,.070,.065]]);
+    }else if(rita){
+      rings(body,shirt,[[.455,.102,.083],[.476,.085,.078],[.494,.069,.069],[.514,.067,.067],[.528,.063,.065],[.529,.061,.063]]);
+      for(const h of [.490,.496])rings(body,ivory,[[h,.075,.071],[h+.003,.073,.071]]);
+      rings(body,shirt,[[-.067,.179,.119],[-.059,.184,.123],[-.042,.186,.121],[-.025,.185,.120]]);
+      for(const s of [-1,1]){
+        line(body,cloth(0xad7042),[s*.052,.479,.054],[s*.036,.427,.094],.0018);
+        line(body,cloth(0xad7042),[s*.036,.427,.094],[0,.354,.118],.0017);
+      }
+      oval(body,cloth(0x293848),0,.344,.119,.011,.014,.004);
+      oval(body,ivory,0,.346,.122,.006,.007,.002);
+    }else if(anton||vera){
+      // Fold collars and lapels around the same chest profile as the shirt.
+      const profile=drape.map(([y,w,d,z=0])=>[y,w,d,z]);
+      const panel=(mat,lo,hi,edges,depth)=>{
+        const geo=new T.PlaneGeometry(1,1,10,20),pos=geo.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const u=pos.getX(i)+.5,v=pos.getY(i)+.5,y=lo+v*(hi-lo);
+          const [left,right]=edges(v),x=left+u*(right-left);
+          const [rx,rz,offset]=section(profile,y);
+          const z=offset+Math.sqrt(1-(x/rx)**2)*rz+depth;
+          pos.setXYZ(i,x,y,z);
+        }
+        geo.computeVertexNormals();
+        mesh(body,geo,mat);
+      };
+      if(anton){
+        rings(body,shirt,[[.472,.098,.078],[.486,.083,.073],[.509,.067,.067,-.006]]);
+        for(const s of [-1,1]){
+          panel(cloth(0x356971),.405,.480,t=>{
+            const x=s*(.064-.019*t),w=.034*t;
+            return [x-w,x+w];
+          },.008);
+          const pocket=group(body,s*.093,.299,.105);
+          pocket.rotation.y=s*.31;
+          box(pocket,cloth(0x19444e),0,0,0,.075,.081,.006);
+          box(pocket,shirt,0,-.004,.003,.071,.070,.005);
+          box(pocket,cloth(0x36727a),0,.032,.006,.078,.016,.005);
+          oval(pocket,cloth(0xf4cb6d),0,.031,.011,.004,.004,.002);
+        }
+        for(let n=0;n<6;n++){
+          const y=.420-n*.073;
+          oval(body,ivory,0,y,section(profile,y)[1]+.004,.004,.004,.003);
+        }
+      }else{
+        panel(ivory,.178,.491,t=>[-.047*t,.047*t],.005);
+        oval(body,cloth(0xd0a457),0,.126,.107,.008,.008,.004);
+        for(const s of [-1,1]){
+          panel(cloth(0x3c4254),.178,.450,t=>{
+            const x=s*.060*t,w=.029*t*smooth((1.16-t)*5);
+            return [x-w,x+w];
+          },.008);
+          panel(cloth(0x484e61),.400,.470,t=>[s*.070*(1-.16*t)-.026*t,s*.070*(1-.16*t)+.026*t],.012);
+        }
+        box(body,cloth(0xffcd38),-.081,.370,.111,.022,.006,.003);
+        box(body,cloth(0xffcd38),-.081,.360,.111,.006,.016,.003);
+      }
     }else if(asya || cook){
       for(const s of [-1,1]){
         const lapel=oval(body,cook?ivory:shirt,s*.053,.452,.084,.027,.049,.008);
@@ -326,7 +390,7 @@
         [-.164,.056,.057],[-.058,.067,.067],[-.008,.072,.071],[.019,.068,.066],[.038,.057,.058],[.051,.039,.043],[.058,.014,.018]]);
       upper.rotation.z=-s*.022;
       const elbow=group(arm,0,-.275,0);
-      const rolled=barista||cook||asya,gesture=s===1;
+      const rolled=barista||cook||asya||anton,gesture=rita?s===-1:s===1;
       // Narrow the wrist into the palm. Both caps stay inside the joint,
       // even with a bent wrist or an outstretched arm.
       rings(elbow,rolled?skin:shirt,[[-.257,.020,.016],[-.245,.027,.021],[-.226,.028,.023],
@@ -336,7 +400,7 @@
         [-.054,.054,.052],[-.013,.051,.051],[.012,.045,.044],[.025,.036,.035]]);
       else rings(elbow,shirt,[[-.249,.032,.027],[-.242,.035,.029],[-.217,.035,.031],[-.211,.038,.035],[-.189,.034,.032]]);
       const palm=group(elbow,0,-.246,0);
-      const holding=mira||(gesture&&asya);
+      const holding=mira||(gesture&&(asya||rita));
       const resting=!gesture&&!holding&&!barista&&!cashier;
       palm.rotation.set(holding?0:gesture&&barista?.26:.13,s*(holding?.05:gesture?.56:.95),s*(holding?.08:-.12),'ZXY');
       rings(palm,skin,[[-.098,.018,.010,.008],[-.087,.035,.014,.007],[-.068,.039,.018,.005],
@@ -348,9 +412,29 @@
       }
       const thumb=oval(palm,skin,-s*.034,-.047,.015,.013,.031,.013);
       thumb.rotation.set(-.42,0,-s*.54);
-      const upperX=gesture?(asya?-.95:mira?-.40:lev?-.17:cook?-.20:barista?-.35:-.20):mira?-.34:asya?-.08:-.13;
-      const lowerX=gesture?(asya?-.74:mira?-1.40:lev?-.85:barista?-1.23:-.62):mira?-1.24:cashier?-.93:barista?-.79:-.28;
-      arm.rotation.set(upperX,0,s*(asya&&gesture?.48:.14));elbow.rotation.x=lowerX;
+      const upperX=gesture?(rita?-.44:anton?-.36:vera?-.63:asya?-.95:mira?-.40:lev?-.17:cook?-.20:barista?-.35:-.20):mira?-.34:asya?-.08:-.13;
+      const lowerX=gesture?(rita?-1.98:anton?-.93:vera?-.93:asya?-.74:mira?-1.40:lev?-.85:barista?-1.23:-.62):mira?-1.24:cashier?-.93:barista?-.79:-.28;
+      arm.rotation.set(upperX,0,s*(asya&&gesture?.48:vera&&gesture?.35:.14));elbow.rotation.x=lowerX;
+      if(anton&&!gesture){
+        rings(elbow,black,[[-.225,.033,.026],[-.202,.034,.028]]);
+        box(elbow,black,-.029,-.213,0,.017,.041,.039);
+        box(elbow,cloth(0xffc635),-.038,-.213,0,.002,.025,.025);
+      }
+      if(rita){
+        for(const y of [-.235,-.224])rings(elbow,ivory,[[y,.036,.032],[y+.005,.036,.032]]);
+        if(gesture){
+          // The demo handset follows Rita's palm as she presents T-Pay.
+          const phone=group(palm,-.007,-.119,-.007);
+          phone.rotation.x=2.28;
+          box(phone,black,0,0,0,.078,.155,.012);
+          box(phone,ivory,0,0,.006,.071,.141,.002);
+          box(phone,black,0,.064,.008,.018,.004,.001);
+          box(phone,cloth(0xffd21f),0,.014,.008,.042,.042,.001);
+          box(phone,black,0,.023,.009,.023,.006,.001);
+          box(phone,black,0,.013,.009,.006,.018,.001);
+          box(phone,cloth(0x0d7653),0,-.039,.008,.056,.014,.001);
+        }
+      }
       if(gesture&&(asya||mira)){
         line(palm,cloth(asya?0x232e40:0xa14a34),[-.024,-.085,.019],[-.018,-.034,.137],asya?.006:.0038);
         oval(palm,ivory,-.018,-.034,.14,.004,.004,.007);
@@ -426,7 +510,8 @@
         uv.setXY(i,.5+.48*x,.5+.48*y);
       }
       bowl.computeVertexNormals();mesh(ear,bowl,shell);
-      if(mira||asya)oval(ear,cloth(0xc7a05f),0,-.024,.007,.003,.004,.003);
+      if(mira||asya||vera)oval(ear,cloth(0xc7a05f),0,-.024,.007,.003,.004,.003);
+      if(vera)mesh(ear,new T.TorusGeometry(.008,.0014,6,18),cloth(0xffc96e),0,-.032,.007);
     }
     // Hair roots stay close to the skin at the temples. The layers fan
     // out towards the crown and taper to the nape, leaving the ears free.
@@ -449,15 +534,15 @@
         rz+=(.107+wave-.012*fall-rz)*lower;
         offset+=.012*fall;
       }
-      const volume=mira?.012:lev?.010:barista?.0032:cook?.002:.008;
+      const volume=rita?.012:anton?.004:vera?.006:mira?.012:lev?.010:barista?.0032:cook?.002:.008;
       const rootTuck=t<.016?-.001:t<.060?.0006:.0026;
       const feather=.0014*Math.cos(theta*34+3*top)+.001*Math.sin(theta*23-4*top);
-      const part=lev?gaussian(theta-.44+.38*top,.080)*front:0;
+      const part=rita?gaussian(theta+.18-.13*top,.060)*front:lev?gaussian(theta-.44+.38*top,.080)*front:0;
       const lift=(rootTuck+(volume+feather)*Math.sin(Math.PI*top*.84))*(1-smooth((top-.81)/.19))*(1-.79*part);
       const height=(.002+volume)*smooth(top/.95)-.005*part*Math.sin(top*Math.PI);
-      const sweep=lev?-.017:mira?.008:barista?-.003:0;
-      const crest=barista?.002*front*gaussian(top-.31,.29)*(1+.08*Math.cos(21*theta+3*top)):0;
-      const flow=lev?-.48:mira?-.07:asya?.48:cashier?.35:.14;
+      const sweep=anton?-.008:rita?.005:lev?-.017:mira?.008:barista?-.003:0;
+      const crest=anton?.011*front*gaussian(top-.36,.28)*(1+.18*Math.cos(21*theta+4*top)):barista?.002*front*gaussian(top-.31,.29)*(1+.08*Math.cos(21*theta+3*top)):0;
+      const flow=rita?.03:anton?-.42:vera?.58:lev?-.48:mira?-.07:asya?.48:cashier?.35:.14;
       cap.attributes.uv.setX(i,cap.attributes.uv.getX(i)+Math.sin(theta+.3)*flow*(top-.3)*.51);
       hp.setXYZ(i,nx*(wf*rx+lift)+sweep*top*top,y+height+crest,offset+nz*(rz+lift+crest)-.003*top);
     }
@@ -485,6 +570,7 @@
           const n=j*14+l;
           const v=center.clone().addScaledVector(x,p.getX(n)*at(u,3)).addScaledVector(z,p.getZ(n)*at(u,4));
           p.setXYZ(n,v.x,v.y,v.z);
+          if(rita||anton||vera)geo.attributes.uv.setX(n,.05+.25*geo.attributes.uv.getX(n));
         }
       }
       geo.computeVertexNormals();mesh(head,geo,mat);
@@ -520,6 +606,63 @@
           ],[s,.6,.7]);
         }
       }
+    }else if(rita){
+      // A soft wave from an off-centre part. Vary length and curl through
+      // the back so the tips sit on the shoulders instead of a flat rim.
+      for(const s of [-1,1]){
+        for(let i=0;i<8;i++){
+          const a=1.09+i*.277,x=s*Math.sin(a),z=Math.cos(a);
+          const twist=Math.sin(2.4*i+s*.82),length=.175+.037*(i/7)+.016*twist;
+          lock([
+            [-.005,.129,.011*z,.001,.001],
+            [.050*x,.115,.058*z-.004,.022,.010],
+            [.079*x,.075,.096*z-.007,.024,.012],
+            [.086*x,.025,.098*z-.011,.024,.013],
+            [.092*x,-.023,.102*z-.011,.022,.014],
+            [.087*x,-.071,.103*z-.005,.023,.013],
+            [.086*x,-.117,.102*z+.002,.022,.011],
+            [.095*x+.005*twist,-.143,.110*z-.002,.017,.009],
+            [.100*x,-length+.017,.112*z+.008*twist,.009,.004],
+            [.089*x,-length,.116*z+.015*twist,.0002,.0001]
+          ],[x,.2,z]);
+        }
+        for(let n=0;n<3;n++){
+          const d=.010*n;
+          lock([[-.011,.124,.026,.003,.001],
+            [s*.025,.117,.057-d,.015,.010],
+            [s*.056,.091,.065-d,.016,.009],
+            [s*.074,.055,.055-d,.013,.007],
+            [s*.080,.012,.046-d,.012,.006],
+            [s*.085,-.045,.057-d,.008,.004],
+            [s*.076,-.084,.060-d,.005,.002],
+            [s*.080,-.136,.067-d,.0001,.0001]
+          ],[s,.4,.7]);
+        }
+      }
+    }else if(vera){
+      const tie=cloth(0xe5a82f);
+      oval(head,tie,0,.065,-.104,.031,.029,.026);
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,x=Math.sin(a),z=Math.cos(a),end=-.205-.023*Math.sin(a*3);
+        lock([
+          [.015*x,.077,-.076,.002,.001],
+          [.017*x,.069,-.111+.006*z,.012,.010],
+          [.024*x,.051,-.144+.013*z,.018,.014],
+          [.029*x,-.013,-.156+.026*z,.018,.015],
+          [.026*x+.004,-.096,-.144+.023*z,.016,.013],
+          [.023*x+.016,-.153,-.142+.021*z,.015,.011],
+          [.015*x+.028,end+.020,-.149+.019*z,.008,.005],
+          [.014*x+.032,end,-.168+.019*z,.0002,.0001]
+        ],[x,.2,z]);
+      }
+      for(const s of [-1,1]){
+        lock([[.021,.116,.032,.003,.002],[s*.046,.102,.049,.016,.008],
+          [s*.072,.064,.043,.013,.008],[s*.078,.045,-.012,.011,.006],
+          [s*.063,.044,-.063,.011,.006],[s*.015,.069,-.101,.0002,.0002]],[0,.7,1]);
+        lock([[s*.067,.065,.037,.002,.002],[s*.072,.035,.038,.003,.003],
+          [s*.075,.014,.042,.0015,.0015],[s*.079,-.004,.044,.0004,.0005]],[s,0,.4]);
+      }
+
     }else if(lev){
       for(let n=0;n<3;n++){
         const d=n*.012;
@@ -609,11 +752,18 @@
       body.position.y=.025+.0016*breath;
       body.rotation.y=.028*movement*Math.sin(t*.43+phase);
       neck.rotation.set(.036*movement*Math.sin(t*.63+phase)+(mira?.052:.041),.11*movement*Math.sin(t*.39+phase),.025*movement*Math.sin(t*.31+phase));
+      if(rita||anton||vera){
+        const glance=movement*gaussian(Math.sin(.42*t+phase),.34);
+        neck.rotation.x+=(rita?.11:anton?.15:.04)*glance;
+        neck.rotation.y+=(rita?-.20:anton?.13:-.11)*glance;
+      }
       const beat=(t+phase)%(3.67+person.tile*.09);
       blink(beat<.13);
       for(const {arm,elbow,upperX,lowerX,gesture,s} of armRigs){
         const motion=movement*Math.sin(t*(gesture&&asya?1.18:.82)+phase+s);
-        arm.rotation.x=upperX+motion*(gesture&&asya?.088:.026);
+        arm.rotation.x=upperX+motion*(gesture?(asya?.088:anton?.098:vera?.072:.026):.026);
+        if(gesture&&rita)arm.rotation.y=.095*movement*Math.sin(t*.92+phase);
+        if(gesture&&vera)arm.rotation.z=s*(.35+.102*motion);
         elbow.rotation.x=lowerX+.043*motion;
       }
     };
