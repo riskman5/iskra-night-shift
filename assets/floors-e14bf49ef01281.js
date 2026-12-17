@@ -77,6 +77,15 @@ function load(src){
   }));
   return scripts.get(src);
 }
+// Warm up just the annex on floor selection. A failed request is evicted
+// by load() and can be retried on arrival, including on an intermittent link.
+let warming=null;
+function prepare(){
+  const files=window.iskraFloorFiles;
+  if(!files||warming)return;
+  warming=Promise.all([files.view,files.cabin,...files.modules].map(load))
+    .catch(()=>{}).finally(()=>{warming=null});
+}
 function open(opts={}){
   if(active||window.night25.active||window.iskraDuel?.active)return;
   const files=window.iskraFloorFiles;
@@ -107,7 +116,13 @@ function open(opts={}){
       </div>
     </section>
     <div id="floorCaption" class="sceneCaption"><section id="floorReply" hidden><small></small><p aria-live="polite"></p><div></div></section></div>
-    <div id="floorLoading" role="status">Лифт поднимается…</div>`;
+    <section id="floorRide" hidden aria-label="Лифт">
+      <header><div><small></small><strong role="status"></strong></div>
+        <button id="floorPause" aria-pressed="false">Пауза</button></header>
+      <button id="floorSkip">Пропустить</button>
+    </section>
+    <div id="floorLoading"><div role="status"><small></small><strong></strong><i></i></div>
+      <button id="floorCancel" aria-label="Отменить загрузку">×</button></div>`;
   const el=id=>dlg.querySelector('#floor'+id);
   const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -129,6 +144,17 @@ function open(opts={}){
   let floor=[4,5].includes(opts.floor)?opts.floor:3,here='',route=null,order=opts.order;
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
   let joystick=null,look=null,axisX=0,axisY=0;
+  let ride=null,loaded=false,failed=false;
+  const loading=el('Loading'),cabin=el('Ride');
+  const originFloor=opts.fromFloor;
+  const destination={3:'Дринкит и столовая',4:'Долями',5:'T-Pay'};
+  // A direct link and a completed ride have no direction of travel.
+  loading.querySelector('small').textContent='Москва　/　'+floor+' этаж';
+  loading.querySelector('strong').textContent=destination[floor];
+  const preview=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
+  const shot=originFloor&&!reduced?files.sky:preview[opts.entry==='drinkit'?'drinkit':names[floor][0]];
+  loading.style.backgroundImage='url("'+shot+'")';
+  dlg.dataset.mode='loading';
   function refresh(){dirty=true}
   function stop(){
     keys.clear();p.stride=0;refresh();joystick=look=null;axisX=axisY=0;
@@ -142,6 +168,7 @@ function open(opts={}){
   function close(){
     if(closed)return;
     closed=true;active=false;stop();cancelAnimationFrame(frame);
+    ride?.trip.dispose();ride=null;
     window.removeEventListener('keydown',down,true);
     window.removeEventListener('keyup',up,true);
     window.removeEventListener('blur',pause);
@@ -179,15 +206,15 @@ function open(opts={}){
   const back=['Назад',()=>{}];
   function lift(){
     say('Москва   /   Лифт','На какой этаж?',[
-      ['3   Столовая и Дринкит',()=>enter(3)],
-      ['4   Долями',()=>enter(4)],
-      ['5   T-Pay · Эквайринг',()=>enter(5)],
-      [opts.onClose?'Вернуться в офис':'В меню',close]
+      ['3   Столовая и Дринкит',()=>travel(3)],
+      ['4   Долями',()=>travel(4)],
+      ['5   T-Pay · Эквайринг',()=>travel(5)],
+      [opts.onClose?(opts.returnFloor===1?'Вернуться в лобби':'Вернуться в офис'):'В меню',()=>opts.returnFloor?travel(opts.returnFloor,null,close):close()]
     ]);
   }
   // Every detour should return to the next unfinished step of the same lunch.
   function canteenGoal(){return paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'}
-  function toCanteen(){if(floor!==3)enter(3);walk(canteenGoal())}
+  function toCanteen(){travel(3,canteenGoal())}
   function navigation(){
     const to=(label,k)=>[label,()=>walk(k)];
     if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
@@ -217,7 +244,7 @@ function open(opts={}){
       onOrder(value){order=value;opts.onOrder?.(value)},
       onClose(){nested=false;resume();last=performance.now()},
       onTennis:opts.onTennis?tennis:undefined,
-      onStudio:()=>{enter(4);walk('studio')},
+      onStudio:()=>travel(4,'studio'),
       onCanteen:toCanteen
     });
   }
@@ -297,7 +324,7 @@ function open(opts={}){
       return;
     }
     if(k!=='vera')return;
-    const drinkit=()=>{enter(3);walk('drinkit')};
+    const drinkit=()=>travel(3,'drinkit');
     const finale=()=>talk(vera,order?.picked?'Ярмарка открыта! Две кружки, два кофе и ни одного двойного списания.':
       order?'Заказ в Дринките уже ждёт тебя. Ярмарка открыта!':
       opts.canOrder===false?'Ярмарка открыта! Павел просил помочь с подарками, дальше можно заглянуть за кофе.':
@@ -367,7 +394,7 @@ function open(opts={}){
       ]);
     }else if(order?.picked)coffee(true);
     else say('Мастерская   /   Долями','Ребята ждут горячие напитки из Дринкита. Принесёшь их — сложим украшение для открытки.',[
-      ['Спуститься за напитками',()=>{enter(3);walk('drinkit')}],back
+      ['Спуститься за напитками',()=>travel(3,'drinkit')],back
     ]);
   }
   function placeTray(){
@@ -415,7 +442,7 @@ function open(opts={}){
     const earned=wallet.finishMeal(paid.number);
     paid=null;cart=0;tray=fork=false;updateTray();update(true);
     say('Столик у окна',earned?'Обед в хорошей компании. Кешбэк 50 ₽ уже в кошельке.':'Спасибо за обед!',[
-      ['Заглянуть в Долями',()=>enter(4)],['К лифту',lift],['Остаться на этаже',()=>{}]
+      ['Заглянуть в Долями',()=>travel(4)],['К лифту',lift],['Остаться на этаже',()=>{}]
     ]);
   }
   function run(){
@@ -526,6 +553,39 @@ function open(opts={}){
     dlg.dataset.floor=floor;dlg.classList.toggle('sfSteps',!view);
     el('Hint').textContent=view?'WASD · идти      Тяни мышью · осмотр      E · действие':'Выбирай следующую остановку';
   }
+  // All inter-floor callbacks resume after the doors open. Keep the
+  // wallet, tray, drinks, workshop and fair in this controller throughout.
+  function beginTrip(from,to,arriveAt){
+    stop();
+    try{
+      view.make('cabin');
+      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close),arriveAt};
+      ready=false;loading.hidden=true;dlg.dataset.mode='ride';
+      last=performance.now();
+      return true;
+    }catch(error){
+      console.warn('Кабина недоступна',error);
+      window.iskraLift?.controls(false);cabin.hidden=true;
+      ready=false;
+      return false;
+    }
+  }
+  function finishTrip(){
+    const {trip,arriveAt}=ride;
+    trip.dispose();ride=null;
+    dlg.dataset.mode='walk';
+    if(loaded)arriveAt();
+    else {dlg.dataset.mode='loading';loading.hidden=false}
+  }
+  function travel(to,next,done){
+    if(ride||closed||!ready)return;
+    const arriveAt=()=>{
+      if(done)return done();
+      if(floor!==to)enter(to);
+      if(next)walk(next);
+    };
+    if(floor===to||!view||reduced||!beginTrip(floor,to,arriveAt))arriveAt();
+  }
   function lostContext(){
     if(closed||!view)return;
     // Keep the active reply, wallet, order and elevator. If the driver
@@ -533,12 +593,13 @@ function open(opts={}){
     const destination=route?goal:here;
     const renderer=view;
     view=null;stop();displayMode();
-    if(destination)arrive(destination);
+    if(ride)finishTrip();
+    else if(destination)arrive(destination);
     else arrive(names[floor][0]);
     renderer.dispose(true);
   }
   function enter(n,entry){
-    stop();p.speaking=false;
+    stop();p.speaking=false;dlg.dataset.mode='walk';
     if(!ready||floor!==n){
       floor=n;
       if(view)try{
@@ -558,6 +619,12 @@ function open(opts={}){
       update(true);
     }
     ready=true;updateTray();refresh();
+    if(view){
+      view.render(p,reduced?0:performance.now()/1000);
+      dirty=false;
+    }
+    loading.hidden=true;
+    canvas.classList.add('sfArrival');
     if(!act.hidden)act.focus({preventScroll:true});else go.focus({preventScroll:true});
   }
   function resize(){
@@ -568,6 +635,14 @@ function open(opts={}){
   function down(e){
     if(nested||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
     const code=e.code;
+    if(ride){
+      if((code==='Enter'||code==='Space')&&cabin.contains(e.target)&&e.target.closest('button'))return;
+      if(['KeyP','Escape','Enter','Space','KeyE'].includes(code)){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(!e.repeat)ride.trip.key(code);
+      }
+      return;
+    }
     const digit=Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
     if(!input.has(code)&&!digit&&!['Escape','Enter','Space','KeyE','KeyJ','KeyL'].includes(code))return;
     e.stopImmediatePropagation();
@@ -616,6 +691,7 @@ function open(opts={}){
   }
   el('Stick').onpointerdown=joystickStart;el('Stick').onpointermove=joystickMove;
   el('Stick').onlostpointercapture=releaseStick;
+  canvas.onanimationend=()=>canvas.classList.remove('sfArrival');
   canvas.onpointerdown=e=>{
     if(look||!ready||choices.length)return;
     look={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)
@@ -676,8 +752,13 @@ function open(opts={}){
   function tick(now){
     if(closed)return;
     frame=requestAnimationFrame(tick);
-    const dt=clamp((now-last)/1000,0,.09);last=now;
-    if(!ready||nested||document.hidden||!view)return;
+    const dt=clamp((now-last)/1000,0,ride ? .2 : .09);last=now;
+    if(nested||document.hidden||!view)return;
+    if(ride){
+      if(ride.trip.tick(dt,loaded))finishTrip();
+      return;
+    }
+    if(!ready)return;
     if(!choices.length)move(dt);
     if(dirty||(!reduced&&now-painted>85)){
       dirty=false;painted=now;view.render(p,reduced?0:now/1000);
@@ -686,35 +767,46 @@ function open(opts={}){
   let pressed=false;
   dlg.addEventListener('pointerdown',()=>{pressed=true},{once:true,capture:true});
   dlg.addEventListener('click',e=>{if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}},true);
+  el('Cancel').onclick=close;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready)navigation()};
   el('Lift').onclick=()=>{if(ready)lift()};
   go.onclick=()=>{if(route){stop();update(true)}else walk(goal)};
   act.onclick=run;
-  dlg.oncancel=e=>{e.preventDefault();cancel()};
+  dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};
   window.addEventListener('keydown',down,true);
   window.addEventListener('keyup',up,true);
   window.addEventListener('blur',pause);
   window.addEventListener('resize',resize);
   document.body.append(dlg);dlg.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
-  Promise.all([window.iskraInteriorKit?null:load(files.engine),...files.modules.map(load),
-    document.fonts.load('700 18px Onest').catch(()=>{})]).then(()=>{
-    if(closed)return;
+  // A map shortcut can start the ride before the heavier floor modules
+  // arrive. Direct visits don't acquire a fictitious departure floor.
+  const rooms=Promise.all([...files.modules.map(load),document.fonts.load('700 18px Onest').catch(()=>{})]);
+  const start=Promise.all([window.iskraInteriorKit?null:load(files.engine),load(files.view),
+    reduced?null:load(files.cabin).catch(()=>{})]).then(()=>{
+    if(closed||failed)return;
     if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
     try{
       if(window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'}))view=window.iskraFloorView(canvas,window.iskraInteriorKit,files,refresh);
       if(view)canvas.addEventListener('webglcontextlost',lostContext,{once:true});
     }catch{view=null}
-    el('Loading').hidden=true;
-    enter(floor,opts.entry);
+    if(view&&window.iskraCabin&&!reduced&&originFloor&&originFloor!==floor)
+      beginTrip(originFloor,floor,()=>enter(floor,opts.entry));
     frame=requestAnimationFrame(tick);
+  });
+  Promise.all([rooms,start]).then(()=>{
+    if(closed)return;
+    loaded=true;
+    if(!ride)enter(floor,opts.entry);
   }).catch(err=>{
     if(closed)return;
-    console.error('Загрузка этажа',err);el('Loading').hidden=true;
+    failed=true;
+    if(ride){ride.trip.dispose();ride=null}
+    console.error('Загрузка этажа',err);loading.hidden=true;
     say('Лифт','Не удалось загрузить этаж. Проверим соединение?',[
       ['Повторить',()=>{close();open(opts)}],['Вернуться',close]
     ]);
   });
 }
-window.iskraFloors={open,get active(){return active}};
+window.iskraFloors={open,prepare,get preparing(){return !!warming},get active(){return active}};
 })();

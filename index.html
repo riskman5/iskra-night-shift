@@ -417,7 +417,8 @@ body.north #ending{max-width:9em}
 #tableLabels span{position:absolute;left:0;top:0;padding:.48em .76em;background:#11141ac9;border:1px solid #ffffff32;color:#fff5e2;box-shadow:0 3px 22px #0d0a0b50;border-radius:7px;font-size:clamp(14px,1.15vw,19px);font-weight:480;white-space:nowrap}
 #tableLabels span:after{content:'';position:absolute;left:50%;top:100%;height:20px;width:1px;background:linear-gradient(#ffcf4d,#ffef8a56)}
 #traversal{z-index:99;pointer-events:auto;display:grid;place-items:center;background:linear-gradient(107deg,#181920,#090b0f);color:#ffdf81;font-size:clamp(24px,4vw,50px);font-weight:600;letter-spacing:-.035em}
-#traversal span:before{content:'↑';margin-right:.51em;color:white}
+#traversal{background:linear-gradient(0deg,#070e1bea,#10162544),url("./assets/sky-11efd30c294b17.jpg") center/cover}
+#traversal span{align-self:end;margin-bottom:max(11vh,env(safe-area-inset-bottom));text-shadow:0 2px 24px #080917}
 body.onFloor #day:before{display:none}body.onFloor #hint{max-width:min(90%,620px)}
 @media(max-width:820px){
  #dock #floorMap,#dock #how{width:42px;height:42px;min-height:42px;padding:0}
@@ -3713,10 +3714,11 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 .ops25 .ops25-live{position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;pointer-events:none}
 
 </style>
-<link rel="stylesheet" href="./assets/floors-db9cf4d3f17352.css">
+<link rel="stylesheet" href="./assets/floors-198f469ceaa7cc.css">
 <script src="./assets/training-7ab8b320846028.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
-<script src="./assets/floors-8986032810ddb9.js"></script>
+<script src="./assets/lift-9118efa998a6cf.js"></script>
+<script src="./assets/floors-e14bf49ef01281.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5446,7 +5448,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9e858d4bc07ea7.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-d2fa7c95a39d49.js';
  document.head.append(startLink);
 }
 
@@ -10420,7 +10422,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-9e858d4bc07ea7.js',bytes:4810893};
+ const engine={url:'./assets/iskra-d2fa7c95a39d49.js',bytes:4813591};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
@@ -10481,7 +10483,8 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-3748b515b28223.webp',
      studio:'./assets/view-studio-portrait-037e5de10a0dc2.webp'
    },
-   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/floor-view-1441dde388dac8.js','./assets/canteen-b85c1f659c0f0e.js','./assets/corridor-cfcc98a123dda4.js','./assets/dolyame-f6e156dfee3819.js','./assets/crew-d16aebc1478a8d.js']
+   view:'./assets/floor-view-e12d655d72492a.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
+   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-b85c1f659c0f0e.js','./assets/corridor-cfcc98a123dda4.js','./assets/dolyame-f6e156dfee3819.js','./assets/crew-d16aebc1478a8d.js']
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();

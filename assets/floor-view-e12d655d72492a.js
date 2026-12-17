@@ -10,7 +10,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   const city=new Image(), logo=new Image();
   city.src=files.sky;
   logo.src=files.logo;
-  let board, meal, kiosks;
+  let board, meal, kiosks, cabin;
   let scene, callbacks=[], disposed=false, version=0;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
   // over furniture, so turning at a wall never puts the lens in Iskra's head.
@@ -91,8 +91,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     const framing=talking ? (portrait ? over*.54 : over>0 ? -.029 : -.315) : orbit*(portrait ? .186 : .151);
     const slide=framing*Math.min(1,boom/1.8);
     camera.setViewOffset(canvas.width,canvas.height,canvas.width*slide,0,canvas.width,canvas.height);
+    placeActor(p,t);
+  }
+  function placeActor(p,t){
     hero.position.set(p.x,.018,p.z);
-    hero.rotation.y=Math.PI-(p.facing??p.yaw);
+    hero.rotation.y=p.angle??(Math.PI-(p.facing??p.yaw));
     contact.position.set(p.x-.09,.025,p.z-.11);
     contact.rotation.y=hero.rotation.y;
     kit.poseWalker(hero,t,p.stride||0,p.skin||0);
@@ -127,10 +130,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     resources.forEach(o=>o.dispose());
     scene=null;callbacks=[];
   }
-  function make(floor){
-    release();board=meal=kiosks=null;
-    const id=version, materials=new Map(), geometries=new Map(), batches=new Map();
-    scene=new T.Scene();
+  function illuminate(floor){
     scene.background=new T.Color(0x15213c);
     scene.fog=new T.Fog(0x796e77,12,56);
     scene.add(new T.HemisphereLight(0xe6edff,0xe8c4a6,1.27));
@@ -161,6 +161,18 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       light(0,3,-4.5,0xbddfff,12,8);
       light(-4,3.6,1,0xffcf87,10,7);
       light(4,3.6,1,0xffdfaa,11,7);
+    }
+  }
+  function make(floor){
+    release();board=meal=kiosks=null;
+    const id=version, materials=new Map(), geometries=new Map(), batches=new Map();
+    scene=new T.Scene();
+    if(floor==='cabin'){
+      scene.name='Лифт';
+      cabin=window.iskraCabin(T,scene);
+    }else{
+      cabin=null;
+      illuminate(floor);
     }
     function paint(c){
       if(c?.isMaterial)return c;
@@ -316,71 +328,89 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         `);
       };
     }
-    const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint};
-    const crew=(...args)=>{
-      const animate=window.iskraCrew(a,...args);
-      if(typeof animate==='function')callbacks.push(animate);
-    };
-    if(floor===3){
-      window.iskraCorridor(a);
-      meal=window.iskraCanteen(a);
-      crew('barista',2.65,9.4,-1.34);
-      crew('cashier',2.69,-8.55,1.43);
-      crew('cook',-2.64,-12.03,-1.84);
-    }else if(floor===5){
-      kiosks=window.iskraTPay(a);
-      crew('rita',-4.65,2,1.35);
-      crew('anton',4.65,2,-1.35);
-      crew('vera',0,-5.7,.1);
-    }else{
-      board=window.iskraDolyame(a);
-      crew('mira',-4.65,2,1.35);
-      crew('lev',4.65,2,-1.35);
-      crew('asya',0,-5.7,.1);
-    }
-    // Classify individual parts before batching. A shared cube batch can
-    // span the floor, the chair legs and the ceiling in a single room.
-    for(const mesh of scene.children){
-      if(!mesh.isMesh||mesh.material.transparent||mesh.material.isMeshBasicMaterial)continue;
-      mesh.receiveShadow=true;
-      if(mesh.isInstancedMesh)mesh.computeBoundingBox();
-      else if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
-      mesh.updateMatrix();
-      const bounds=(mesh.isInstancedMesh?mesh:mesh.geometry).boundingBox.clone().applyMatrix4(mesh.matrix);
-      mesh.castShadow=bounds.max.y>.055&&bounds.max.y<2.86&&bounds.min.y<2.08;
-    }
-    // Collect only static pieces that still belong to the scene. The
-    // dish portions, staff, and movable furniture keep their own transforms.
-    const flat=new Set(materials.values()),white=paint(0xffffff);
-    for(const group of batches.values()){
-      const first=group[0],mat=first.material;
-      if(group.length<2||mat.transparent&&mat.map!==shadowMap)continue;
-      const tint=flat.has(mat)&&!mat.map;
-      const parts=[[],[]];
-      for(const o of group){
-        if(o.parent===scene&&o.visible&&!o.children.length&&o.geometry===first.geometry&&
-           (tint?flat.has(o.material)&&!o.material.map:o.material===mat))parts[+o.castShadow].push(o);
+    if(!cabin)buildRoom();
+    function buildRoom(){
+      const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint};
+      const crew=(...args)=>{
+        const animate=window.iskraCrew(a,...args);
+        if(typeof animate==='function')callbacks.push(animate);
+      };
+      if(floor===3){
+        window.iskraCorridor(a);
+        meal=window.iskraCanteen(a);
+        crew('barista',2.65,9.4,-1.34);
+        crew('cashier',2.69,-8.55,1.43);
+        crew('cook',-2.64,-12.03,-1.84);
+      }else if(floor===5){
+        kiosks=window.iskraTPay(a);
+        crew('rita',-4.65,2,1.35);
+        crew('anton',4.65,2,-1.35);
+        crew('vera',0,-5.7,.1);
+      }else{
+        board=window.iskraDolyame(a);
+        crew('mira',-4.65,2,1.35);
+        crew('lev',4.65,2,-1.35);
+        crew('asya',0,-5.7,.1);
       }
-      for(const items of parts){
-        if(items.length<2)continue;
-        const batch=new T.InstancedMesh(first.geometry,tint?white:mat,items.length);
-        batch.castShadow=items[0].castShadow;
-        batch.receiveShadow=items[0].receiveShadow;
-        items.forEach((o,i)=>{
-          o.updateMatrix();
-          batch.setMatrixAt(i,o.matrix);
-          if(tint)batch.setColorAt(i,o.material.color);
-          scene.remove(o);
-        });
-        scene.add(batch);
+      // Classify individual parts before batching. A shared cube batch can
+      // span the floor, the chair legs and the ceiling in a single room.
+      for(const mesh of scene.children){
+        if(!mesh.isMesh||mesh.material.transparent||mesh.material.isMeshBasicMaterial)continue;
+        mesh.receiveShadow=true;
+        if(mesh.isInstancedMesh)mesh.computeBoundingBox();
+        else if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+        mesh.updateMatrix();
+        const bounds=(mesh.isInstancedMesh?mesh:mesh.geometry).boundingBox.clone().applyMatrix4(mesh.matrix);
+        mesh.castShadow=bounds.max.y>.055&&bounds.max.y<2.86&&bounds.min.y<2.08;
       }
+      // Collect only static pieces that still belong to the scene. The
+      // dish portions, staff, and movable furniture keep their own transforms.
+      const flat=new Set(materials.values()),white=paint(0xffffff);
+      for(const group of batches.values()){
+        const first=group[0],mat=first.material;
+        if(group.length<2||mat.transparent&&mat.map!==shadowMap)continue;
+        const tint=flat.has(mat)&&!mat.map;
+        const parts=[[],[]];
+        for(const o of group){
+          if(o.parent===scene&&o.visible&&!o.children.length&&o.geometry===first.geometry&&
+             (tint?flat.has(o.material)&&!o.material.map:o.material===mat))parts[+o.castShadow].push(o);
+        }
+        for(const items of parts){
+          if(items.length<2)continue;
+          const batch=new T.InstancedMesh(first.geometry,tint?white:mat,items.length);
+          batch.castShadow=items[0].castShadow;
+          batch.receiveShadow=items[0].receiveShadow;
+          items.forEach((o,i)=>{
+            o.updateMatrix();
+            batch.setMatrixAt(i,o.matrix);
+            if(tint)batch.setColorAt(i,o.material.color);
+            scene.remove(o);
+          });
+          scene.add(batch);
+        }
+      }
+      limits=barriers[floor===5?4:floor];
     }
-    limits=barriers[floor===5?4:floor];
     contact=shadow(0,0,0,.43,.76,.51);
     neck=shadow(0,0,0,.34,.34,.35);
     feet=hero.userData.legs.map(()=>shadow(0,0,0,.12,.15,.78));
     scene.add(hero);
     fit();
+  }
+  function ride(actor,t,number,direction,open,progress,to){
+    // Wide, steady three-quarter view. Follow at shoulder height on tall
+    // screens so even at the handrails both horns stay inside the frame.
+    const portrait=Math.min(1,Math.max(0,(1.08-camera.aspect)/.58));
+    const distance=Math.max(3.3+portrait*.75,1.52/camera.aspect);
+    camera.clearViewOffset();
+    camera.fov=Math.max(48+9*portrait,2*Math.atan(1.82/distance)*180/Math.PI);
+    camera.updateProjectionMatrix();
+    const x=actor.x*portrait*.8;
+    camera.position.set(x,1.58,distance+actor.z*.69);
+    camera.lookAt(x,1.09,-.6+actor.z*.69);
+    placeActor(actor,t);
+    cabin(number,direction,open,progress,to);
+    renderer.render(scene,camera);
   }
   function render(p,t){
     if(!scene)return;
@@ -392,5 +422,5 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     disposed=true;release();renderer.dispose();
     if(!lost)renderer.forceContextLoss();
   }
-  return {make,fit,render,dispose,payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
+  return {make,fit,render,ride,dispose,payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
 };
