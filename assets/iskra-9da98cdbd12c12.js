@@ -63385,11 +63385,11 @@ const journey = (() => {
       phase==="heat"?["К камину","Слева у камина поймай пять искр. Они вернут шару голос.","north1"]:
       ["Записать открытку","Подойди к ёлке в конце зала. Запиши пожелание петербургской команды.","north2"];
   }
-  function progress(){
+  function progress(separator = " · "){
     const part=chapter();
     const labels=["Подготовить праздник","Записать открытку","Поздравить команду"];
     const cities=["Москва","Петербург","Москва"];
-    return labels.map((line,id)=>'<div class="'+(part>id+1?'past':part===id+1?'current':'')+'"><b>'+(id+1)+'/3</b><span><strong>'+cities[id]+'</strong> · '+line+'</span></div>').join("");
+    return labels.map((line,id)=>'<div class="'+(part>id+1?'past':part===id+1?'current':'')+'"><b>'+(id+1)+'/3</b><span><strong>'+cities[id]+'</strong>'+separator+line+'</span></div>').join("");
   }
   function hud(){
     if(!playing() || p!=="play"||P1()||bi||Wi||o.on||mi()||jt.phase||kn||Mi&&Mi!=="trip")return false;
@@ -63423,7 +63423,7 @@ const journey = (() => {
     x("shiftPlan").hidden=false;
     x("heading").textContent=title;
     x("explain").textContent=description;
-    x("shiftChecklist").innerHTML=progress();
+    x("shiftChecklist").innerHTML=progress(" ");
     x("shiftHow").textContent= Bi
       ? "Слева — джойстик. Для обзора веди пальцем справа. У цели нажми жёлтую кнопку."
       : "WASD или стрелки — идти. Тяни мышью для обзора. E — действие, J — план, L — карта.";
@@ -64443,8 +64443,8 @@ const journey = (() => {
           i.setSize(M, k, !1),
           (t.aspect = M / k),
           Xi(0, !0);
-        // Resizing clears WebGL, including the last frame of a paused film.
-        if (p === "movie") f0(0);
+        // A resize clears the canvas. Paused scenes have no next animation frame.
+        if (p === "movie" || p === "pause" || p === "help") f0(0);
       }
       function ut(B, z = !1) {
         let Re = Math.floor(B),
@@ -64589,6 +64589,11 @@ const journey = (() => {
                   ? "win"
                   : "off",
           );
+        if (B === "pause") showPause("main");
+        else if (x("overlay").hasAttribute("data-view")) {
+          delete x("overlay").dataset.view;
+          x("sheet").setAttribute("aria-labelledby", "heading");
+        }
         if (backToModes) x("homeMore").focus({ preventScroll: true });
       }
       function ye(B) {
@@ -71616,7 +71621,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             if((window.iskraDuel?.active||window.night25?.active))return;
           Vr(), Yt("click"), Re.blur(), z();
           };
-        if (["skipAir", "trip", "tripEnd", "menu", "wear", "cancelWear", "planClose", "shutLift"].includes(B) ||
+        if (["skipAir", "trip", "tripEnd", "menu", "pause", "resume", "pauseBook", "restartStory", "wear", "cancelWear", "planClose", "shutLift"].includes(B) ||
             Re.closest("#homeLibrary")) {
           Re.onclick = Le;
           return;
@@ -71705,11 +71710,16 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           if((window.iskraDuel?.active||window.night25?.active)||p==="lena")return;
           if (B.target?.closest?.("#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
           if (B.target?.closest?.("#result button,#result a") && ["Enter","Space"].includes(B.code)) return;
+          if (p === "pause" && !x("collection").open && !B.ctrlKey && !B.altKey && !B.metaKey && pauseKey(B)) return;
           if (x("collection").open || B.ctrlKey || B.metaKey || B.altKey || p === "arcade" || p === "puzzle" || B.code === "Tab")
             return;
           let z = B.code;
           if ((z === "KeyJ" || (B.target===x("goal") && (z==="Enter"||z==="Space"))) && (P1()||journey.playing()) && (p === "pause" || p === "play") && !bi && !Wi) {
-            B.preventDefault(), B.repeat || a6();
+            B.preventDefault();
+            if (!B.repeat) {
+              a6();
+              if (p === "pause" && z === "KeyJ" && !x("shiftPlan").hidden) showPause("plan");
+            }
             return;
           }
           if (p === "gate") {
@@ -71943,7 +71953,6 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (J.position.z = B ? -4 : 0),
           (x("tripEnd").hidden = B),
           (x("pin").innerHTML = B ? '<svg><use href="#star"/></svg>' : ip),
-          (x("menu").textContent = "В меню"),
           bt ||
             ((kt = 0),
             (U0 = K$),
@@ -72435,7 +72444,6 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
                     P4(!0),
                     (o.hide = !0),
                     document.body.classList.add("onFloor"),
-                    (x("menu").textContent = "В меню"),
                     (x("rules").innerHTML = (
                       Bi
                         ? [
@@ -74849,8 +74857,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             (T = !kt && $0 === 3),
             ($e = 0),
             (o.hide = !0),
-            document.body.classList.toggle("onFloor", !!kt),
-            (x("menu").textContent = "В меню");
+            document.body.classList.toggle("onFloor", !!kt);
         else {
           if ((P4(!1), rs))
             ($e = rs.clock), (T = rs.done), (Ne = rs.apprentice), (dn = rs.roofTour), (o.hide = rs.rigOff), (rs = null);
@@ -75282,7 +75289,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         });
       let Eu = ["К фиолетовому монитору", "Гирлянда в «Севере»", "Подарок для Коли", "Подарок для Веры", "Подарок в «Полюс»", "Включить открытку"],
         wu = [
-          "Обойди лифт слева. На фиолетовом мониторе запусти игру. Собери 2 400 очков и добеги до финиша.",
+          "Обойди лифт слева и запусти игру. Набери 2 400 очков и добеги до финиша.",
           "Иди к левой переговорной «Север». Дверь просканирует Искру сама. На столе поверни детали так, чтобы гирлянда загорелась.",
           "Выйди из «Севера» и подойди к отмеченному столу Коли. Искра вручит посылку сама.",
           "Обойди лифт и отнеси подарок Вере в правый ряд. Достаточно подойти к метке.",
@@ -75310,6 +75317,43 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               "</div>",
           )
           .join("");
+      }
+      // The instructions on the title screen share this dialog with the in-game pause.
+      function showPause(view, focusId) {
+        const overlay = x("overlay"), sheet = x("sheet");
+        const current = x("shiftChecklist").querySelector(".current");
+        const stage = current?.querySelector("strong");
+        x("pauseStage").textContent = stage && !x("shiftPlan").hidden
+          ? stage.textContent + "   " + current.querySelector("b").textContent : "";
+        overlay.dataset.view = view;
+        sheet.setAttribute("aria-labelledby", view === "main" ? "heading" : "pauseTitle");
+        x("pauseTitle").textContent = view === "plan" ? "План смены" : "Настройки";
+        sheet.scrollTop = 0;
+        x(focusId || (view === "main" ? "resume" : "pauseBack")).focus({ preventScroll: true });
+      }
+      function backToPause() {
+        showPause("main", x("overlay").dataset.view === "plan" ? "pausePlan" : "pauseSettings");
+      }
+      x("pausePlan").onclick = () => showPause("plan");
+      x("pauseSettings").onclick = () => showPause("settings");
+      x("pauseBack").onclick = backToPause;
+      x("collection").addEventListener("close", () => {
+        if (p === "pause" && !x("collection").open) x("pauseBook").focus();
+      });
+      function pauseKey(event) {
+        const view = x("overlay").dataset.view;
+        if (event.code === "Escape" && view !== "main") {
+          event.preventDefault();
+          if (!event.repeat) backToPause();
+          return true;
+        }
+        if (!/^(Tab|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/.test(event.code)) return false;
+        event.preventDefault();
+        const choices = [...x("sheet").querySelectorAll("button:not(:disabled)")].filter(btn => btn.getClientRects().length);
+        const step = event.shiftKey || event.code === "ArrowUp" || event.code === "ArrowLeft" ? -1 : 1;
+        const index = choices.indexOf(document.activeElement);
+        choices[(index + step + choices.length) % choices.length]?.focus();
+        return true;
       }
       function lk(B) {
         document.body.classList.toggle("storyRoute",journey.playing());
@@ -75521,8 +75565,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           gu = 1.7;
           drawModeButtons();
           Qi();
-          if (p === "pause" || p === "help") f0(0);
-          btn.blur();
+          if (p !== "pause") btn.blur();
+          else btn.focus({ preventScroll: true });
         };
       }
       journey.restore();x("newShift").onclick=journey.restart;

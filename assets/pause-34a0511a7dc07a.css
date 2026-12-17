@@ -1,0 +1,352 @@
+/* The title-screen help dialog keeps its own layout. */
+#overlay:not([data-view]) :is(#pauseGoal,#pauseActions) { display:contents }
+#overlay:not([data-view]) #menu { order:-1 }
+#overlay[data-view] #sheet:not(.storySheet) #pauseMark { display:none }
+#overlay:not([data-view]) .pauseOnly,
+#overlay[data-view] :is(.helpCup, #sheet:not(.storySheet) #pausePlan),
+#overlay[data-view=main] :is(#pauseBack,#pauseTitle),
+#overlay[data-view]:not([data-view=main]) :is(#pauseTop,#heading,#explain,#shiftLook,#pauseActions),
+#overlay[data-view]:not([data-view=plan]) #shiftChecklist,
+#overlay[data-view]:not([data-view=settings]) :is(#visualPresets,#shiftHow,#rules,#restartStory),
+#overlay[data-view] .storySheet #rules { display:none }
+
+#overlay[data-view] {
+  --accent:#ffdd73;
+  --pad:clamp(22px,6.6vw,138px);
+  --edge:clamp(22px,6dvh,86px);
+  --copy:clamp(16px,1.42vw,21px);
+  display:block;
+  padding:0;
+  background:linear-gradient(90deg,#050c18f5,#061022c7 32%,#0a14284d 62%,#09142619);
+  backdrop-filter:none;
+}
+#overlay[data-view]::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  -webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);
+  -webkit-mask-image:linear-gradient(90deg,black 24%,transparent 66%);
+  mask-image:linear-gradient(90deg,black 24%,transparent 66%);
+}
+#overlay[data-view] #sheet {
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  width:100%;
+  height:100%;
+  max-height:none;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:max(var(--edge),env(safe-area-inset-top)) max(var(--pad),env(safe-area-inset-right))
+          max(var(--edge),env(safe-area-inset-bottom)) max(var(--pad),env(safe-area-inset-left));
+  background:none;
+  text-align:left;
+  text-shadow:0 1px 5px #020512b0;
+  overscroll-behavior:contain;
+}
+#overlay[data-view] #sheet > * { flex:none; width:min(42vw,590px); max-width:100% }
+#overlay[data-view] #sheet button {
+  position:relative;
+  flex:none;
+  justify-content:flex-start;
+  width:fit-content;
+  max-width:100%;
+  min-height:46px;
+  padding:0;
+  margin:0;
+  gap:.86em;
+  font:450 clamp(18px,1.65vw,25px)/1.22 Onest,sans-serif;
+  letter-spacing:-.02em;
+  text-align:left;
+  color:#e4e9f4;
+  text-shadow:inherit;
+  background:none;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  transition:none;
+}
+#overlay[data-view] #sheet button svg {
+  color:inherit;
+  width:1.13em;
+  height:1.13em;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.5;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#overlay[data-view] #sheet button:is(:active,:focus-visible) { color:var(--accent) }
+#overlay[data-view] #sheet button:focus-visible {
+  outline:none;
+  text-decoration:underline;
+  text-underline-offset:.36em;
+  text-decoration-thickness:1px;
+  text-decoration-color:var(--accent);
+}
+#overlay[data-view] #sheet #resume:focus-visible {
+  text-decoration:none;
+  text-shadow:0 0 24px #ffd25577;
+}
+#overlay[data-view] #sheet #resume:focus-visible::before { filter:drop-shadow(0 0 6px #ffc928) }
+@media(hover:hover) {
+  #overlay[data-view] #sheet button:hover { color:var(--accent); filter:none }
+  #overlay[data-view] #pauseActions button:hover { transform:translateX(5px) }
+}
+#pauseTop {
+  display:flex;
+  align-items:center;
+  gap:1.4em;
+  font:570 clamp(11px,1vw,15px)/1.3 Onest,sans-serif;
+  letter-spacing:.19em;
+  text-transform:uppercase;
+}
+#pauseMark { display:flex; align-items:center; gap:1em; color:var(--accent) }
+#pauseMark::before { content:""; width:.36em; height:1.15em; border-inline:.24em solid }
+#pauseStage:not(:empty) {
+  display:flex;
+  align-items:center;
+  gap:1.4em;
+  white-space:pre;
+  font-variant-numeric:tabular-nums;
+  color:#e1e6f2;
+  flex:1;
+}
+#pauseStage:not(:empty)::before {
+  content:"";
+  height:1px;
+  background:linear-gradient(90deg,#ffdf8199,#e0e9fa33);
+  flex:1;
+}
+#overlay[data-view] :is(#heading,#pauseTitle) {
+  font:520 clamp(35px,min(4.05vw,6.45dvh),63px)/1.05 Onest,sans-serif;
+  letter-spacing:-.045em;
+  margin:clamp(20px,3.8dvh,48px) 0 .4em;
+  text-wrap:balance;
+}
+#overlay[data-view] #sheet :is(#explain,#shiftHow,#rules) {
+  font:410 var(--copy)/1.4 Onest,sans-serif;
+  margin:0;
+  color:#e1e7f2;
+  max-width:44ch;
+}
+#overlay[data-view] #sheet #shiftLook {
+  color:var(--accent);
+  font-size:var(--copy);
+  font-weight:530;
+  margin-top:.32em;
+  gap:.58em;
+}
+#overlay[data-view] #shiftLook::before {
+  content:"";
+  width:1.36em;
+  height:1.36em;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffdd73' stroke-width='1.5'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Cpath d='M12 1v6m0 10v6M1 12h6m10 0h6'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E");
+}
+#overlay[data-view] #pauseActions {
+  display:flex;
+  flex-direction:column;
+  margin-top:auto;
+  padding-top:18px;
+}
+#overlay[data-view] #pauseActions .two { display:contents }
+#overlay[data-view] #sheet #resume {
+  color:var(--accent);
+  min-height:1.96em;
+  margin-bottom:.42em;
+  font:500 clamp(28px,2.7vw,41px)/1.12 Onest,sans-serif;
+  letter-spacing:-.035em;
+  gap:.67em;
+}
+#overlay[data-view] #resume::before {
+  content:"";
+  flex:none;
+  width:1.38em;
+  height:1.38em;
+  background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%23ffdd73'%3E%3Cpath d='M24 2 46 24 24 46 2 24Z' stroke-width='1.6'/%3E%3Cpath d='M20 17 31 24 20 31Z' fill='%23ffdd73' stroke-linejoin='round'/%3E%3C/svg%3E");
+  filter:drop-shadow(0 0 9px #ffda5199);
+}
+#overlay[data-view] #pauseBook.new::after {
+  border:none;
+  border-radius:0;
+  width:6px;
+  height:6px;
+  right:-.65em;
+  top:20%;
+  background:var(--accent);
+  box-shadow:0 0 9px #ffe398;
+}
+#overlay[data-view] #sheet #pauseBack { font-size:var(--copy) }
+#overlay[data-view] #sheet #restartStory { color:#ffd2b4; font-size:var(--copy); margin-top:1.8em }
+#overlay[data-view] #shiftChecklist { display:grid; margin:1em 0; gap:0 }
+#shiftChecklist div {
+  display:flex;
+  align-items:center;
+  position:relative;
+  padding:.94em 0 .94em 1.65em;
+  gap:1.2em;
+  font:440 var(--copy)/1.35 Onest,sans-serif;
+  color:#cfd9ec;
+}
+#shiftChecklist div::before {
+  content:"";
+  position:absolute;
+  left:.1em;
+  width:.5em;
+  height:.5em;
+  border:1px solid;
+  transform:rotate(45deg);
+}
+#shiftChecklist div:not(:last-child)::after {
+  content:"";
+  position:absolute;
+  left:calc(.35em + 1px);
+  top:calc(50% + .7em);
+  height:calc(100% - 1.4em);
+  width:1px;
+  background:#e1ecff55;
+}
+#shiftChecklist div.current { color:var(--accent) }
+#shiftChecklist div.current::before { background:currentColor; box-shadow:0 0 13px #ffe18f88 }
+#shiftChecklist div.past { color:#b0bbcd }
+#shiftChecklist div.past::before { content:"✓"; border:0; transform:none; line-height:.5 }
+#shiftChecklist div b { font-size:.9em; font-weight:500; font-variant-numeric:tabular-nums }
+#shiftChecklist div strong { display:block; font-size:1.24em; font-weight:540; letter-spacing:-.025em }
+#overlay[data-view] #visualPresets { margin:1.8em 0 0; padding:0; border:none }
+#overlay[data-view] #presetRow { display:block }
+#overlay[data-view] #presetRow > span { font-size:var(--copy); font-weight:510 }
+#overlay[data-view] #presetRow > div {
+  padding:0;
+  margin:.45em 0;
+  border-radius:0;
+  gap:0;
+  background:none;
+  max-width:420px;
+}
+#overlay[data-view] #sheet #presetRow button {
+  flex:1;
+  justify-content:center;
+  border-bottom:1px solid #e8f2ff4a;
+  color:#d5dce9;
+  font-size:var(--copy);
+}
+#overlay[data-view] #sheet #presetRow button[aria-pressed=true] {
+  color:var(--accent);
+  border-color:currentColor;
+  background:linear-gradient(0deg,#ffda4926,transparent);
+}
+#overlay[data-view] #presetInfo { font-size:clamp(14px,1.18vw,17px); line-height:1.42 }
+#overlay[data-view] #rules kbd { color:#ffdf89; background:none; font-weight:500; white-space:normal; text-align:right }
+
+
+/* Leave the middle of the frame clear for Iskra. */
+@media(min-width:1025px), (min-width:540px) and (orientation:landscape) {
+  #overlay[data-view=main] {
+    background:linear-gradient(90deg,#050c18f5,#061022c7 25%,#09142636 51%,#061022b3 78%,#050c18e8);
+  }
+  #overlay[data-view=main]::before {
+    -webkit-mask-image:linear-gradient(90deg,black 25%,transparent 48%,transparent 52%,black 79%);
+    mask-image:linear-gradient(90deg,black 25%,transparent 48%,transparent 52%,black 79%);
+  }
+  #overlay[data-view=main] #sheet {
+    display:grid;
+    grid-template-columns: minmax(0,.42fr) minmax(0,.35fr);
+    justify-content:space-between;
+    align-content:center;
+    grid-template-rows:auto auto;
+  }
+  #overlay[data-view=main] #sheet > * { width:100% }
+  #overlay[data-view=main] #pauseActions {
+    grid-area:1/2/3/3;
+    width:max-content;
+    justify-self:end;
+    align-self:center;
+    margin:0;
+    padding:0;
+  }
+  #overlay[data-view=main] #pauseTop { align-self:end }
+  #overlay[data-view=main] #pauseActions button:not(#resume) {
+    padding-left:.46em;
+    min-height:clamp(46px,6.6dvh,75px);
+    gap:1.55em;
+  }
+}
+@media(max-width:1024px) and (orientation:portrait), (max-width:539px) {
+  #overlay[data-view] {
+    --pad:clamp(18px,7vw,46px);
+    --edge:clamp(20px,4.7dvh,63px);
+    background:linear-gradient(165deg,#070e1efa,#081427cb 63%,#06122294);
+  }
+  #overlay[data-view] #sheet > * { width:min(100%,630px) }
+  #overlay[data-view] #sheet { align-items:center }
+  #overlay[data-view=main] {
+    background:linear-gradient(#050c18f7 0%,#071226d9 25%,#0a14284a 49%,#08152a38 60%,#040c1ae3 83%,#040b19fa);
+  }
+  #overlay[data-view=main]::before {
+    -webkit-mask-image:linear-gradient(black 24%,transparent 48%,transparent 61%,black 84%);
+    mask-image:linear-gradient(black 24%,transparent 48%,transparent 61%,black 84%);
+  }
+  #overlay[data-view] :is(#heading,#pauseTitle) { font-size:clamp(29px,8.4vw,47px) }
+  #overlay[data-view=main] #sheet #pauseActions {
+    display:grid;
+    grid-template-columns:repeat(3,auto);
+    justify-content:space-between;
+    align-items:center;
+  }
+  #overlay[data-view=main] #sheet.storySheet #pauseActions { grid-template-columns:repeat(4,auto) }
+  #overlay[data-view] #sheet #resume {
+    grid-column:1/-1;
+    justify-content:center;
+    width:100%;
+    font-size:clamp(25px,6.95vw,35px);
+    min-height:2.6em;
+    border-bottom:1px solid #d6e5ff36;
+    margin-bottom:clamp(10px,2.4dvh,24px);
+    padding-bottom:.48em;
+  }
+  #overlay[data-view] #sheet #pauseActions button:not(#resume) {
+    font-size:clamp(12px,3.6vw,16px);
+    flex-direction:column;
+    justify-content:center;
+    gap:.55em;
+    min-height:50px;
+    min-width:44px;
+  }
+  #overlay[data-view] #sheet #pauseActions button:not(#resume) svg { width:1.6em; height:1.6em }
+  #overlay[data-view] #pauseBook.new::after { top:0; right:12% }
+}
+@media(max-height:610px) {
+  #overlay[data-view] { --edge:16px; --copy:15px }
+  #overlay[data-view] :is(#heading,#pauseTitle) { margin-top:17px; font-size:clamp(26px,4.7vw,34px) }
+  #overlay[data-view] #sheet #restartStory,#overlay[data-view] #visualPresets { margin-top:.8em }
+  #overlay[data-view] #sheet #resume { font-size:24px; margin-bottom:.12em }
+  #shiftChecklist div { padding-block:.62em }
+}
+@media(orientation:landscape) and (max-width:899px) {
+  #overlay[data-view] { --pad:5vw }
+  #overlay[data-view=main] #sheet { grid-template-columns: minmax(0,.45fr) minmax(0,.42fr) }
+  #overlay[data-view]:not([data-view=main]) { background:linear-gradient(90deg,#050c18f7,#061022df 46%,#0712269c 71%,#09142636) }
+  #overlay[data-view]:not([data-view=main]) #sheet > * { width:min(580px,78vw) }
+  #overlay[data-view] #sheet button { font-size:17px }
+  #pauseTop,#pauseStage:not(:empty) { font-size:10px; gap:.9em }
+  #overlay[data-view] #sheet #resume { font-size:clamp(21px,3.3vw,26px) }
+  #overlay[data-view] :is(#heading,#pauseTitle) { font-size:clamp(24px,4vw,36px) }
+}
+@media(max-height:380px) {
+  #overlay[data-view] { --edge:8px; --copy:14px }
+  #overlay[data-view] :is(#heading,#pauseTitle) { margin-top:8px }
+  #overlay[data-view] #shiftChecklist { margin:0 }
+  #overlay[data-view] #sheet #restartStory,#overlay[data-view] #visualPresets { margin-top:.4em }
+  #overlay[data-view=main] #pauseActions button:not(#resume) { min-height:42px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #overlay[data-view] #sheet button { transition:color .18s, transform .18s }
+  #overlay[data-view] { animation:pauseFade .22s ease-out }
+  #overlay[data-view] #sheet > * { animation:pauseEnter .3s ease-out }
+  @keyframes pauseFade { from { opacity:0 } }
+  @keyframes pauseEnter { from { opacity:0; transform:translateY(7px) } }
+}

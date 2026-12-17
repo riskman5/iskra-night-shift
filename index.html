@@ -2450,37 +2450,13 @@ body #hud.focusShift #goal:not([hidden]){display:flex;align-items:center;top:var
 #hud.focusShift #goal #pointer{color:#ffda45;flex-shrink:0}
 #hud.focusShift #guide{display:none}
 #hud.focusShift #goal:focus-visible{outline:2px solid white}
-#shiftChecklist{display:grid;gap:7px;margin:14px 0 11px}
-#shiftChecklist div{display:flex;align-items:center;gap:12px;padding:6px 11px;text-align:left;font:535 clamp(15px,1.29vw,19px)/1.17 Onest;color:#d8d9de;border-left:2px solid #ffffff30}
-#shiftChecklist div b{min-width:2.8em;font-variant-numeric:tabular-nums;color:#b1b3ba;font-size:.87em}
-#shiftChecklist div.current{border-color:#ffdd49;color:#ffdf68;background:#ffdb4b14;font-weight:690}
-#shiftChecklist div.current b{color:inherit}
-#shiftChecklist div.past{color:#cecece;text-decoration:line-through}
-#sheet.storySheet{max-height:94dvh;overflow:auto;touch-action:pan-y;width:min(505px,94vw);padding:clamp(18px,3.2vh,35px);overscroll-behavior:contain}
-#sheet.storySheet #rules{display:none}
-#sheet.storySheet #explain{font:550 clamp(16px,1.18vw,20px)/1.3 Onest;text-align:left;color:#faf9fb;margin:.82em 0 .35em}
-#sheet.storySheet #shiftHow{color:#d5d4dd;font:475 15px/1.37 Onest;text-align:left;margin:0 0 .88em}
-#sheet.storySheet #shiftLook{width:100%;background:#35343c;min-height:43px;margin:0;font-size:16px}
-#sheet.storySheet #resume{margin:.56em 0;min-height:45px}
-#sheet.storySheet .two{display:flex;width:100%;gap:8px}
-#sheet.storySheet .two button{flex:1;min-height:42px;font-size:15px;margin:0}
-#sheet.storySheet h2{font-size:clamp(23px,3.35vh,36px);letter-spacing:-.035em}
 @media(max-width:1060px){
  body #hud.focusShift #goal:not([hidden]){top:calc(var(--top) + 52px);max-width:94vw;min-height:38px;font-size:15px;padding:7px 13px}
  #hud #shiftGuide{top:calc(var(--top) + 97px);min-height:37px;font-size:14px;padding:7px 12px}
 }
-@media(max-width:430px){#hud #shiftGuide{max-width:91vw;font-size:14px}#sheet.storySheet #shiftHow{font-size:14px}}
+@media(max-width:430px){#hud #shiftGuide{max-width:91vw;font-size:14px}}
 @media(max-height:585px){
  #hud #shiftGuide{top:auto;bottom:calc(var(--low) + 4px);max-width:56vw;min-height:35px;font-size:13px;line-height:1.12}
- #sheet.storySheet{padding:11px 19px;width:min(610px,95vw)}
- #sheet.storySheet h2{font-size:21px}
- #shiftChecklist{grid-template-columns:1fr 1fr;gap:5px;margin:7px 0}
- #shiftChecklist div{font-size:13px;padding:5px;gap:7px}
- #sheet.storySheet #explain,#sheet.storySheet #shiftHow{font-size:14px;margin:6px 0}
- #sheet.storySheet #resume,#sheet.storySheet #shiftLook{width:48%;margin:4px 1%;font-size:14px;padding:8px;min-height:38px}
- #sheet.storySheet #shiftPlan{display:contents}
- #sheet.storySheet .two{display:inline-flex;width:64%;margin-top:3px}
- #sheet.storySheet #restartStory{margin-top:0}
 }
 
 #firstLesson{color:#ffe196;font:570 clamp(15px,1.21vw,23px)/1.32 Onest;margin-top:1em;text-shadow:0 1px 3px #000}
@@ -2498,10 +2474,6 @@ body #hud.focusShift #shiftGuide{z-index:4}
 @media(min-width:1061px) and (max-width:1190px){
  body #hud.focusShift #goal:not([hidden]){max-width:34vw;font-size:16px}
 }
-@media(max-height:540px){
- #sheet.storySheet #shiftLook,#sheet.storySheet #resume{display:inline-flex}
- #sheet.storySheet #shiftPlan:not([hidden]){display:contents}
-}
 
 
 #sheet #visualPresets{padding:10px 0 4px;border-top:1px solid #ffffff24;margin-top:12px;text-align:left;touch-action:pan-y}
@@ -2512,12 +2484,6 @@ body #hud.focusShift #shiftGuide{z-index:4}
 #sheet #presetRow button[aria-pressed=true]{background:#ffdd2d;color:#151624}
 #sheet #presetRow button:hover:not([aria-pressed=true]){background:#ffffff21}
 #sheet #presetInfo{margin-top:6px;font:450 13px/1.25 Onest;color:#c6cada}
-@media(max-height:710px){
- #sheet.storySheet #visualPresets{margin-top:6px;padding:5px 0 1px}
- #sheet.storySheet{padding:14px 19px}
- #sheet.storySheet #shiftHow{margin-bottom:6px}
- #sheet.storySheet #presetInfo{margin-top:4px}
-}
 #loading .loadState button{margin-top:12px;padding:12px 24px;border:0;border-radius:10px;background:#ffdd2d;color:#18181c;font:inherit}#loading .loadState{max-width:85vw}
 
 #shotMark{display:none}
@@ -2531,8 +2497,6 @@ body.storyRoute #hud:not(.focusShift) #day{font-size:clamp(13px,1.1vw,17px)}
 body.storyRoute #decision,body.storyRoute #decayLine{display:none!important}
 #deckswitch button.nextStop:not(:disabled),#chooser .officeMap button.nextStop{outline:2px solid #ffdf47;outline-offset:-2px;background:#ffd32021;color:#ffe16a}
 #chooser .officeMap button[disabled]{opacity:.42;filter:saturate(.45);cursor:default}
-.storyRoute #shiftChecklist{grid-template-columns:1fr}
-#shiftChecklist div b{min-width:2em}#shiftChecklist div strong{font-weight:680}
 #phoneBody .routeSteps{display:grid;gap:6px;margin:12px 0;line-height:1.25}
 #phoneBody .routeSteps>div{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;font-size:14px}
 #phoneBody .routeSteps .current{background:#ffdf52;color:#151311}
@@ -2556,8 +2520,6 @@ body.storyRoute #decision,body.storyRoute #decayLine{display:none!important}
   #result:has(#newShift:not([hidden])) h2{font-size:25px}
   #result:has(#newShift:not([hidden])) p{font-size:14px}
   #result:has(#newShift:not([hidden])) br{display:block}
-  #sheet.storySheet #shiftChecklist div{font-size:13px;padding:3px 8px}
-  #sheet.storySheet #shiftChecklist{display:grid;gap:2px}
 }
 
 
@@ -3718,6 +3680,7 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 
 </style>
 <link rel="stylesheet" href="./assets/floors-198f469ceaa7cc.css">
+<link rel="stylesheet" href="./assets/pause-34a0511a7dc07a.css">
 <script defer src="./assets/gym-bag-4080fdacc0f515.js"></script>
 <script defer src="./assets/shaker-c941136d053dfd.js"></script>
 <script defer src="./assets/sauna-172bf94bc62e30.js"></script>
@@ -5455,7 +5418,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-48cb829541e727.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9da98cdbd12c12.js';
  document.head.append(startLink);
 }
 
@@ -5669,8 +5632,15 @@ window.iskraMenu = function(library){
 </section>
 <div id="dock"><button id="how" class="icon" title="Как играть" aria-label="Как играть"><svg><use href="#help"/></svg></button><button id="floorMap" title="Карта и быстрые переходы (L)" aria-label="Карта и быстрые переходы" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9h16v11M2 21h20M12 9v11M4 5l3-3 3 3m4-3 3 3 3-3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.9"/></svg><span>Карта</span></button><button id="phone" class="icon" aria-label="Телефон Искры" title="Телефон (T)" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3.2"/><path d="M10 5h4m-3.1 14h2.2"/></svg></button><button id="shoot" class="icon" aria-label="Фоторежим" title="Фоторежим (C)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path fill="none" d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4" fill="none"/></svg></button><button class="icon" id="audio" aria-label="Звук"><svg><use href="#sound"/></svg></button><button class="icon" id="pause" aria-label="Пауза" hidden><svg><use href="#pauseMark"/></svg></button></div>
 <div class="screen" id="overlay" hidden><div id="sheet" role="dialog" aria-modal="true" aria-labelledby="heading">
+<div id="pauseTop" class="pauseOnly">
+ <span id="pauseMark">Пауза</span><span id="pauseStage"></span>
+</div>
+<button id="pauseBack" class="pauseOnly" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>Назад</button>
+<h2 id="pauseTitle" class="pauseOnly"></h2>
+<div id="pauseGoal">
 <h2 id="heading">Как играть</h2><p id="explain">Собери 5 подарков в офисе и подойди к ёлке на веранде, чтобы зажечь звезду.</p>
 <div id="rules"></div>
+</div>
 <section id="visualPresets" aria-label="Графика">
  <div id="presetRow"><span>Графика</span><div role="group" aria-label="Качество графики">
  <button data-quality="0" type="button">Эко</button>
@@ -5679,7 +5649,20 @@ window.iskraMenu = function(library){
  </div></div>
  <div id="presetInfo" aria-live="polite"></div>
 </section>
-<button class="gold" id="resume">Играть</button><div class="two"><button id="menu">В меню</button><button id="pauseBook" aria-haspopup="dialog"><svg><use href="#cup"/></svg>Награды</button></div><button id="shortChoice" type="button" hidden>Короткая смена без 3D<small>Отдельное сохранение</small></button><button id="restartStory" hidden>Начать смену заново</button></div></div>
+<div id="pauseActions">
+<button class="gold" id="resume">Играть</button>
+<button class="pauseOnly" id="pausePlan" type="button">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 5.5-2 7 2L21 3v16l-5.5 2-7-2L3 21zM8.5 3v16m7-14v16"/></svg>План смены
+</button>
+<button class="pauseOnly" id="pauseSettings" type="button">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h3m5 0h12M2 17h12m5 0h3"/><circle cx="7.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg>Настройки
+</button>
+<div class="two">
+ <button id="pauseBook" aria-haspopup="dialog"><svg class="helpCup"><use href="#cup"/></svg><svg class="pauseOnly" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v4c0 4-2.6 7.5-6 7.5S6 12 6 8zM6 6H2c0 4 2 6 5 6m11-6h4c0 4-2 6-5 6m-5 3.5V20m-4 1h8"/></svg>Награды</button>
+ <button id="menu"><svg class="pauseOnly" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4v16h7m-1-8h11m-5-5 5 5-5 5"/></svg>В меню</button>
+</div>
+</div>
+<button id="shortChoice" type="button" hidden>Короткая смена без 3D<small>Отдельное сохранение</small></button><button id="restartStory" hidden>Начать смену заново</button></div></div>
 <section id="travel" class="screen" hidden aria-label="Командировка в Петербург">
  <div id="shotMark" aria-hidden="true"><i></i> ЗАПИСЬ</div><div class="airBtns"><button id="freezeAir">Пауза</button><button id="skipAir">Пропустить</button></div>
  <div id="airLabel"><small id="airLine">РЕЙС Т-27 &nbsp; / &nbsp; ИСКРА</small><h2 id="airRoute">Москва <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.95 2.05c-1.04-1.04-2.63-.18-3.68.83L13.23 7.9 3.8 5.56 2 7.36l7.46 4.34-4.19 4.82-3.12-.26-1.27 1.27 4.56 2.04 2.03 4.47 1.27-1.27-.24-3.11 4.8-4.21L17.64 23l1.8-1.8-2.33-9.43 5-5.04c1.01-1.05.86-3.68-.16-4.68Z" fill="currentColor" stroke="none"/></svg> Петербург</h2>
@@ -10429,7 +10412,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-48cb829541e727.js',bytes:4819621};
+ const engine={url:'./assets/iskra-9da98cdbd12c12.js',bytes:4822079};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
