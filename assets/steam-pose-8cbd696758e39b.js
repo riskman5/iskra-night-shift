@@ -5,15 +5,27 @@ window.iskraSteamPose=function(T,scene,actor,solve,source,digits){
   const {Lb,yb,iS,xf}=digits,{sin,cos,PI}=Math,rig=actor.b,bones=actor.body.skeleton.bones;
   const geometry=new T.BufferGeometry();
   for(const [name,attribute] of Object.entries(source.attributes))geometry.setAttribute(name,attribute);
-  const triangles=[],indices=source.index.array,finish=source.attributes.finishType;
+  const portrait=[],arms=[],indices=source.index.array,{finishType,skinIndex}=source.attributes;
+  const armBones=new Set(rig.arms.flatMap(a=>[a.arm,a.fore,a.elbow,a.hand,...a.digits]));
   for(let i=0;i<indices.length;i+=3){
-    if(finish.getX(indices[i])!==0)triangles.push(indices[i],indices[i+1],indices[i+2]);
+    if(finishType.getX(indices[i])===0)continue;
+    const target=armBones.has(skinIndex.getX(indices[i]))?arms:portrait;
+    target.push(indices[i],indices[i+1],indices[i+2]);
   }
-  geometry.setIndex(triangles);
+  geometry.setIndex(portrait);
   const wrap=new T.Group(),chest=new T.Group();
   scene.add(wrap);wrap.add(chest);wrap.position.x=.05;
   const p=new T.Vector3(),q=new T.Vector3();
-  const skin=new T.MeshStandardMaterial({color:0xe3bcb0,roughness:.72});
+  const skin=new T.MeshStandardMaterial({color:0xe5bdaf,roughness:.72});
+  // Share the rig and vertex buffers, but light the exposed arms like the
+  // shoulders. The jersey's baked sleeve shadow would otherwise remain.
+  const exposed=new T.BufferGeometry();
+  for(const name of ["position","normal","skinIndex","skinWeight"])exposed.setAttribute(name,source.attributes[name]);
+  exposed.setIndex(arms);
+  const armMesh=new actor.body.constructor(exposed,skin);
+  armMesh.bind(actor.body.skeleton,actor.body.bindMatrix);
+  armMesh.frustumCulled=false;
+  wrap.add(armMesh);
   const cotton=new T.MeshStandardMaterial({color:0xfff4d8,roughness:.96,side:2});
   const seam=new T.MeshStandardMaterial({color:0x326569,roughness:.91,side:2});
   // Fine cotton loop texture on the mantle and the folded towel.
@@ -68,10 +80,30 @@ window.iskraSteamPose=function(T,scene,actor,solve,source,digits){
     [.37,.204,.156],[.366,.169,.116]],.003,.009);
   loft(chest,seam,[[.32,.218,.169],[.328,.218,.169]],.003,.009);
   loft(chest,seam,[[.337,.218,.169],[.341,.218,.169]],.003,.009);
-  const lap=[[.402,.286,.201,.346],[.436,.285,.204,.346],[.526,.282,.246,.298],
-    [.60,.278,.325,.207],[.671,.274,.332,.188],[.717,.253,.313,.19],
-    [.737,.224,.269,.192],[.744,.148,.226,.194],[.73,0,0,.205]];
-  loft(wrap,cotton,lap,.009,.012);
+  const lap=[[.402,.286,.201,.346],[.436,.285,.204,.346],[.526,.278,.236,.30],
+    [.60,.273,.32,.207],[.671,.27,.33,.193],[.708,.259,.318,.194],
+    [.724,.235,.297,.194],[.738,.214,.268,.192],[.742,.194,.233,.193],
+    [.744,.174,.19,.194],[.742,.142,.138,.195],[.738,.082,.084,.197],[.732,0,0,.205]];
+  const draped=loft(wrap,cotton.clone(),lap,.009,.012);
+  // Drape the towel over two knees and soften contact where the hands rest.
+  const fabric=draped.geometry.attributes.position,tones=[],shades=[];
+  for(let i=0;i<fabric.count;i++){
+    const x=fabric.getX(i),y=fabric.getY(i),z=fabric.getZ(i);
+    const dip=Math.exp(-((x/.075)**2))*Math.max(0,(y-.65)*.32);
+    fabric.setY(i,y-dip);
+    const shade=1-dip*4;
+    tones.push(shade,shade,shade);
+    if(z>.18&&y>.69){
+      const onArm=(Math.abs(x)-(.156+.37*(.4-z)))/.08;
+      const amount=.45*Math.exp(-onArm*onArm-((z-.37)/.14)**2);
+      shades.push({i,shade,amount,x});
+    }
+  }
+  draped.geometry.computeVertexNormals();
+  const tint=new T.Float32BufferAttribute(tones,3);
+  draped.geometry.setAttribute("color",tint);
+  draped.material.vertexColors=true;
+  let lastReach=-1;
   for(const y of [.42,.442])loft(wrap,seam,[[y,.289,.207,.346],[y+.008,.289,.209,.346]],.009,.012);
   // Rolled neck towel falls on either side of the chest.
   for(const s of [-1,1]){
@@ -87,13 +119,13 @@ window.iskraSteamPose=function(T,scene,actor,solve,source,digits){
   }
   const shoulders=[];
   for(const s of [-1,1]){
-    const sleeve=loft(wrap,skin,[[-.21,.05,.056],[-.163,.066,.071],[-.128,.065,.063],
+    const sleeve=loft(wrap,skin,[[-.222,.043,.045,.004],[-.188,.056,.06,.005],[-.143,.064,.067],
       [-.085,.06,.062],[-.052,.07,.07],[-.013,.079,.084],[.022,.071,.07],[.049,.053,.048],[.068,0,0]]);
     shoulders.push(sleeve);
-    const leg=new T.Group();wrap.add(leg);leg.position.set(s*.161,0,.384);leg.rotation.y=s*.14;
+    const leg=new T.Group();wrap.add(leg);leg.position.set(s*.168,0,.384-s*.034);leg.rotation.y=s<0?-.24:.12;
     const calf=loft(leg,skin,[[.057,.04,.05],[.121,.036,.042],[.18,.038,.045],[.244,.045,.057],
       [.302,.055,.071,-.011],[.37,.062,.075,-.014],[.468,.06,.071],[.55,.075,.077]]);
-    calf.rotation.x=-.14;calf.position.z=.086;
+    calf.rotation.x=-.14+s*.076;calf.position.z=.086;
     oval(leg,skin,0,.054,.131,.054,.044,.127);
     oval(leg,sole,0,.026,.14,.074,.025,.166);
     oval(leg,seam,0,.058,.205,.072,.054,.096);
@@ -105,30 +137,77 @@ window.iskraSteamPose=function(T,scene,actor,solve,source,digits){
     mesh(wrap,new T.RoundedBoxGeometry(.014,.025,.775,2,.003),seam,x,.531,-.14);
   }
   const head=bones[rig.head],neck=bones[rig.neck],torso=bones[rig.torso];
-  function pose(t,choice,grip){
+  const armLength=.313,foreLength=.269,palm=.071,depth=.038;
+  const direction=new T.Vector3(),side=new T.Vector3(),pole=new T.Vector3();
+  const along=new T.Vector3(),normal=new T.Vector3(),wrist=new T.Vector3();
+  const basis=new T.Matrix4(),grasp=head.quaternion.clone(),identity=grasp.clone().identity();
+  // At the grip, the handle crosses the palm along X. In its perpendicular
+  // plane the elbow lies on two circles: one around the projected shoulder
+  // and one around the grip. Pick the lower intersection, with the wrist in
+  // line with the forearm. All distances are in metres in Pavel's local frame.
+  function holdLadle({grip,axis}){
+    direction.copy(grip).sub(wrap.position).sub(p);
+    along.copy(direction).addScaledVector(axis,-direction.dot(axis)).normalize();
+    normal.crossVectors(axis,along);
+    const reach=foreLength+palm,r2=reach*reach+depth*depth;
+    const projected=(direction.lengthSq()+r2-armLength*armLength)/(2*direction.dot(along));
+    const bend=Math.sqrt(Math.max(0,r2-projected*projected));
+    side.copy(along).multiplyScalar(projected).addScaledVector(normal,-bend);
+    // Undo the offset from the palm to the centre of the round handle.
+    along.copy(side).applyAxisAngle(axis,-Math.atan2(depth,reach)).normalize();
+    normal.crossVectors(axis,along);
+    grasp.setFromRotationMatrix(basis.makeBasis(axis,along,normal));
+    wrist.copy(grip).sub(wrap.position).addScaledVector(along,-palm).addScaledVector(normal,-depth);
+    direction.sub(side); // shoulder to elbow
+  }
+  function pose(t,choice,action){
     actor.body.position.copy(wrap.position);actor.body.rotation.set(0,0,0);
-    const breath=sin(t*1.94),yaw=choice==="steam"?-.19-1.6*grip.z:choice==="quiet"?.06:.49+.039*sin(t*.85);
-    torso.position.set(0,.633,0);torso.rotation.set(.122+.013*breath,0,0);
+    const breath=sin(t*1.94),rest=choice==="quiet",look=action.look;
+    if(lastReach!==action.reach){
+      lastReach=action.reach;
+      for(const {i,shade,amount,x} of shades){
+        const c=shade-amount*(x<0?1-lastReach:1);
+        tint.setXYZ(i,c,c,c);
+      }
+      tint.needsUpdate=true;
+    }
+    const yaw=(rest?.06:.43+.039*sin(t*.85))*(1-look)-.79*look;
+    torso.position.set(-.018*look,.633,.015);
+    torso.rotation.set(.215+.009*breath+.061*look,.06-.29*look,-.018+.101*look,"YXZ");
     chest.position.copy(torso.position);chest.quaternion.copy(torso.quaternion);
     neck.position.set(0,.548,0).applyQuaternion(torso.quaternion).add(torso.position);
-    neck.rotation.set(.09,yaw*.37,0);
+    neck.rotation.set(.14+.066*look,yaw*.37,.03*look);
     head.position.set(0,.131,.037).applyQuaternion(neck.quaternion).add(neck.position);
-    head.rotation.set((choice==="quiet"?.159:.042)+.021*breath,yaw,.044,"YXZ");
+    head.rotation.set((rest?.145:.037)+.016*breath+.19*look,yaw,.028-.044*look,"YXZ");
     for(const key of [rig.eyes,rig.iris,rig.brows,rig.mouth]){
       bones[key].position.copy(head.position);bones[key].quaternion.copy(head.quaternion);
     }
     for(const arm of rig.arms){
       const s=arm.sign,hand=bones[arm.hand],upper=bones[arm.arm],fore=bones[arm.fore],joint=bones[arm.elbow];
       p.set(s*.19,.441,0).applyQuaternion(torso.quaternion).add(torso.position);
-      const pouring=s<0;
-      if(pouring){
-        hand.rotation.set(1.21,.06,-.21,"YXZ");
-        q.set(0,.071,.04).applyQuaternion(hand.quaternion).multiplyScalar(-1).add(grip).sub(wrap.position);
-      }else{
-        hand.rotation.set(1.76,-s*.25,0,"YXZ");
-        q.set(.192,.754,.411);
+      const reach=s<0?action.reach:0,hold=s<0?action.hold:0;
+      // The palms rest at slightly different positions on the folded towel.
+      hand.rotation.set(1.65,-s*.275,s*.05,"YXZ");
+      q.set(s*.161,.768,s<0?.396:.411);
+      pole.set(.092*s,-.303,-.033);
+      if(reach){
+        holdLadle(action);
+        hand.quaternion.slerp(grasp,reach);
+        q.lerp(wrist,reach);
+        q.y+=.083*sin(PI*reach);
+        pole.lerp(direction,reach);
       }
-      solve(bones,arm.arm,arm.fore,p,q,s*.62,-1,-.28,.313,.269);
+      solve(bones,arm.arm,arm.fore,p,q,pole.x,pole.y,pole.z,armLength,foreLength);
+      // Transport a single bend around the elbow to avoid twisting the skin.
+      along.subVectors(fore.position,p).normalize();
+      normal.subVectors(q,fore.position).normalize();
+      fore.quaternion.setFromUnitVectors(along,normal).multiply(upper.quaternion);
+      if(reach>0&&reach<1){
+        // Keep the wrist relaxed above the knee during the reach, too.
+        along.set(0,1,0).applyQuaternion(hand.quaternion);
+        grasp.setFromUnitVectors(along,normal);
+        hand.quaternion.premultiply(grasp.slerp(identity,1-.87*sin(PI*reach)));
+      }
       const shoulder=shoulders[s<0?0:1];
       shoulder.position.copy(p);shoulder.quaternion.copy(upper.quaternion);
       joint.position.copy(fore.position);joint.quaternion.slerpQuaternions(upper.quaternion,fore.quaternion,.5);
@@ -136,10 +215,11 @@ window.iskraSteamPose=function(T,scene,actor,solve,source,digits){
       for(let k=0;k<5;k++){
         const finger=bones[arm.digits[2*k]],tip=bones[arm.digits[2*k+1]],thumb=k===4;
         finger.position.set(-s*Lb[k],yb[k],thumb?.011:k===3?.002:0).applyQuaternion(hand.quaternion).add(hand.position);
-        finger.rotation.set(pouring&&!thumb?1.32:.16,0,s*(thumb?.318:xf[k]*.19),"ZXY");
+        const relaxed=thumb?.23:.14+.036*k;
+        finger.rotation.set(relaxed+hold*((thumb?1.08:1.21)-relaxed),0,s*(thumb?.318:xf[k]*.19),"ZXY");
         finger.quaternion.premultiply(hand.quaternion);
         tip.position.set(0,iS[k],0).applyQuaternion(finger.quaternion).add(finger.position);
-        tip.quaternion.copy(finger.quaternion);tip.rotateX(pouring?.96:.21);
+        tip.quaternion.copy(finger.quaternion);tip.rotateX(.21+hold*(thumb?.16:.86));
       }
     }
   }

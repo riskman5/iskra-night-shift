@@ -203,7 +203,7 @@ window.iskraSauna=function(T,scene){
   disk(metal,gold,gx,gy,-.636,.131,.04,pi/2);
   disk(gauge,0xffffff,gx,gy,-.613,.116,.01,pi/2);
   // Coopered birch bucket with metal hoops, a wire handle and a leafy whisk.
-  const bx=-1.07,bz=.015;
+  const bx=-1.022,bz=.10;
   const hoop=new T.TorusGeometry(1,.028,5,32),handle=new T.TorusGeometry(.181,.008,6,26,pi);
   shadow(bx,.522,bz,.67,.59);
   disk(matte,dark,bx,.678,bz,.156,.31);
@@ -225,6 +225,11 @@ window.iskraSauna=function(T,scene){
         bx-.061-y*sin(a)+sign*.042,.936+y*cos(a),bz-.055-rand()*.08-y*.31,.029,.056,.01,-.21,rand()-.5,-sign*.87+a);
     }
   }
+  // The bucket rim and this notched stand support the handle when released.
+  disk(metal,0x76513f,-.574,.532,.244,.056,.021);
+  disk(matte,0xca9865,-.574,.686,.244,.024,.293);
+  box(matte,0xc99864,-.574,.835,.244,.067,.028,.093,0);
+  for(const z of [.206,.282])box(metal,0x9e7547,-.574,.861,z,.047,.03,.014,0);
   // Rolled towels. The end grain is a continuous coil of terrycloth.
   const linen=new T.MeshStandardMaterial({roughness:.97,map:map(128,128,(c,w,h)=>{
     c.fillStyle='#fffeec';c.fillRect(0,0,w,h);
@@ -301,6 +306,7 @@ window.iskraSauna=function(T,scene){
   const copper=new T.MeshStandardMaterial({color:0xe49951,roughness:.27,metalness:.51});
   const waterMat=tint(0xb3d6e0,.77);
   const length=.74,grip=new T.Vector3(),rim=new T.Vector3();
+  const action={grip,axis:new T.Vector3(),reach:0,hold:0,look:0};
   const bowl=new T.CylinderGeometry(.082,.061,.079,24,1,true);
   copper.side=T.DoubleSide;
   mesh(ladle,bowl,copper,-length,0,0);
@@ -328,18 +334,23 @@ window.iskraSauna=function(T,scene){
   });
   let lastChoice='',since=0;
   return function(clock,choice,reduce){
-    if(lastChoice!==choice){since=clock;lastChoice=choice;}
+    if(lastChoice!==choice||clock<since){since=clock;lastChoice=choice;}
     const t=reduce?0:clock,elapsed=clock-since;
     const splash=choice==='steam';
-    const u=splash&&!reduce?elapsed:10;
+    // Approach, curl the fingers, pour and return the ladle before letting go.
+    const u=splash&&!reduce?elapsed-.69:10;
+    action.reach=ease((u+.63)/.49)-ease((u-2.4)/.54);
+    action.hold=ease((u+.15)/.15)-ease((u-2.26)/.15);
+    action.look=ease((u+.69)/.48)-ease((u-2.44)/.67);
     const lift=ease(u/.51)-ease((u-1.58)/.68);
     const tilt=ease((u-.39)/.33)-ease((u-1.16)/.37);
     const pour=ease((u-.56)/.17)-ease((u-1.15)/.23);
     // Swing the bowl clear of the bucket before the wrist turns. Feed the
     // exact grip point back to the seated rig, including the return stroke.
-    ladle.rotation.set(1.23*tilt,-.08+.31*lift,.116*(1-lift),'YZX');
+    ladle.rotation.set(1.23*tilt,-.312+.333*lift,.058-.091*lift,'YZX');
+    action.axis.set(1,0,0).applyQuaternion(ladle.quaternion);
     rim.set(-length,0,0).applyQuaternion(ladle.quaternion);
-    ladle.position.set(bx+(hx-bx)*lift,.824+.246*lift+.071*sin(pi*lift),bz+.462*lift).sub(rim);
+    ladle.position.set(bx+(hx-bx)*lift,.829+.224*lift+.049*sin(pi*lift),bz+.377*lift).sub(rim);
     grip.set(-.087,.014,0).applyQuaternion(ladle.quaternion).add(ladle.position);
     water.visible=tilt<.42&&(!splash||u<1.17||lift<.05);
     droplets.visible=stream.visible=pour>.005;
@@ -368,6 +379,6 @@ window.iskraSauna=function(T,scene){
       const rising=burst*ease((u-.59-age*.82)/.32);
       m.material.opacity=(choice==='quiet' ? .07 : .134)*sin(age*pi)**.65+rising*.38*sin(age*pi);
     }
-    return grip;
+    return action;
   };
 };
