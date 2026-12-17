@@ -32795,6 +32795,63 @@ varying vec3 softUV;
       flush(bench);
       j0(bench,0,.003,0,1.06,2.4);
       for(const s of sides)j0(bench,0,.004,s*.416,.91,.328);
+      // Independent spotter arms catch a missed lift below the chest.
+      // Keep the head end open for Искра, and the bench detachable for split squats.
+      const pressRack=add(new It()),pressBar=add(new It());
+      for(const s of sides){
+        const x=s*.586;
+        box(steel,edge,x,.057,-.426,.086,.084,1.092,.011);
+        for(const z of [-.926,.074]){
+          box(hard,rubber,x,.054,z,.127,.108,.122,.014);
+          cyl(steel,silver,x,.111,z,.014,.009,6);
+        }
+        rod(steel,edge,[x,.098,-.856],[x,.415,-.67],.033);
+        box(steel,edge,x,.692,-.67,.074,1.25,.076,.008);
+        box(hard,rubber,x,1.318,-.67,.081,.027,.084,.006);
+        for(let i=0;i<15;i++)cyl(hard,ink,x,.425+i*.059,-.631,.011,.004,12,rad);
+        for(const y of [.689,1.106]){
+          box(hard,sun,x,y,-.67,.096,.118,.098,.009);
+          cyl(steel,silver,x,y,-.67,.018,.112,8,0,rad);
+          const length=y<1?.582:.124,z=-.625+length/2;
+          box(steel,edge,x,y,z,.063,.058,length,.007);
+          box(hard,ink,x,y+.033,z,.064,.012,length,.003);
+          box(steel,edge,x,y+.034,-.625+length,.066,.094,.021,.005);
+        }
+        rod(steel,edge,[x,.459,-.655],[x,.673,-.377],.021);
+      }
+      flush(pressRack);
+      for(const s of sides)j0(pressRack,s*.586,.004,-.426,.369,1.39);
+      // 20 kg Olympic bar with a 20 and a 10 on each sleeve. All moving
+      // parts share a single transform so collars never drift off the plates.
+      cyl(steel,silver,0,0,0,.0145,2.2,24,0,rad);
+      for(const s of sides){
+        const disc=(m,color,x,r,w,n=32)=>cyl(m,color,s*x,0,0,r,w,n,0,rad);
+        disc(steel,edge,.43,.0154,.36);
+        for(const x of [.253,.405,.465,.607])disc(steel,silver,x,.0159,.008);
+        disc(steel,silver,.886,.025,.428);
+        disc(steel,edge,.694,.045,.044);
+        disc(steel,silver,.706,.046,.008);
+        for(const [x,r,w,color] of [[.752,.224,.072,0x3275ca],[.814,.169,.052,sun]]){
+          disc(hard,rubber,x,r,w,48);
+          disc(hard,color,x+.5*w,r*.969,.007,48);
+          disc(hard,ink,x+.5*w+.003,r*.867,.006,48);
+          disc(steel,edge,x+.5*w+.006,r*.425,.005);
+          disc(steel,silver,x+.5*w+.009,r*.294,.004);
+        }
+        disc(hard,0x3275ca,.716,.217,.007,48);
+        disc(hard,ink,.713,.194,.006,48);
+        disc(steel,edge,.71,.095,.005);
+        disc(steel,silver,.707,.066,.004);
+        disc(hard,edge,.875,.044,.048,12);
+        box(hard,sun,s*.875,.046,0,.044,.024,.041,.004);
+        disc(steel,silver,.902,.035,.006);
+        disc(hard,ink,1.101,.021,.005);
+        disc(hard,sun,1.104,.013,.003);
+      }
+      flush(pressBar);
+      // Negative offset puts the heavier marks on the inward-facing side.
+      weightFace(pressBar,.224,-.709,"20");
+      weightFace(pressBar,.169,.847,"10");
       const weights=[];
       function weightFace(obj,r,x,num){
         const c=tn(256,256);
@@ -32853,7 +32910,8 @@ varying vec3 softUV;
       function update(s){
         const {mode}=s,index=s.item|0,split=mode==="split",press=mode==="press";
         cup.visible=mode==="sip";bar.visible=mode==="squat";
-        left.visible=right.visible=press||split||mode==="curl";bench.visible=press||split;
+        pressRack.visible=pressBar.visible=press;
+        left.visible=right.visible=split||mode==="curl";bench.visible=press||split;
         for(let i=0;i<tags.length;i++)tags[i].emissive.setScalar(i===index&&cup.visible?.38:.045);
         // T2 enables all shadow casters at startup; exterior mullions and
         // lamps shouldn't project across the whole practice area.
@@ -32874,6 +32932,7 @@ varying vec3 softUV;
           bench.rotation.y=press?0:rad;
         }
         if(!s.left||!s.right)return;
+        if(press)pressBar.position.copy(s.left).lerp(s.right,.5);
         if(bar.visible)bar.position.copy(s.left).lerp(s.right,.5);
         if(left.visible){
           left.position.copy(s.left);right.position.copy(s.right);
@@ -32899,6 +32958,7 @@ varying vec3 softUV;
       const rise=sip?N0(t/.35)*N0((1-t)/.33):0;
       const tip=sip?N0((t-.27)/.2)*N0((.73-t)/.15):0;
       const breath=sin(actor.elapsed*2.7||0),lift=sin(PI*t);
+      const strain=press?js(state.effort||0,0,1)*lift:0,clock=actor.elapsed||0;
       let pitch=.048+.007*breath,hi=.954,depth=-.029,roll=0,nod=.015,hinge=0;
       if(press){
         hi=.595+.002*breath;depth=.14;pitch=-half-.037-.012*lift;hinge=-half;nod=-half+.129+.033*t;
@@ -32959,11 +33019,14 @@ varying vec3 softUV;
           hand.rotation.set(PI-lower,PI,0,"XYZ");
           JS(arm,p,elbow);JS(fore,elbow,hand.position);orient(fore,-half);
         }else if(press){
-          const angle=.173+1.76*t;
-          elbow.set(s*.8*sin(angle),cos(angle),.6*sin(angle)).multiplyScalar(.313).add(p);
-          hand.position.set(-s*(.156-.072*t),1,-.065).setLength(.269).add(elbow);
-          hand.rotation.set(-.03,0,s*.061);
-          JS(arm,p,elbow);JS(fore,elbow,hand.position);orient(arm,-half);orient(fore,-half);
+          // A slight J path from the sternum to above the shoulders. Drive
+          // both wrists from the rigid shaft, even through the sticking point.
+          grip.set(s*.385,.756+.429*t+.004*strain*sin(clock*39),
+            -.178-.147*t+.017*lift+.002*strain*sin(clock*29));
+          hand.rotation.set(-.24+.21*t,0,s*.035);
+          hand.position.copy(grip).sub(v.set(0,.073,.041).applyQuaternion(hand.quaternion));
+          E5(b,a.arm,a.fore,p,hand.position,s*.45,-.73,.34,.313,.269);
+          orient(arm,-half);orient(fore,-half);
         }else if(squat){
           grip.set(s*.409,.508,-.125).applyQuaternion(c.quaternion).add(c.position);
           hand.rotation.set(.37+.28*t,0,-s*.124);
@@ -32986,7 +33049,7 @@ varying vec3 softUV;
           hand.rotation.set(PI-.18,-s*half,0,"XYZ");
           JS(arm,p,elbow);JS(fore,elbow,hand.position);
         }
-        if(!(squat||sip&&s>0)){
+        if(!(press||squat||sip&&s>0)){
           grip.set(0,.073,.041).applyQuaternion(hand.quaternion).add(hand.position);
         }
         const grasp=sip&&s>0,loose=!(curl||split||press||squat||grasp);
@@ -63803,19 +63866,78 @@ const journey = (() => {
         // Camera, aim, height and minimum width of the action in metres.
         sip:[-.87,1.56,2.33,-.205,1.34,.06,1.61,1.12],
         curl:[1.3,1.46,3.57,-.34,.916,.05,2.87,1.72],
-        press:[2.97,2.56,.72,-.16,.68,.08,2.92,2.06],
+        press:[2.04,2.65,2.48,-.08,.74,-.24,2.75,2.58],
         squat:[1.54,1.49,3.65,-.21,.95,0,2.91,2.22],
         split:[2.56,1.29,2.84,-.27,.9,0,2.86,1.84],
         idle:[.69,1.45,3.19,-.59,.89,0,3.08,2.68]
       };
       let origin,clock=0;
+      // The props have their own lights, but render through the same WebGL
+      // context. Only one shot is on screen, so reuse the two actors as well.
+      const closeUps=new Map(),outfit=actor.body.geometry;
+      function detail(name){
+        const steam=name==="sauna",shake=name==="shaker";
+        if(!closeUps.has(name)){
+          const scene=new L0(),lens=new d0(46,1,.022,30),T=window.iskraInteriorKit.T;
+          const animate=({bag:window.iskraGymBag,shaker:window.iskraShaker,sauna:window.iskraSauna})[name](T,scene);
+          const seated=steam?window.iskraSteamPose(T,scene,actor,E5,loadPerformer(),{Lb,yb,iS,xf}):null;
+          if(steam){
+            j0(scene,.05,.527,.015,1.14,.86);
+            j0(scene,.98,.548,-.14,1.22,.84);
+            for(const sign of [-1,1])for(const side of [-1,1])
+              j0(scene,.98+.178*sign+.08*side,.55,-.16-.148*sign+.088*side,.27,.25);
+            for(const sign of [-1,1])j0(scene,.05+.18*sign,.011,.59,.37,.52);
+          }
+          closeUps.set(name,{scene,lens,seated,animate});
+        }
+        const {scene,lens,seated,animate}=closeUps.get(name);
+        if(steam||shake)scene.add(m);
+        if(steam)scene.add(actor.body);
+        return (time,value,reduce)=>{
+          const aspect=M/k,t=reduce?0:time;
+          if(shake||steam){
+            m.visible=true;
+            m.scale.setScalar(steam?.48:.54);
+            if(steam)m.position.set(.98,.544,-.17);
+            else m.position.set(.556,.018,-.76);
+            m.rotation.set(0,steam?-.88:-.57,0,"YXZ");
+            Dl(m,t,0,0,Sl);Oe(t,0);
+            m.userData.head.rotation.y=.05*Math.sin(t*1.7);
+          }
+          const targets=animate(time,value,reduce,aspect,lens);
+          if(steam){
+            actor.pose(t,false,m.position,2,actor);
+            actor.body.geometry=seated.geometry;
+            seated.pose(t,value,targets);
+            const portrait=aspect<1.04;
+            lens.aspect=aspect;
+            const size=Math.max(2.23,3.17/aspect),dist=3.76;
+            lens.position.set(-.35+.055*Math.sin(t*.57),1.37,dist);
+            focus.set(portrait?-.025:-.29,.89,.06);
+            lens.lookAt(focus);
+            lens.fov=2*Math.atan(.5*size/dist)*180/Math.PI;
+            lens.setViewOffset(M,k,0,k*(portrait?.085:.047),M,k);
+          }
+          i.setRenderTarget(null);
+          i.render(scene,lens);
+          return targets;
+        };
+      }
+      function restore(){
+        if(m.parent!==world)world.add(m);
+        if(actor.body.parent!==world){
+          world.add(actor.body);actor.body.geometry=outfit;
+        }
+      }
       function render(state,dt){
+        restore();
         clock+=dt;
         const pop=state.hop||0, mode=state.mode;
         m.visible=true;
-        m.position.set(mode==="split"&&state.side===-1?-2.06:-1.45,.018+pop*.17,mode==="press"?(M/k<.9?.435:.79):.25);
+        if(mode==="press")m.position.set(0,.018+pop*.048,-1.10);
+        else m.position.set(mode==="split"&&state.side===-1?-2.06:-1.45,.018+pop*.17,.25);
         goatShadow.position.x=m.position.x;goatShadow.position.z=m.position.z;
-        m.rotation.set(0,mode==="idle"?.38:mode==="press"?1.93:1.05,0,"YXZ");m.scale.setScalar(.54);
+        m.rotation.set(0,mode==="idle"?.38:mode==="press"?0:1.05,0,"YXZ");m.scale.setScalar(.54);
         Dl(m,clock,0,pop,Sl);Oe(clock,0);
         m.userData.head.rotation.x+=.119*Math.sin(clock*2.1)+.13*state.t;
         actor.pose(clock,false,m.position,2,actor);
@@ -63850,7 +63972,9 @@ const journey = (() => {
           }
           origin=m.parent;world.add(m);(bt?U0.draw:Ee).rest();clock=0;},
         render,
-        leave(){draw.rest();origin.add(m);origin=null;}
+        // A missing optional prop script must not strand the player mid-workout.
+        detail:window.iskraGymBag&&window.iskraShaker&&window.iskraSauna&&window.iskraSteamPose?detail:null,
+        leave(){restore();draw.rest();origin.add(m);origin=null;}
       };
     }
 
@@ -75408,7 +75532,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         Qi(),
         f0(0),
         (x("loading").hidden = !0),
-        location.hash==="#lena" ? openLena() : (location.hash==="#gym"||location.hash==="#gym-msk") ? gymQuest.open(location.hash==="#gym-msk") : !(window.iskraDuel?.active||window.night25?.active) && !window.iskraDuel?.invited && !ku && we.at === -1 && !we.passed && mB(),
+        location.hash==="#lena" ? openLena() : ["#gym","#gym-msk","#pavel"].includes(location.hash) ? gymQuest.open(location.hash!=="#gym") : !(window.iskraDuel?.active||window.night25?.active) && !window.iskraDuel?.invited && !ku && we.at === -1 && !we.passed && mB(),
         requestAnimationFrame((B) => {
           (Ie = B), fg(B);
         });

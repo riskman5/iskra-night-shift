@@ -3058,8 +3058,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #workLift span{position:absolute;left:50%;top:40%;z-index:1;transform:translate(-50%,-50%);padding:.26em .6em;border-radius:.2em;color:#ffdf73;background:#0e0e19;font:600 clamp(32px,7vh,65px) Unbounded,Onest,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #0807188c,inset 0 1px 1px #ffdc8599;text-shadow:0 0 14px #ffa30077;opacity:calc(1 - var(--door))}
 #workLift span:before{content:"↓";margin-right:.45em}
 #gym[data-phase=spot] #workChoices button:before{content:"!";outline:3px solid transparent;box-shadow:0 0 0 2px #11111d,0 0 12px #f7bb138c}
-#gym[data-phase=spot] #workChoices button{position:relative;padding-left:6px}
-#gym[data-phase=spot] #workChoices button:after{content:"";position:absolute;left:1px;width:calc(1.4em + 12px);height:calc(1.4em + 12px);border-radius:50%;background:conic-gradient(var(--gold) calc(var(--spot,1)*1turn),#fff3 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));pointer-events:none}
+#gym:is([data-phase=spot],[data-phase=lockout]) #workChoices button{position:relative;justify-content:flex-start;min-width:170px;min-height:60px;padding-left:9px;font-size:clamp(20px,3vh,28px);user-select:none;-webkit-touch-callout:none}
+#gym[data-phase=spot] #workChoices button:active:before{transform:scale(.82)}
+#gym[data-phase=lockout] #workChoices button{color:var(--gold);opacity:1}
+#gym[data-phase=lockout] #workChoices button:before{content:"✓"}
+#gym[data-phase=spot] #workChoices button:after{content:"";position:absolute;left:3px;width:calc(1.4em + 12px);height:calc(1.4em + 12px);border-radius:50%;background:conic-gradient(var(--gold) calc(var(--spot,1)*1turn),#fff3 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px));pointer-events:none}
 @media(prefers-reduced-motion:reduce){#gymProgress{transition:none}}
 
 
@@ -3715,7 +3718,11 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 
 </style>
 <link rel="stylesheet" href="./assets/floors-198f469ceaa7cc.css">
-<script src="./assets/training-7ab8b320846028.js"></script>
+<script defer src="./assets/gym-bag-4080fdacc0f515.js"></script>
+<script defer src="./assets/shaker-c941136d053dfd.js"></script>
+<script defer src="./assets/sauna-efe876dedc88e9.js"></script>
+<script defer src="./assets/steam-pose-f4113ae37437d6.js"></script>
+<script src="./assets/training-ed523405d1e0e3.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
 <script src="./assets/lift-9118efa998a6cf.js"></script>
 <script src="./assets/floors-e14bf49ef01281.js"></script>
@@ -5439,7 +5446,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 })();
 
 window.canPlay3D = () => {
-  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
+  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
   try {return !!document.querySelector('#office').getContext('webgl2',
     {alpha:true,antialias:false,depth:true,stencil:false,powerPreference:'high-performance'});}
@@ -5448,7 +5455,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-d2fa7c95a39d49.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-48cb829541e727.js';
  document.head.append(startLink);
 }
 
@@ -7316,8 +7323,8 @@ window.iskraLights=function(still,loading=false){
 window.iskraLiteTraining=function({main,ring,partyView}){
   const x=id=>document.getElementById(id), Bi=window.matchMedia?.('(pointer: coarse)').matches;
   const N0=i=>{i=Math.min(1,Math.max(0,i));return i*i*(3-2*i)};
-  const urls={"sip": "./assets/gym-sip-a93b03288d2e86.webp", "curl": "./assets/gym-curl-7f296543067ab9.webp", "press": "./assets/gym-press-60e72ab748ee1a.webp", "squat": "./assets/gym-squat-90edf54ce4bf00.webp", "split": "./assets/gym-split-8a271217a35bbd.webp", "alternate": "./assets/gym-alternate-6b428128142827.webp", "idle": "./assets/gym-idle-af92eb3cb751a0.webp"};
-  const cityFiles={"sip": "./assets/gym-msk-sip-001a5d05beae15.webp", "curl": "./assets/gym-msk-curl-2b8aea31bca085.webp", "press": "./assets/gym-msk-press-985cefaa201128.webp", "squat": "./assets/gym-msk-squat-1216306902eed7.webp", "split": "./assets/gym-msk-split-3dfbcef4701deb.webp", "alternate": "./assets/gym-msk-alternate-dd51dc0f495b2c.webp", "idle": "./assets/gym-msk-idle-40723cbe866d20.webp"};
+  const urls={"sip": "./assets/gym-sip-a93b03288d2e86.webp", "curl": "./assets/gym-curl-7f296543067ab9.webp", "press": "./assets/gym-press-b371507ea5b883.webp", "squat": "./assets/gym-squat-90edf54ce4bf00.webp", "split": "./assets/gym-split-8a271217a35bbd.webp", "alternate": "./assets/gym-alternate-6b428128142827.webp", "idle": "./assets/gym-idle-af92eb3cb751a0.webp"};
+  const cityFiles={"sip": "./assets/gym-msk-sip-001a5d05beae15.webp", "curl": "./assets/gym-msk-curl-2b8aea31bca085.webp", "press": "./assets/gym-msk-press-fcb41c76d773fb.webp", "squat": "./assets/gym-msk-squat-1216306902eed7.webp", "split": "./assets/gym-msk-split-3dfbcef4701deb.webp", "alternate": "./assets/gym-msk-alternate-dd51dc0f495b2c.webp", "idle": "./assets/gym-msk-idle-40723cbe866d20.webp"};
   const pe=()=>{}, Vr=pe, Xi=pe, f0=pe, de=pe;
   let p="home",Y4=p,Ie=0,kt=0,frame=0,is=null,lastButton=null;
   var WQ = "iskra.canteen.v1",
@@ -7359,8 +7366,8 @@ window.iskraLiteTraining=function({main,ring,partyView}){
     const root=x("gym"),canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
     canvas.id="gymFrame";root.prepend(canvas);root.classList.add("gymLite");
     const sheets={},order=["sip","curl","press","squat","split","alternate","idle"];
-    const northLayout={"sip":[1152,648,656,0,64,848,592,2],"curl":[1152,648,656,288,32,480,448,2],"press":[1152,648,656,336,32,432,368,3],"squat":[1152,648,656,256,48,656,432,2],"split":[1152,648,656,288,32,448,480,3],"alternate":[1152,648,656,48,48,720,544,2],"idle":[1152,648,656,0,0,16,16,1]};
-    const cityLayout={"sip": [1152, 648, 656, 0, 64, 848, 592, 2], "curl": [1152, 648, 656, 288, 32, 480, 448, 2], "press": [1152, 648, 656, 336, 32, 432, 368, 3], "squat": [1152, 648, 656, 256, 48, 656, 432, 2], "split": [1152, 648, 656, 288, 32, 448, 480, 3], "alternate": [1152, 648, 656, 48, 48, 720, 544, 2], "idle": [1152, 648, 656, 0, 0, 16, 16, 1]};
+    const northLayout={"sip":[1152,648,656,0,64,848,592,2],"curl":[1152,648,656,288,32,480,448,2],"press":[1152,648,656,336,16,576,416,2],"squat":[1152,648,656,256,48,656,432,2],"split":[1152,648,656,288,32,448,480,3],"alternate":[1152,648,656,48,48,720,544,2],"idle":[1152,648,656,0,0,16,16,1]};
+    const cityLayout={"sip": [1152, 648, 656, 0, 64, 848, 592, 2], "curl": [1152, 648, 656, 288, 32, 480, 448, 2], "press":[1152,648,656,336,16,576,416,2], "squat": [1152, 648, 656, 256, 48, 656, 432, 2], "split": [1152, 648, 656, 288, 32, 448, 480, 3], "alternate": [1152, 648, 656, 48, 48, 720, 544, 2], "idle": [1152, 648, 656, 0, 0, 16, 16, 1]};
     let layout;
     const mix=document.createElement("canvas"),composite=mix.getContext("2d",{alpha:false});
     function assemble(img,mode,idx){
@@ -7413,7 +7420,7 @@ window.iskraLiteTraining=function({main,ring,partyView}){
       const tall=w/h<1.12;
       // Keep the full bar and both feet in the action area on portrait screens.
       const [aim,zoom,axis]=({sip:[.562,1.60,.441],curl:[.451,1.33,.421],
-        press:[.488,1.355,.427],squat:[.558,1.455,.417],split:[.438,1.49,.46],
+        press:[.533,1.14,.47],squat:[.558,1.455,.417],split:[.438,1.49,.46],
         alternate:[.533,1.63,.495],idle:[.472,1.21,.414]})[mode];
       const dh=tall?Math.min(h*.795,w*zoom):Math.min(h,w*.83);
       const dw=dh*16/9;
@@ -10126,7 +10133,7 @@ window.iskraStartLite = function(){
   const resetShift=button('С начала',()=>{
     if(state.step===8||confirm('Начать короткую смену заново?'))startShort();
   },'',settings);
-  if(location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
+  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
   function startShort(){
     window.iskraFilm.reset();state=empty();state.step=1;persist();playTune();movie('arrival','intro',render);
   }
@@ -10422,7 +10429,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-d2fa7c95a39d49.js',bytes:4813591};
+ const engine={url:'./assets/iskra-48cb829541e727.js',bytes:4819621};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
@@ -10618,7 +10625,7 @@ window.iskraStartLite = function(){
   return result;
  }
  window.iskraTicketPhoto=manifest.find(item=>item.id==='portrait')?.url;
- if (location.hash==='#short'||location.hash==='#pavel'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
+ if (location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
  // A mode change reloads the page after changing the hash. Ignore late
  // completions from the old page, even if the 3D startup was already queued.
  window.addEventListener('hashchange',()=>{

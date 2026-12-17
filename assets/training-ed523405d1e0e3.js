@@ -905,7 +905,7 @@ window.iskraTraining=function(env){
       const locker="iskra.gym.round.1";
       const stations=[
         ["curl","Сгибания с гантелями",3,1.04,.65,"Начнём с гантелей. Ты считай, а я буду делать вид, что мне легко."],
-        ["press","Жим от груди",3,1.24,.70,"Искра, пострахуй. Только не облизывай мне ухо, я сразу теряю концентрацию."],
+        ["press","Жим лёжа · 80 кг",3,0,0,"Восемьдесят килограммов. Искра, давай на выдохе вместе!"],
         ["squat","Присед со штангой",3,1.39,.73,"Если внизу мне понравится, напомни, что у нас ещё корпоратив."],
         ["split","Болгарские выпады",4,1.16,.75,"Два на каждую ногу. Тебе повезло, что сегодня тренируюсь я."]
       ];
@@ -925,6 +925,7 @@ window.iskraTraining=function(env){
       const items=["Шейкер","Протеин","Полотенце"];
       const glass={phase:"water",level:0,progress:0,kick:0};
       let mixed=false,ending="",mask=0,shakes=0,stopAt=0,spotted=false,rest="",missedSpot=false,waterMiss=0;
+      let taps=0,pressTime=0,needed=0,descent=0;
       let scene="",draw=null,clock=0,centres=[],shakeAt=0,dirty=true;
       const reduced=matchMedia("(prefers-reduced-motion: reduce)");
       const calm=()=>window.iskraDisco?.calm||reduced.matches;
@@ -999,7 +1000,12 @@ window.iskraTraining=function(env){
       }
       function closeUp(name,factory){
         if(name!==scene){
-          clock=0;scene=name;draw=factory(canvas);dirty=true;
+          clock=0;scene=name;
+          // In WebGL the shared office renderer draws the close-up. Keep the
+          // transparent canvas above it as the same swipe/tap target in both modes.
+          if(room.detail)canvas.width=canvas.height=1;
+          draw=room.detail?room.detail(name):factory(canvas);
+          dirty=true;
           canvas.hidden=false;root.classList.add("closeUp");cut();
         }
         root.classList.remove("inZone","isWorking","tooSoon");
@@ -1081,18 +1087,57 @@ window.iskraTraining=function(env){
           }]);
         }
       }
+      // Bench press: the bar settles on the safeties if we run out of time.
+      // Only a completed lockout advances the saved workout.
       function spot(){
-        change("spot");root.classList.remove("isWorking","inZone");meter.hidden=true;
-        state.t=.45;root.style.setProperty("--spot",1);
-        say("Павел","Страхуй! Помоги опустить гантели!");
-        options(["Подстраховать",()=>{
-          if(missedSpot){
-            missedSpot=false;spot();
-          }else{
-            spotted=true;persist();state.t=0;options();ready();Yt("gold");
-            say("Павел","Есть! Спасибо, напарница. Дальше сам.");
+        change("spot");root.classList.remove("isWorking","inZone","tooSoon");meter.hidden=true;
+        descent=calm()?0:.42;
+        missedSpot=false;taps=0;needed=4+rep;state.t=descent?1:0;state.effort=0;
+        pressTime=2.55+rep*.22+Math.min(miss,3)*.65;
+        root.style.setProperty("--spot",1);
+        x("gymProgress").style.transform="scaleX(0)";
+        x("gymCounter").textContent="0 / "+needed;
+        const button=Bi?"«Жать»":"«Жать» или пробел";
+        say(stance(),(calm()?"Нажми ":"Быстро нажми ")+button+" "+needed+(needed===4?" раза.":" раз."));
+        options(["Жать",()=>{
+          if(missedSpot){spot();return;}
+          if(!taps)elapsed=0;
+          taps++;fx=.19;
+          x("gymCounter").textContent=taps+" / "+needed;
+          x("gymProgress").style.transform="scaleX("+(taps/needed)+")";
+          if(taps===needed){
+            ok=true;rise=calm()||elapsed<pressTime*.7?1:.8;
+            change("lockout");choices.firstChild.disabled=true;
+            choices.firstChild.textContent="Есть!";
+            say("Искра",banter[1][rep]);
+            Yt("gift",rep+1);fx=.35;
           }
         }]);
+      }
+      function bench(dt){
+        const reduce=calm();
+        const part=!taps||reduce?0:Math.min(1,elapsed/pressTime);
+        // Keep the full stroke visible even when the last input arrives
+        // before Pavel has lowered the bar. Early taps still count.
+        descent=reduce?0:Math.max(0,descent-dt);
+        if(descent)state.t=N0(descent/.42);
+        if(phase==="lockout"){
+          if(!descent)state.t=Math.min(1,state.t+dt*3.5);
+          state.effort=0;
+          if(elapsed>=.64&&state.t===1){
+            spotted=true;options();checkpoint();focusAction();
+          }
+          return;
+        }
+        root.style.setProperty("--spot",missedSpot?0:1-part);
+        if(!missedSpot&&part>=1){
+          missedSpot=true;miss++;
+          say("Павел","Гриф на упорах. Всё хорошо. Давай ещё раз, чуть медленнее.");
+          choices.firstChild.textContent="Повторить страховку";
+        }
+        const target=missedSpot?0:taps/needed;
+        state.effort=reduce||missedSpot||!taps?0:.46+.54*part;
+        if(!descent)state.t+=(target-state.t)*(1-Math.exp(-dt*13));
       }
       function drawStory(dt){
         if(phase==="ride"){
@@ -1108,25 +1153,16 @@ window.iskraTraining=function(env){
           }
           if(t>=1){lift.hidden=true;water();focusAction();}
         }
-        if(phase==="spot"&&!missedSpot){
-          const part=calm()?0:Math.min(1,elapsed/3.2);
-          state.t=.45+.34*part;
-          root.style.setProperty("--spot",1-part);
-          x("gymProgress").style.transform="scaleX("+(1-part)+")";
-          if(part>=1){
-            missedSpot=true;state.t=0;
-            say("Павел","Я опустил гантели. Всё в порядке. Попробуем вместе?");
-            choices.firstChild.textContent="Повторить страховку";
-          }
-        }
         if(!draw)return false;
         clock+=dt;
         const w=root.clientWidth,h=root.clientHeight;
         if(!w||!h)return true;
-        const ratio=Math.min(devicePixelRatio||1,2,Math.sqrt(1900000/(w*h)));
-        const width=Math.round(w*ratio),height=Math.round(h*ratio);
-        if(canvas.width!==width||canvas.height!==height){
-          canvas.width=width;canvas.height=height;dirty=true;
+        if(!room.detail){
+          const ratio=Math.min(devicePixelRatio||1,2,Math.sqrt(1900000/(w*h)));
+          const width=Math.round(w*ratio),height=Math.round(h*ratio);
+          if(canvas.width!==width||canvas.height!==height){
+            canvas.width=width;canvas.height=height;dirty=true;
+          }
         }
         const reduce=calm();
         if(phase==="pour"){
@@ -1142,7 +1178,7 @@ window.iskraTraining=function(env){
         }else if(phase==="mix"||phase==="serve"){
           glass.kick=shakes?(shakes%2?-1:1)*Math.sin(Math.min(1,(clock-shakeAt)/.39)*Math.PI):0;
         }
-        if(!reduce||dirty){
+        if(!reduce||dirty||room.detail){
           dirty=false;
           if(scene==="bag")centres=draw(clock,mask,reduce);
           if(scene==="shaker")draw(clock,glass,reduce);
@@ -1181,7 +1217,7 @@ window.iskraTraining=function(env){
         stage=seq<8?0:seq<11?1:seq<14?2:3;
         rep=seq-[5,8,11,14][stage];
         const [mode,title,count,,,line]=stations[stage];
-        state.mode=mode;state.t=0;state.side=rep<2||stage!==3?1:-1;
+        state.mode=mode;state.t=stage===1?1:0;state.effort=0;state.side=rep<2||stage!==3?1:-1;
         miss=0;change("intro");cut();
         x("gymHeading").textContent=title;
         x("gymCounter").textContent=rep+" / "+count;
@@ -1193,6 +1229,7 @@ window.iskraTraining=function(env){
         return stage===3?(rep<2?"Первая нога":"Другая нога"):"Повтор "+(rep+1)+" из "+stations[stage][2];
       }
       function ready(){
+        if(stage===1){spot();return;}
         change("ready");level=0;state.t=0;
         state.side=stage===3&&rep>=2?-1:1;
         root.classList.add("isWorking");meter.hidden=false;
@@ -1249,7 +1286,6 @@ window.iskraTraining=function(env){
           progress();
           x("gymCounter").textContent=rep+" / "+stations[stage][2];
           if(seq===18){inviteSauna();return;}
-          if(seq===9){spot();return;}
           if(rep===stations[stage][2]){
             change("next");
             say("Подход выполнен",stations[stage+1][5]);
@@ -1291,7 +1327,7 @@ window.iskraTraining=function(env){
         }else if(seq===18)rest==="invite"?inviteSauna():sauna();
         else{
           station();
-          if(seq===9&&!spotted)spot();
+          if(stage===1)spot();
         }
         env.resetClock();focusAction();
       }
@@ -1348,7 +1384,8 @@ window.iskraTraining=function(env){
         if(paused)return;
         const prev=elapsed;elapsed+=dt;
         if(drawStory(dt))return;
-        if(phase==="drink"){
+        if(phase==="spot"||phase==="lockout")bench(dt);
+        else if(phase==="drink"){
           state.t=Math.min(1,elapsed/1.65);
           if(prev<.62&&elapsed>=.62)Yt("sip");
           if(state.t>=1){seq=5;persist();station();focusAction();Yt("gold");}
@@ -1374,11 +1411,14 @@ window.iskraTraining=function(env){
       }
       act.onpointerdown=ev=>{
         if(ev.button>0||!ev.isPrimary&&ev.isPrimary!==undefined||env.mode!=="gym")return;
+        // Do not replace the button beneath a finger until the corresponding
+        // click is delivered (otherwise it can also count as the first press).
+        if(phase==="next")return;
         ev.preventDefault();act.setPointerCapture?.(ev.pointerId);down(ev.pointerId);
       };
       act.onpointerup=ev=>up(ev.pointerId);
       act.onpointercancel=act.onlostpointercapture=ev=>{if(owner===ev.pointerId&&phase==="charge")ready()};
-      act.onclick=ev=>{if(!ev.detail){down("assist");up("assist")}};
+      act.onclick=ev=>{if(phase==="next"||!ev.detail){down("assist");up("assist")}};
       act.oncontextmenu=ev=>ev.preventDefault();
       x("gymPause").onclick=()=>pause(true);
       x("gymResume").onclick=()=>pause(false);
