@@ -3736,7 +3736,7 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <script src="./assets/sre-40f2193417d917.js"></script>
 <script src="./assets/lift-192ffa51da829f.js"></script>
 <script src="./assets/district-e3643be4f86902.js"></script>
-<script src="./assets/floors-0a4648e50b71dd.js"></script>
+<script src="./assets/floors-ba0e2ec7027c2b.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5508,7 +5508,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -5519,7 +5519,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-ea617983690633.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-eeaa24c4fa762e.js';
  document.head.append(startLink);
 }
 
@@ -5829,7 +5829,7 @@ window.iskraMenu = function(library){
       <button id="dolyameMap" data-level="04" aria-haspopup="dialog"><span>Долями<small>Мастерская · Ровный счёт</small></span></button>
       <button id="goEat0" data-level="03" aria-haspopup="dialog"><span>Столовая<small>Дринкит · Теннис</small></span></button>
       <button id="gymMoscow" data-level="02" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button>
-      <button id="lobbyBtn" data-level="01"><span>Лобби<small>Кофейня и такси</small></span></button>
+      <button id="lobbyBtn" data-level="01"><span>Лобби<small>Выход в сад и такси</small></span></button>
       <button id="driftMap" data-level="−2" aria-haspopup="dialog"><span>Парковка<small>Дрифт с Никитой · −2, −3, −4</small></span></button>
       <button id="clubDoor" data-level="−1" hidden><span>Баттл с Павлом</span></button>
      </section>
@@ -10560,7 +10560,7 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
-  if(['#drift','#garden'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
+  if(['#drift','#garden','#race','#padel'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
   if(floorLink){intro();visitFloor(floorLink,false);return;}
@@ -10579,10 +10579,12 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-ea617983690633.js',bytes:4854998};
- window.iskraNikitaPortrait='./assets/nikita-799b1e886fc5d2.webp';
+ const engine={url:'./assets/iskra-eeaa24c4fa762e.js',bytes:4856626};
+ window.iskraNikitaPortrait='./assets/nikita-5e4a30105533fa.webp';
+ window.iskraNikitaTone='./assets/nikita-tone-402b523aea9f46.webp';
  window.iskraFloorFiles={
-   drift:['./assets/nikita-794ecc04388840.js','./assets/drift-4005ec2fede54a.js'],garden:['./assets/garden-9503b26ef92aa3.js'],
+   promenade:'./assets/promenade-e4213a13d91ee6.js',winter:'./assets/winter-b69faceee2321f.js',
+   drift:['./assets/nikita-9114c583a54932.js','./assets/drift-15d3a20b09f66a.js'],garden:['./assets/garden-941edc0ae2facf.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',
@@ -10780,6 +10782,24 @@ window.iskraStartLite = function(){
   if(result.length!==item.unpacked)throw new Error('Invalid data '+item.url);
   return result;
  }
+ // Standalone court and short shift load the same skeleton and skin as
+ // the gym, without starting the campaign or loading its city panoramas.
+ let courtAssets;
+ window.iskraCourtKit=()=>{
+   if(window.iskraInteriorKit?.playerPavel)return window.iskraInteriorKit.ready;
+   return courtAssets??=(async()=>{
+     const cache={courtOnly:true};
+     await Promise.all(core.filter(item=>['pavel','forms','team','staff','portrait'].includes(item.id))
+       .map(async item=>{cache[item.id]=item.mime?item.url:await retry(repeat=>file(item,repeat))}));
+     cache.mood=performerTexture(cache.pavel);
+     try { await window.iskraStart(cache) }
+     finally { URL.revokeObjectURL(cache.mood) }
+   })().catch(error=>{courtAssets=null;throw error});
+ };
+ function performerTexture(glb){
+   return URL.createObjectURL(new Blob([glb.subarray(15010152,17157823)],{type:'image/png'}));
+ }
+ const legacy=typeof DecompressionStream==='function'?Promise.resolve():script('./assets/unpack-5c92b782e9e20f.js');
  window.iskraTicketPhoto=manifest.find(item=>item.id==='portrait')?.url;
  if (!window.canPlay3D()) {window.iskraStartLite();return}
  // A mode change reloads the page after changing the hash. Ignore late
@@ -10792,7 +10812,6 @@ window.iskraStartLite = function(){
   if(short){abandoned=true;abortDownloads()}
   return chooseMode(short);
  };
- const legacy=typeof DecompressionStream==='function'?Promise.resolve():script('./assets/unpack-5c92b782e9e20f.js');
  async function start(){
   update();
   const cache=Object.create(null);
@@ -10809,8 +10828,7 @@ window.iskraStartLite = function(){
   cache.cityUpdate=retry(repeat=>file(city,repeat)).then(url=>{
    cache.city=url;delete cache.cityUpdate;return url;
   },()=>{delete cache.cityUpdate;return null});
-  const glb=cache.pavel;
-  cache.mood=URL.createObjectURL(new Blob([glb.subarray(15010152,17157823)],{type:'image/png'}));
+  cache.mood=performerTexture(cache.pavel);
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   if(switched())return;
   launching=true;

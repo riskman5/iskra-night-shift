@@ -34253,6 +34253,16 @@ void main(){
         e
       );
     }
+    // Independent skeleton, shared geometry. Never move the office or gym actor.
+    function playerPavel(scene) {
+      const actor=A5(scene,{id:23,name:"Павел",female:false,mskCrew:false,kind:"stand",
+        x:0,z:0,x0:0,z0:0,yaw:0,spotX:0,spotZ:1,offset:0,motion:0,last:-100},navigator.maxTouchPoints>0);
+      actor.shadow.visible=false;
+      actor.body.frustumCulled=false;
+      return actor;
+    }
+    Object.assign(window.iskraInteriorKit,{playerPavel,solve:E5,posePavel:(actor,t=.16)=>gymPose(actor,{mode:"squat",t})});
+    if(webAssets.courtOnly)return window.iskraInteriorKit.ready=Promise.all(portraitsReady);
     var { PI: Wl, sin: On, cos: c8, abs: Is, max: vI, min: b5, sqrt: mT, exp: fT } = Math,
       NI = Wl * 2,
       Fl = (i, e, t) => i + (e - i) * t,
@@ -57714,6 +57724,17 @@ pierPos=position;`,
           qe.push(new ht(Ge, Pe === 0.914 ? 0.029 : 0.067, 0.045).translate(Ge * 0.5, Pe, 0).rotateY(Ee));
       }
       Je.add(new Ce(Nt(qe), t.graphite));
+      const winterWay = X(1024,180,ctx=>{
+        ctx.fillStyle="#151f31";ctx.fillRect(0,0,1024,180);
+        ctx.fillStyle="#ffde6e";ctx.fillRect(0,174,1024,6);
+        ctx.font="800 94px Onest,Arial";ctx.textAlign="center";
+        ctx.fillText("ЗИМНИЙ САД",512,125,920);
+      });
+      T(new _e(2.4,.422),new Xe({map:winterWay}),Ae,3.122,Qe+Ge+.051);
+      for(const side of [-1,1]){
+        E(p,Ae+side*1.13,.024,Qe+1.93,.038,.007,1.36,0xffd989);
+        E(A,Ae+side*1.16,.02,Qe+1.93,.092,.03,1.41,j);
+      }
       let we = -6.264;
       E(C, we, 1.958, -12.614, 4.78, 3.926, 0.476, I), U(we, -12.614, 4.78, 0.476, 4);
       for (let he = 0; he < 47; he++) E(C, we + (he - 23) * 0.099, 1.958, -12.349, 0.077, 3.886, 0.067, he % 3 ? I : 15984090);
@@ -73082,7 +73103,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           il >= 0 && ((B = nm[il]), (z = journey.playing()&&journey.phase==="tennis"&&il===1?"Теннис с Павлом":journey.playing()&&journey.phase==="team"&&il!==1?"Сыграть с командой":"Играть · "+B));
         } else {
           (B = "Исследуй лобби"),
-            ql(h.x - 0.1, h.z) < 1.95
+            ql(h.x-2.493,h.z+8.8)<2.05
+              ? ((il=19),(z="Выйти в зимний сад"))
+              : ql(h.x - 0.1, h.z) < 1.95
               ? ((il = 4), (z = "Поездки в аэропорт"))
               : ql(h.x + 1.8, h.z - 4.4) < 1.64 && ((il = 5), (z = "Снимок на лестнице")),
             Ze.set(-1.8, 1.19, 4.4).project(t);
@@ -73113,6 +73136,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           de(jR() ? "Открыт шарф «Капитан»" : X2 === 3 ? "Оба жетона найдены!" : "Золотой жетон! Остался ещё один", 3));
       }
       function hg() {
+        if(kt===1&&il===19){
+          if(Mi==="winter")Mi="";
+          window.iskraFloors.activity("garden",tl,Sl);
+          return;
+        }
         if (il === 18) {
           t0();
           return;
@@ -74066,7 +74094,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
                 ]
               : ["Рейс Т-27", "Выбери машину на первом этаже. Павел ждёт у выхода на посадку."]
             : kt === 1
-              ? ["Лобби", "Лифт ведёт на 17-й этаж. До аэропорта можно доехать на такси или за рулём."]
+              ? ["Лобби", "За турникетами у вращающейся двери выход в зимний сад. Лифт ведёт в офис и на парковку."]
               : kt === 3
                 ? ["Дорога домой", "Вызови машину до Пулково. Из лобби можно подняться в офис или игротеку."]
                 : kt === 2
@@ -74252,7 +74280,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           }
           (tt +=
             '<div class="fresh"><span>Бодрость · ' + Math.ceil(nn) + '%</span><div><i style="width:' + nn + '%"></i></div></div>'),
-            kt === 1 && !mi() && (tt += '<button class="goLift second" id="loftRoute">Виниловая · лестница на 2 этаж</button>'),
+            kt === 1 && !mi() && (tt += '<button class="goLift second" id="winterRoute">К выходу в зимний сад</button><button class="goLift second" id="loftRoute">Виниловая · лестница на 2 этаж</button>'),
             !kt &&
               !Z0 &&
               (tt +=
@@ -74349,6 +74377,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           x("bonusTrip") && (x("bonusTrip").onclick = () => xl(Lm));
         for (let [Jt, Qt] of [
           ["loftRoute", "loft"],
+          ["winterRoute", "winter"],
           ["guideMeal", "food"],
           ["guideCoffee", "cafe"],
           ["guideOff", ""],
@@ -74421,7 +74450,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if ((B("lift", 0, bt ? 11.42 : 5.72, "Лифт"), Cr() === 1))
           B("taxi", 0, kt === 3 ? 1.38 : 0, "Стойка такси"),
             kt === 1 &&
-              (z("cafe", 4, "Кофейня"), B("photo", -1.8, 4.4, "Снимок на лестнице"), B("loft", -0.34, 0.12, "Лестница в Виниловую"));
+              (z("cafe", 4, "Кофейня"), B("photo", -1.8, 4.4, "Снимок на лестнице"), B("loft", -0.34, 0.12, "Лестница в Виниловую"), B("winter",2.493,-8.25,"Выход в зимний сад"));
         else if (kt === 2) for (let Re = 0; Re < q4.length; Re++) B("play" + Re, Math.sign(q4[Re][0]) * 3.15, q4[Re][1], nm[Re]);
         else
           (bt ? z("food", 2, "Столовая") : B("food", 0, 5.72, "Лифт · Столовая на 3 этаже")),

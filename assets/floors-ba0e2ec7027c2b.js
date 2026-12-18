@@ -46,10 +46,13 @@ function free(f,x,z){
 function path(f,start,end){
   const corners=f===3?[[-2.08,-2.75],[.55,5.15],[.7,14.8],[3.4,-2.75],[-4.92,-6.06],[4.92,-6.06],
     [-4.92,-15.92],[4.92,-15.92]]:[[-2.35,3.8],[2.35,3.8],[-2.35,.2],[2.35,.2],[-2.32,-3.22],[-2.32,-7.72],[-.8,-4.8],[.8,-4.8],[-.8,-6.6],[.8,-6.6]];
+  return waypoints(start,end,corners,(x,z)=>free(f,x,z));
+}
+function waypoints(start,end,corners,pass){
   const nodes=[start,...corners.map(([x,z])=>({x,z})),end];
   const visible=(a,b)=>{
     const steps=Math.ceil(dist(a,b)*12);
-    for(let i=1;i<steps;i++)if(!free(f,a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false;
+    for(let i=1;i<steps;i++)if(!pass(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false;
     return true;
   };
   const costs=nodes.map(()=>Infinity),prev=[],visited=new Set();costs[0]=0;
@@ -71,13 +74,14 @@ function path(f,start,end){
 }
 let active=false;
 const scripts=new Map();
-async function activity(name,sound,skin=0,floor=-2){
+async function activity(name,sound,skin=0,floor=-2,flat=false){
   if(active||window.night25.active||window.iskraDuel?.active)return;
   const files=window.iskraFloorFiles,origin=document.activeElement;
   const loading=document.createElement('dialog');
   loading.id='outingLoad';
   loading.innerHTML='<span role="status"></span> <button type="button">Отмена</button>';
-  loading.firstChild.textContent=name==='drift'?'Спускаемся на парковку…':'Идём в зимний сад…';
+  const garage=name==='drift'||name==='race',direct=name==='race'||name==='padel';
+  loading.firstChild.textContent=garage?'Спускаемся на парковку…':'Идём в зимний сад…';
   document.body.append(loading);
   loading.showModal();active=true;
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -91,13 +95,26 @@ async function activity(name,sound,skin=0,floor=-2){
   }
   loading.oncancel=loading.lastChild.onclick=close;
   try{
-    const sources=files[name].slice();
-    if(name==='drift'&&!window.iskraInteriorKit)sources.push(files.engine);
+    const sources=files[garage?'drift':'garden'].slice();
+    const canvas=document.createElement('canvas');
+    const webgl=!flat&&window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+    if(webgl){
+      if(!window.iskraInteriorKit)sources.push(files.engine);
+      if(!garage||!direct)sources.push(files.promenade);
+      if(!garage)sources.push(files.winter);
+    }
     await Promise.all(sources.map(load));
     if(closed)return;
-    if(name==='drift'&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
+    if(webgl&&!garage)await window.iskraCourtKit();
+    if(closed)return;
+    if(webgl&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
     loading.close();
-    (name==='drift'?window.iskraDrift:window.iskraGarden).open({sound,skin,floor,close});
+    const opts={sound,skin,floor,close,flat:!webgl};
+    if(webgl&&(!garage||!direct))window.iskraPromenade({...opts,canvas,garage,direct,waypoints});
+    else {
+      if(webgl)webgl.getExtension('WEBGL_lose_context')?.loseContext();
+      (garage?window.iskraDrift:window.iskraGarden).open(opts);
+    }
   }catch(error){
     if(closed)return;
     console.warn('Загрузка площадки',error);
@@ -105,6 +122,12 @@ async function activity(name,sound,skin=0,floor=-2){
     const retry=document.createElement('button');retry.textContent='Повторить';
     retry.onclick=()=>{close();activity(name,sound,skin,floor)};
     loading.append(retry);
+    if(!flat){
+      const lite=document.createElement('button');
+      lite.textContent=garage?'Гонка в 2D':'Падел в 2D';
+      lite.onclick=()=>{close();activity(name,sound,skin,floor,true)};
+      loading.append(lite);
+    }
     if(!loading.open)loading.showModal();
   }
 }
