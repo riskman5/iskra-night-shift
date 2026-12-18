@@ -11,7 +11,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   city.src=files.sky;
   logo.src=files.logo;
   let board, meal, kiosks, cabin;
-  let scene, callbacks=[], disposed=false, version=0;
+  let scene, callbacks=[], disposed=false, version=0, colleague=null;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
   // over furniture, so turning at a wall never puts the lens in Iskra's head.
   const hero=kit.walker();
@@ -24,7 +24,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   const shots={
     drinkit:.67,tennis:-.51,tray:.51,fork:-.54,salad:.26,soup:-.58,pasta:.56,
     cakes:-.55,till:.48,table:-.54,mira:-.62,lev:.62,asya:.68,studio:-.6,
-    rita:-.62,anton:.62,vera:.23,museum:-.26
+    rita:-.62,anton:.62,vera:.23,museum:-.26,splitGame:-.32,pulseGame:-.32
   };
   function fit(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
@@ -51,13 +51,17 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       [-10,10,8.35,12,4],[-10,10,-12,-8.28,4],
       [-12,-8,-9,9,4],[8,12,-9,9,4],
       [-7,-2.92,.74,3.24,1.92],[2.92,7,.74,3.24,1.92],
-      [-8,-2.82,-7.23,-3.79,2.7],[-.38,.38,-6.04,-5.36,1.8]
+      [-8,-2.82,-7.23,-3.79,2.7],[-.38,.38,-6.04,-5.36,1.8],
+      [4.51,6.17,-8.4,-7.15,2.3]
     ]
   };
   function follow(p,t){
     const portrait=camera.aspect<.93,weight=p.focus||0;
     const talking=p.speaking;
-    const orbit=(shots[p.shot]||0)*weight;
+    // Let the player see the landing beyond the horns. Weight vanishes
+    // before regular camera input takes over again.
+    const impact=p.tumble&&!p.tumble.still?Math.sin(Math.PI*p.tumble.age/1.2)**2:0;
+    const orbit=(shots[p.shot]||0)*weight+.61*impact;
     // Keep Iskra's horns in the foreground during a conversation. The
     // reverse angle at Mira's desk avoids the monitor between her and us.
     const over=orbit*(portrait?.42:.74);
@@ -65,7 +69,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     const dx=-Math.sin(azimuth),dz=Math.cos(azimuth);
     const conversation=staffed.has(p.shot);
     const radius=talking?1.98:(portrait?3.18:3.30)-(conversation ? .60 : .25)*weight;
-    const angle=talking ? .484 : Math.max(.22,Math.min(1.08,.355-p.pitch+(portrait ? .07 : 0)));
+    const angle=talking ? .484 : Math.max(.22,Math.min(1.08,.355-p.pitch+.19*impact+(portrait ? .07 : 0)));
     camera.fov=talking?(portrait?59:43):defaultFov;
     let distance=radius*Math.cos(angle);
     // Intersect the horizontal ray with the room. Keep clearance for the
@@ -99,6 +103,13 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     contact.position.set(p.x-.09,.025,p.z-.11);
     contact.rotation.y=hero.rotation.y;
     kit.poseWalker(hero,t,p.stride||0,p.skin||0);
+    if(p.tumble){
+      const thrust=Math.sin(Math.PI*Math.min(1,p.tumble.age/.33));
+      hero.userData.torso.rotation.x+=.17*thrust;
+      hero.userData.head.rotation.x+=.48*thrust;
+      hero.position.x+=thrust*p.tumble.dx;
+      hero.position.z+=thrust*p.tumble.dz;
+    }
     // Project the scarf and each moving hoof separately. All five stamps
     // reuse the stationary contacts' texture, without another shadow pass.
     const heading=hero.rotation.y;
@@ -128,7 +139,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       }
     });
     resources.forEach(o=>o.dispose());
-    scene=null;callbacks=[];
+    scene=null;callbacks=[];colleague=null;
   }
   function illuminate(floor){
     scene.background=new T.Color(0x15213c);
@@ -268,23 +279,28 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       callbacks.push(t=>map.offset.set(.014*t+.018*Math.sin(t*.64),t*.085));
       return snow;
     }
-    function sky(x,y,z,w,h,ry=0){
-      const g=surface(w,h),W=g.canvas.width,H=g.canvas.height;
-      const s=plane(x,y,z,w,h,g.canvas,ry);
-      s.material.transparent=false;
-      const tint=g.createLinearGradient(0,0,0,H);
-      tint.addColorStop(0,'#051534');tint.addColorStop(.71,'#233554');tint.addColorStop(1,'#141829');
-      g.fillStyle=tint;g.fillRect(0,0,W,H);
+    // One distant skyline beyond all three banks of windows. The blocks and
+    // streets are real foreground geometry, shared by every bay of this room.
+    let horizon;
+    function exterior(){
+      window.iskraDistrict(T,scene,floor);
+      const c=document.createElement('canvas');c.width=1536;c.height=1024;
+      const g=c.getContext('2d');
+      const tint=g.createLinearGradient(0,0,0,c.height);
+      tint.addColorStop(0,'#051534');tint.addColorStop(.51,'#334968');tint.addColorStop(.8,'#11192e');
+      g.fillStyle=tint;g.fillRect(0,0,c.width,c.height);
+      horizon=new T.CanvasTexture(c);
+      horizon.colorSpace='srgb';horizon.wrapS=1000;horizon.repeat.x=4;
+      const curtain=new T.Mesh(new T.CylinderGeometry(52,52,68,72,1,true),
+        new T.MeshBasicMaterial({map:horizon,fog:false,side:1}));
+      curtain.scale.x=-1;curtain.rotation.y=.62;scene.add(curtain);
       paintLater(city,()=>{
         g.globalCompositeOperation='screen';
-        const k=Math.max(W/city.width,H/city.height);
-        g.drawImage(city,(W-city.width*k)/2,(H-city.height*k)*.65,city.width*k,city.height*k);
-        const glass=g.createLinearGradient(0,0,0,H);
-        glass.addColorStop(0,'#ffe1ac3b');glass.addColorStop(.13,'#deb57800');
-        glass.addColorStop(.87,'#89bdee00');glass.addColorStop(1,'#accfff30');
-        g.fillStyle=glass;g.fillRect(0,0,W,H);
-        s.material.map.needsUpdate=true;
+        g.drawImage(city,0,130,1536,552);
+        horizon.needsUpdate=true;
       });
+    }
+    function sky(x,y,z,w,h,ry=0){
       const key='snow'+[w,h];
       const flurry=shape(key,()=>{
         const pane=new T.PlaneGeometry(1,1,Math.ceil(w/2),2);
@@ -293,14 +309,14 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         return pane;
       },snowfall(),x+.012*Math.sin(ry),y,z+.012*Math.cos(ry),w,h,1,ry);
       flurry.renderOrder=-1;
-      return s;
+      return flurry;
     }
     // Intersect the reflected view ray with the actual glazing. Reusing the
     // skyline's lower mip levels gives a satin finish without a second camera.
     function polish(floorMesh,pane,amount,twin=false){
       const {x,y,z}=pane.position,side=Math.abs(pane.rotation.y)>1;
       floorMesh.material.onBeforeCompile=shader=>{
-        shader.uniforms.skyline={value:pane.material.map};
+        shader.uniforms.skyline={value:horizon};
         shader.uniforms.glass={value:[side?x:z,side?z:x,y,amount]};
         shader.uniforms.windowSize={value:[pane.scale.x,pane.scale.y,+side,+twin]};
         const varying='varying vec3 vGround;\n';
@@ -321,7 +337,14 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
           vec2 edge = min(uvGlass, 1. - uvGlass);
           if(distanceToPane > 0. && min(edge.x, edge.y) > 0.){
             float fade = smoothstep(0.,.065,edge.x) * smoothstep(0.,.17,edge.y);
-            vec3 gleam = texture2D(skyline, uvGlass, 2.3).rgb;
+            vec3 reflected = vGround - cameraPosition;
+            reflected.y = -reflected.y;
+            float b = dot(vGround.xz, reflected.xz);
+            float a = max(.0001,dot(reflected.xz, reflected.xz));
+            float c = dot(vGround.xz, vGround.xz) - 52.*52.;
+            vec3 skylineHit = vGround + reflected * ((sqrt(b*b-a*c)-b)/a);
+            vec2 coords = vec2((.62-atan(skylineHit.x,skylineHit.z))*.6366198,.5+skylineHit.y/68.);
+            vec3 gleam = texture2D(skyline, coords, 2.3).rgb;
             outgoingLight += gleam * glass.w * fade;
           }
           #include <opaque_fragment>
@@ -330,8 +353,10 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     }
     if(!cabin)buildRoom();
     function buildRoom(){
+      exterior();
       const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint};
       const crew=(...args)=>{
+        if(args[0]==='asya'||args[0]==='vera')colleague={x:args[1],z:args[2],yaw:args[3]};
         const animate=window.iskraCrew(a,...args);
         if(typeof animate==='function')callbacks.push(animate);
       };
@@ -352,6 +377,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         crew('lev',4.65,2,-1.35);
         crew('asya',0,-5.7,.1);
       }
+      if(floor===4||floor===5)window.iskraArcades.cabinet(a,floor);
       // Classify individual parts before batching. A shared cube batch can
       // span the floor, the chair legs and the ceiling in a single room.
       for(const mesh of scene.children){
@@ -415,12 +441,12 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   function render(p,t){
     if(!scene)return;
     follow(p,t);
-    for(const animate of callbacks)animate(t);
+    for(const animate of callbacks)animate(t,p.tumble);
     renderer.render(scene,camera);
   }
   function dispose(lost=false){
     disposed=true;release();renderer.dispose();
     if(!lost)renderer.forceContextLoss();
   }
-  return {make,fit,render,ride,dispose,payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
+  return {make,fit,render,ride,dispose,get colleague(){return colleague},payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
 };

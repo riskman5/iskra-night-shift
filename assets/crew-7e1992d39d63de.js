@@ -371,6 +371,7 @@
       box(badge,cloth(0xc29d52),-.012,0,.003,.010,.014,.002);
       box(badge,black,.009,0,.003,.019,.002,.001);
     }
+    const legs=[];
     for(const s of [-1,1]){
       const leg=group(root,s*.082,.897,s===-1?.009:-.011);
       leg.rotation.z=s*(lev?.037:.023);leg.rotation.x=s*(asya?.072:.031);
@@ -378,6 +379,7 @@
         [-.554,.065,.067,-.007],[-.424,.063,.070,.010],[-.362,.078,.083,.008],
         [-.192,.081,.090],[-.098,.083,.090],[-.055,.080,.084],[.015,.071,.072]]);
       const shoe=group(leg,0,-.844,.031);shoe.rotation.y=s*.105;
+      legs.push({leg,shoe,rest:leg.rotation.x,s});
       oval(shoe,black,0,.006,.043,.066,.043,.125);
       oval(shoe,sole,0,-.022,.046,.068,.017,.127);
       oval(shoe,black,0,.025,-.002,.058,.056,.067);
@@ -747,7 +749,7 @@
     assemble(root);
     const phase=person.tile*.91;
     const movement=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? .16 : 1;
-    return t=>{
+    return (t,tumble)=>{
       const breath=movement*Math.sin(t*1.72+phase);
       body.position.y=.025+.0016*breath;
       body.rotation.y=.028*movement*Math.sin(t*.43+phase);
@@ -765,6 +767,32 @@
         if(gesture&&rita)arm.rotation.y=.095*movement*Math.sin(t*.92+phase);
         if(gesture&&vera)arm.rotation.z=s*(.35+.102*motion);
         elbow.rotation.x=lowerX+.043*motion;
+      }
+      if(!asya&&!vera)return;
+      // The product leads stand away from their desks. Leave employees behind
+      // the till and screens out of reach, even when the camera is zoomed in.
+      const time=tumble?.age||0;
+      const weight=smooth((time-.12)/.41)*(1-smooth((time-.7)/.5));
+      const brace=smooth((time-.13)/.24)*(1-smooth((time-.62)/.28));
+      const push=smooth((time-.59)/.34)*(1-smooth((time-.94)/.26));
+      const drop=.752*weight;
+      root.rotation.y=ry+(tumble?.turn||0)*weight;
+      pelvis.position.set(0,.91-drop,-.46*weight);
+      body.rotation.x=-.9*brace+.62*push;
+      neck.rotation.x+=.23*brace;
+      for(const {leg,shoe,rest,s} of legs){
+        leg.position.y=.897-drop;
+        leg.position.z=(s<0?.009:-.011)-.46*weight;
+        const angle=Math.acos(1-drop/.844);
+        leg.rotation.x=rest*(1-weight)-angle;
+        shoe.rotation.x=.37*angle;
+      }
+      for(const {arm,elbow,gesture,s} of armRigs){
+        const lift=push+.8*brace;
+        if(gesture&&vera)arm.rotation.z+=s*.51*brace;
+        else arm.rotation.z=s*((gesture?.48:.14)+.51*brace);
+        arm.rotation.x+=(-.94*lift-arm.rotation.x)*weight;
+        elbow.rotation.x+=(-.36-elbow.rotation.x)*weight;
       }
     };
   };

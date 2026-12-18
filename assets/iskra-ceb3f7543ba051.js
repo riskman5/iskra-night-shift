@@ -841,7 +841,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       yaw: t = 0,
       blocks: l,
       nav: n = l,
-      floorId: r,
+      floorNumber: R,
       north: a,
       way: s,
       planned: c = !1,
@@ -851,8 +851,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       onRoute: $,
       onQuick: m,
     }) {
-      let R = a ? (r === 2 ? 2 : r ? 1 : 5) : 13,
-        j = co(n),
+      let j = co(n),
         u = Z.map((v) => ({ ...v, icon: fk(v), ...j.trace(e, v) }))
           .filter((v) => v.valid)
           .sort((v, H) => v.length - H.length),
@@ -33068,6 +33067,26 @@ varying vec3 softUV;
         shirt.position.set(-s*.19,-.441,0).applyQuaternion(shirt.quaternion).add(arm.position);
       }
     }
+    // A dash makes contact once. The actor keeps their route, desk and quest
+    // coordinates. Only the rig moves, then blends back into its usual pose.
+    const tumbleDuration = 1.18;
+    function tumblePose(hit, seated) {
+      const t=hit.age, ease=(start,end)=>N0((t-start)/(end-start));
+      const weight=ease(0,.15)*(1-ease(.95,tumbleDuration));
+      const fall=ease(seated?.21:.045,.44), rise=ease(.63,1.08);
+      const rock=ease(.14,.49)*(1-ease(.5,.74));
+      const brace=ease(.17,.43)*(1-ease(.57,.74));
+      const push=ease(.52,.79)*(1-ease(.81,1.04));
+      const flail=ease(0,.15)*(1-ease(.17,.35));
+      // Pull the heels in and transfer the centre of mass over them before standing.
+      return {
+        weight, fall, rise, rock, brace, push, flail,
+        slide: seated ? hit.side*.58*ease(0,.25)*(1-ease(.84,1.14)) : 0,
+        pitch:-.24*flail-.88*rock+.69*push,
+        drop:fall*(1-rise),
+        back:hit.space*(.47*fall*(1-ease(.56,.92))+.06*flail),
+      };
+    }
     function A5(i, e, t) {
       let l = [];
       function n() {
@@ -33499,7 +33518,28 @@ void main(){
             I.position.set(0,.079,.008).applyQuaternion(g.quaternion).add(g.position);
             I.position.add(v.set(0,.044,.016).applyQuaternion(I.quaternion));
           }
-          const solo=bboy && !$e && e.floorPhase>0 && e.floorBlend>0 ? bboy:null;
+          const fall=e.tumble && !$e ? tumblePose(e.tumble,o) : null;
+          if(fall){
+            const {weight,slide,pitch,drop,back,rock}=fall;
+            const y0=o?e.seat+.092:.936+.018*($%3)-(m?.035:0);
+            const seatBoost=o?.135*N0(fall.rise):0;
+            const fromSeat=o?.035*fall.flail:0;
+            c.rotation.y+=weight*e.tumble.turn;
+            c.position.add(v.set(slide,0,0).applyQuaternion(c.quaternion));
+            j.position.x=c.position.x;
+            j.position.z=c.position.z;
+            // Keep the seat of the trousers above the floor on impact.
+            u.position.lerp(v.set(0,y0+fromSeat-(y0-(R?.163:.143))*drop+seatBoost,-back),weight);
+            d.position.lerp(u.position,weight);
+            u.rotation.set(u.rotation.x*(1-weight)-.33*rock,u.rotation.y*(1-weight),u.rotation.z*(1-weight));
+            d.rotation.set(pitch*weight+d.rotation.x*(1-weight),Je*(1-weight),.07*rock*e.tumble.side,"YXZ");
+            g.position.set(0,.548,0).applyQuaternion(d.quaternion).add(d.position);
+            I.rotation.x+=(pitch+.33*rock+.13*fall.push-I.rotation.x)*weight;
+            I.rotation.y*=1-.75*weight;
+            g.quaternion.slerpQuaternions(d.quaternion,I.quaternion,.5);
+            I.position.set(0,R?.129:.139,.023).applyQuaternion(g.quaternion).add(g.position);
+          }
+          const solo=bboy && !$e && !fall && e.floorPhase>0 && e.floorBlend>0 ? bboy:null;
           if(solo)solo.body(e.floorPhase,e.floorSide,u,d,g,I,e.floorBlend);
           if(r.cascade!=null){
             // A short, damped response of the loose ends. This is already
@@ -33526,6 +33566,7 @@ void main(){
             if (T <= (last?.at || 0) + 1.82) Et = 1 - 0.974 * resetLids;
             Et *= 1 - 0.031 * affect.x;
           }
+          if(fall)Et*=1-.92*fall.brace;
           J.quaternion.copy(I.quaternion),
             (J.scale.y = Et),
             J.position
@@ -33571,7 +33612,7 @@ void main(){
               he = w * Oe * vi(b),
               Ee = l[at.foot],
               Pe = l[at.hand];
-            if (o) Ee.position.set(Oe * 0.139, 0.007, 0.34 + 0.049 * Oe * vi($ + 1)), (Ee.rotation.y = Oe * 0.14);
+            if (o) Ee.position.set(Oe * 0.139, 0.007, 0.34 + 0.049 * Oe * vi($ + 1)), Ee.rotation.set(0,Oe*.14,0);
             else {
               let pe = ((b + (Oe > 0 ? 1.5 : 0.5) * Ea) / (2 * Ea)) % 1,
                 be = js((pe - 0.54) / 0.46, 0, 1),
@@ -33619,6 +33660,15 @@ void main(){
                 );
               }
               if(solo)solo.foot(Oe,Ee);
+            }
+            if(fall){
+              const {weight,rock,push}=fall;
+              const kick=rock*(Oe===e.tumble.side?1:.58);
+              Ee.position.lerp(v.set(Oe*(.124+.047*rock+.063*push),
+                .007+.17*kick, .031*Oe+.17*rock+.018*push),weight);
+              Ee.rotation.set(Ee.rotation.x*(1-weight)-.88*kick,Ee.rotation.y*(1-weight)+Oe*weight*(.12+.19*push),Ee.rotation.z*(1-weight));
+            }
+            if(footprints){
               j.rotation.z=c.rotation.y;
               const shoe=(Oe>0?footprints.rightShoe:footprints.leftShoe).value;
               shoe[0]=Ee.position.x;shoe[1]=Ee.position.y;
@@ -33634,7 +33684,8 @@ void main(){
               const bend=solo.pole;
               E5(l, at.thigh, at.calf, l8, IS, bend.x,bend.y,bend.z,st,st);
               solo.orient(l[at.thigh],u);solo.orient(l[at.calf],u);
-            }else E5(l, at.thigh, at.calf, l8, IS, Oe * (0.065+(o?0:dance*(.107+.111*twist)))+.41*hipTurn, o ? 1 : 0.1, 1, st, st);
+            }else E5(l, at.thigh, at.calf, l8, IS, Oe * (0.065+(o?0:dance*(.107+.111*twist)))+.41*hipTurn,
+              (o ? 1 : 0.1)+(fall ? 1.4*fall.drop : 0), 1, st, st);
 
               l8
                 .set((r.cascade!=null ? lenaShoulder.radius : R ? 0.19 : m ? 0.185 : 0.197) * Oe, r.cascade!=null ? lenaShoulder.height : R ? 0.441 : 0.456, 0)
@@ -33844,11 +33895,26 @@ void main(){
               const reach=.316+.267-.001;
               if(v.lengthSq()>reach*reach)hn.copy(l8).addScaledVector(v,reach/v.length());
             }
+            if(fall){
+              const {weight,flail,brace,push}=fall;
+              const grip=e.tennisHost&&Oe<0 || f&&Oe<0&&e.carry;
+              // Hands spread to catch the fall. Keep a cup or racket above the floor.
+              v.set(Oe*(.29+.22*flail+.074*brace),Math.max(grip?.31:.12,
+                u.position.y-.02+.57*flail+.157*push-.035*brace),u.position.z+.125+.284*push-.355*brace);
+              v.sub(l8).clampLength(0,.578).add(l8);
+              hn.lerp(v,weight);
+              wt+=(1.2-.89*flail-.95*brace-wt)*weight;
+              Ct+=(-Oe*.18-Ct)*weight;
+              it+=(-Oe*(1.22-brace)-it)*weight;
+              de*=1-weight;Vt*=1-weight;
+              if(f&&Oe<0)Q.position.copy(hn).add(v.set(.081,.016,.049));
+            }
             Pe.position.copy(hn),
               Pe.rotation.set(wt, Ct, it, "YXZ"),
               solo && solo.hand(Oe,Pe,l8,d),
               aS(at, l, e, le, de, w, Vt, K),
               hn.copy(Pe.position),
+              fall ? E5(l,at.arm,at.fore,l8,hn,.62*Oe,-.22,-1,R?.313:.316,R?.269:.267) :
               solo ? (E5(l,at.arm,at.fore,l8,hn,solo.pole.x,solo.pole.y,solo.pole.z,.313,.269),solo.forearm(l[at.fore],Oe)) :
               dance
                 ? (
@@ -40300,13 +40366,15 @@ void main(){
       panel.position.set(0,1.453,z);
       leaf.add(panel);
     }
-    function TT(i) {
-      let e = [],foil=winterEtching();
+    // The jambs are only 0.60 m wide. Each pair of leaves stacks in that
+    // pocket on two parallel tracks. The 17th-floor portal sits 56 mm deeper.
+    function telescopicDoors(i,moscow,island) {
+      let e = [],foil=moscow && winterEtching();
       for (let t of [-1, 1])
         for (let l = 0; l < 2; l++) {
           let n = R8(i, "Телескопическая створка"),
             { box: r, finish: a } = W5(n),
-            s = l ? 0.261 : 0.179;
+            s = (island ? .179 : .123) + .082 * l;
           r(0, 1.395, s, 0.584, 2.736, 0.069, l ? 10984592 : 12564914, er, 0.005);
           for (let c of [-1, 1]) {
             let o = s + 0.035 * c;
@@ -40317,6 +40385,7 @@ void main(){
               r(0, 0.098, o, 0.563, 0.151, 0.006, 7892839);
           }
           a(), e.push(n);
+          if (!foil) continue;
           const art=new _e(.565,2.537),uv=art.attributes.uv;
           const index=t>0?(l?0:1):(l?3:2);
           for(let k=0;k<uv.count;k++)uv.setX(k,(index+uv.getX(k))*.25);
@@ -40326,32 +40395,9 @@ void main(){
           cabinPanel(n,foil,.565,s+.037,3-index,4);
         }
       return function (l) {
-        let n = 0.29 + 1.146 * l,
-          r = 0.87 + 0.574 * l;
+        const open = Math.max(0, Math.min(1,l));
+        const n = .29 + 1.14 * open, r = .87 + .56 * open;
         (e[0].position.x = -n), (e[1].position.x = -r), (e[2].position.x = n), (e[3].position.x = r);
-      };
-    }
-    function FT(i,moscow) {
-      let e = [];
-      const foil=moscow && winterEtching();
-      for (let t of [-1, 1]) {
-        let l = R8(i, t < 0 ? "Правая створка" : "Левая створка"),
-          { box: n, finish: r } = W5(l);
-        n(0, 1.395, 0.184, 1.16, 2.734, 0.105, 12235432, er, 0.012), n(-0.576 * t, 1.397, 0.185, 0.011, 2.731, 0.095, 1512985);
-        for (let a of [-1, 1]) {
-          let s = 0.184 + 0.055 * a;
-          n(-0.542 * t, 1.395, s, 0.013, 2.722, 0.007, s1),
-            n(0.485 * t, 1.395, s, 0.063, 2.716, 0.007, 8812137),
-            n(0.433 * t, 1.395, s, 0.007, 2.716, 0.007, 16765833),
-            n(0.515 * t, 1.395, s, 0.012, 2.716, 0.007, 5853772),
-            n(0, 0.116, s, 1.134, 0.172, 0.008, 8418665);
-        }
-        r(), e.push(l);
-        if(foil)cabinPanel(l,foil,1.126,.243,t<0?0:1,2);
-      }
-      return function (l) {
-        let n = 0.58 + 1.148 * l;
-        (e[0].position.x = -n), (e[1].position.x = n);
       };
     }
     function KT(i, e) {
@@ -40431,7 +40477,7 @@ void main(){
       let r = e === moscowOfficeFloor ? R8(n, "Портал острова") : n;
       e === moscowOfficeFloor && ((n.rotation.y = kl), (n.scale.x = 0.76), (r.position.z = 0.056));
       let a = bT(r, e, t),
-        s = e === moscowOfficeFloor ? TT(n) : FT(n,!t),
+        s = telescopicDoors(n,!t,e === moscowOfficeFloor),
         c = R8(n, "Кабина"),
         o = KT(c, t);
       function Z(j, u, d, I, g, J) {
@@ -42048,9 +42094,9 @@ void main(){
         o1("wave") +
         '<span>Музыкальная комната</span></div><div class="ml-score" hidden></div><button type="button" data-pause hidden aria-label="Пауза">' +
         o1("pause") +
-        '</button><button type="button" data-sound aria-label="Звук в комнате"></button><button type="button" data-exit aria-label="Выйти в офис">' +
+        '</button><button type="button" data-sound aria-label="Звук в комнате"></button><button type="button" data-exit aria-label="Выйти из музыкальной комнаты">' +
         o1("exit") +
-        '<span>В офис</span></button></div><div class="ml-progress" hidden><i></i></div><div class="ml-track" hidden aria-hidden="true"><div class="ml-notes"></div><div class="ml-rule"></div></div><div class="ml-keys">' +
+        '<span>Выйти</span></button></div><div class="ml-progress" hidden><i></i></div><div class="ml-track" hidden aria-hidden="true"><div class="ml-notes"></div><div class="ml-rule"></div></div><div class="ml-keys">' +
         u8
           .map(
             (V, U) =>
@@ -42399,7 +42445,7 @@ void main(){
       function I() {
         (i.dataset.stage = r),
           (i.innerHTML =
-            '<div class="tfHeader"><span><svg viewBox="0 0 32 33"><use href="#bank"/></svg> Трекер &nbsp; / &nbsp; Мобильный банк</span><button id="tfClose">В офис</button></div><div class="tfContent"><aside><strong>Первая фича</strong>' +
+            '<div class="tfHeader"><span><svg viewBox="0 0 32 33"><use href="#bank"/></svg> Трекер &nbsp; / &nbsp; Мобильный банк</span><button id="tfClose">Закрыть</button></div><div class="tfContent"><aside><strong>Первая фича</strong>' +
             o
               .map(
                 (D, N) =>
@@ -46275,7 +46321,7 @@ normal *= faceDirection;`,
         .map((i) => ({
           number: i.number,
           price: ca(i.total),
-          where: (i.offset ? "Кофейня" : "Столовая") + " · " + (i.north ? "Петербург" : "Москва"),
+          where: (i.offset ? (i.floor === 3 ? "Дринкит" : "Кофейня") : "Столовая") + " · " + (i.north ? "Петербург" : "Москва"),
           via: F6(i.via)[2],
           id: F6(i.via)[0],
           items: Rd.slice(i.offset ? 4 : 0, i.offset ? 8 : 4)
@@ -46294,9 +46340,17 @@ normal *= faceDirection;`,
       const number = ++zi.tickets;
       if (!Array.isArray(zi.receipts)) zi.receipts = [];
       const receipt = {number, offset, cart, via, total, north};
-      if (floor === 3) receipt.floor = floor;
+      if (floor === 3) {
+        receipt.floor = floor;
+        if (offset) receipt.eaten = true; // Takeaway drinks never occupy a lunch tray.
+      }
       zi.receipts.unshift(receipt);
-      zi.receipts.length = Math.min(12, zi.receipts.length);
+      // Do not discard an unclaimed lunch when ordering more drinks.
+      if (zi.receipts.length > 12) {
+        const last = zi.receipts[12];
+        if (last?.floor === 3 && !last.eaten) zi.receipts[11] = last;
+        zi.receipts.length = 12;
+      }
       if (offset) zi.cups += bonus;
       else zi.lunch += bonus;
       v3();
@@ -47665,12 +47719,31 @@ vMapUv+=tileOffset;`,
         requestIdleCallback(d);
       }
       let Z = 0;
-      function $(u, d) {
+      function $(u, d, dash) {
         if (u.y >= 1.75) return;
+        let hit=null;
         for (const person of cast) {
           if (u.y >= actorHeight(person)) continue;
           const dx = u.x - person.x, dz = u.z - person.z;
           const dist2 = dx*dx + dz*dz, radius = playerSpace(person,d);
+          if(dash && !hit && !person.tumble && !person.receiving && u.y<1.04 &&
+             dist2<(1.14+stageSpace(person))**2 && u.vx*dx+u.vz*dz < -2.35 &&
+             // Match the foremost horn collider in LQ, allowing for the
+             // impulses between fixed simulation steps and the chair back.
+             (dx+.608*Math.sin(u.yaw))**2+(dz+.608*Math.cos(u.yaw))**2 < (.53+stageSpace(person))**2){
+            const seated=person.kind==="type" || person.kind==="meeting";
+            const yaw=person.yaw, diff=Math.atan2(dx,dz)-yaw;
+            const turn=seated?0:Math.max(-1.36, Math.min(1.36, Math.atan2(Math.sin(diff), Math.cos(diff))));
+            // The side aisle is free next to the chair. Keep standing falls
+            // short near the walls rather than displacing NPC collision boxes.
+            const side=seated?Math.sign((person.spotX-person.x)*Math.cos(yaw))||1:Math.sin(diff)>0?1:-1;
+            const x=person.x+side*(seated?.58:0)*Math.cos(yaw)-.7*Math.sin(yaw+turn);
+            const z=person.z-side*(seated?.58:0)*Math.sin(yaw)-.7*Math.cos(yaw+turn);
+            const space=t.some(b=>x>b.x-.18&&x<b.r+.18&&z>b.z-.18&&z<b.b+.18)?.37:1;
+            person.tumble={age:0,turn,side,space};
+            person.motion=0;
+            hit=person;
+          }
           if (dist2 >= radius*radius) continue;
           // A scene transition or a landing can produce exactly coincident
           // centres. In that case go back along the incoming direction.
@@ -47684,8 +47757,10 @@ vMapUv+=tileOffset;`,
           const toward = u.vx * nx + u.vz * nz;
           if (toward < 0) {u.vx -= nx*toward; u.vz -= nz*toward}
         }
+        return hit;
       }
       function walkActor(person,dt,near,still,player){
+        if(person.tumble)return;
         const oldX=person.x, oldZ=person.z;
         person.move(dt,near,still);
         if(!dt || still)return;
@@ -47706,6 +47781,15 @@ vMapUv+=tileOffset;`,
       }
       function m(u, d, I) {
         Z += u;
+        for(const actor of cast)if(actor.tumble){
+          const hit=actor.tumble, before=hit.age;
+          hit.age+=u;
+          if(before<.44&&hit.age>=.44)n("land");
+          if(hit.age>=tumbleDuration || actor===I || actor.resetRoute){
+            actor.tumble=null;
+            actor.last=-100;
+          }
+        }
         for (let g = 0; g < s.length; g++) {
           let J = s[g];
           J.move && walkActor(J,u,d,J===I,d),
@@ -47737,7 +47821,7 @@ vMapUv+=tileOffset;`,
             M = I.z - mark.z,
             k = _ * _ + M * M,
             A = k - (F === J ? 0.42 : 0) - (F.key === S ? 1.4 : 0) - (F === Q ? 10 : 0),
-            p = !F.passing && k < 2.27 * 2.27 && A < q;
+            p = !F.tumble && !F.passing && k < 2.27 * 2.27 && A < q;
           dv.center.set(mark.x, 0.89, mark.z);
           let ce = U6(N.x - mark.x, N.z - mark.z),
             le = d !== "play" && F !== g && (ce < .49 || (F.passing && d==="chat" && ce<2.8)),
@@ -52463,8 +52547,9 @@ uniform float partyRise;
 float discoInterior(vec3 w) {
  vec3 p=vec3(abs(w.x),w.y,w.z);
  float shell=(1.-smoothstep(13.88,14.07,p.x))*smoothstep(-.17,.003,p.y)*(1.-smoothstep(4.,4.18,p.y));
- shell*=smoothstep(-11.1,-10.77,p.z)*(1.-smoothstep(10.49,10.82,p.z));
+ shell*=smoothstep(-26.08,-25.83,p.z)*(1.-smoothstep(10.49,10.82,p.z));
  float meetings=(1.-smoothstep(3.31,3.52,abs(p.x-7.5)))*(1.-smoothstep(-4.52,-4.21,p.z));
+ meetings*=smoothstep(-11.1,-10.77,p.z);
  float lift=(1.-smoothstep(1.235,1.375,p.x))*(1.-smoothstep(2.12,2.31,abs(p.z-2.1)));
  return shell*(1.-meetings)*(1.-lift);
 }
@@ -52475,7 +52560,10 @@ vec3 afterHours(vec3 col,vec3 w,vec3 norm,vec3 ray){
  float pulse=mix(.5+.5*cos(t*6.283185),.36,partyClock.z);
  vec3 a=vec3(.425,.089,1.)*partyMix.x+vec3(.05,.817,1.)*partyMix.y+vec3(1.,.087,.47)*partyMix.z;
  vec3 b=vec3(1.,.545,.085)*partyMix.x+vec3(.617,.205,1.)*partyMix.y+vec3(1.,.387,.069)*partyMix.z;
- vec3 delta=w-vec3(0.,2.385+partyRise,5.2);
+ // Continue the same beat across the threshold. On the deck the illuminated
+ // tree replaces the mirror ball and the lanterns cast pools onto the snow.
+ float deck=1.-smoothstep(-11.45,-10.94,w.z);
+ vec3 delta=w-(w.z<-11.?vec3(0.,2.84,-21.2):vec3(0.,2.385+partyRise,5.2));
  float dist2=dot(delta,delta);
  float floorMask=1.-smoothstep(.028,.068,abs(w.y));
  float facing=clamp(dot(norm,-ray),0.,1.);
@@ -52527,6 +52615,15 @@ vec3 afterHours(vec3 col,vec3 w,vec3 norm,vec3 ray){
  float lightFall=max(0.,norm.y);
  vec3 head=mix(a,b,hue);
  base+=head*beam*(.23+.085*pulse)*(.26+.74*lightFall)*(.36+.92*min(col,vec3(1.)))*(1.-.62*skin);
+ if(deck>0.){
+   vec2 nearLamp=vec2(x-4.62,w.z+13.13);
+   vec2 farLamp=vec2(x-5.24,min(abs(w.z+18.23),abs(w.z+22.64)));
+   float pool=exp2(-.38*min(dot(nearLamp,nearLamp),dot(farLamp,farLamp)));
+   float wave=.5+.5*cos(w.z*1.35+.63*x-t*1.57);
+   vec3 tint=mix(a,b,wave);
+   base+=deck*(.2+.8*lightFall)*(.16+.84*min(col,vec3(1.)))*(1.-.8*skin)*
+         (head*pool*(.37+.17*pulse)+tint*(.08+.16*wave));
+ }
  // Reflections of the overhead heads on the polished aisle.
  #ifndef SMALL_SCREEN
  if(floorMask>.0&&x<2.32){
@@ -52538,7 +52635,7 @@ vec3 afterHours(vec3 col,vec3 w,vec3 norm,vec3 ray){
  #endif
  // Ray from the ball to a wall or desk. The lift core blocks the beam.
  float shadow=(1.-smoothstep(4.33,4.52,w.z))*(1.-smoothstep(1.23,1.46,x*.75/max(.75,-delta.z)));
- float shine=(1.-shadow)*(1.-smoothstep(17.,112.,dist2));
+ float shine=(1.-shadow*(1.-deck))*(1.-smoothstep(17.,112.,dist2));
  if(shine>.002){
    vec3 radial=delta*inversesqrt(max(.002,dist2));
    float sweep=t*.165;
@@ -52943,6 +53040,7 @@ void main(){
         i.traverse((a) => {
           a.name === "buildings" && (a.visible = !1);
         });
+      window.iskraDistrict(window.iskraInteriorKit.T,i,17);
       let n = new Rs().load(Gv);
       (n.wrapS = ko), (n.colorSpace = Ft);
       let r = e.view;
@@ -54986,7 +55084,8 @@ void main(){
       });
       return texture;
     }
-    function fh(i) {
+    function fh(i, floor=5) {
+      window.iskraDistrict(window.iskraInteriorKit.T,i,floor,true);
       let e = loadNightCity();
       e.colorSpace = Ft;
       let t = { value: 0 },
@@ -55233,7 +55332,7 @@ pierPos=position;`,
       let Z = new l0(16763009, 12.9, 9.4, 2),
         $ = new l0(16768167, 11.2, 9.7, 2);
       Z.position.set(0.24, 3.144, 0.757), $.position.set(-1.213, 3.834, 9.45), a.add(o, f, new X0(13295611, 10188370, 0.93), Z, $);
-      let m = fh(a);
+      let m = fh(a,1);
       IU(a, m, c.concrete);
       let R = new It();
       (R.name = "Петербург · Вестибюль"), a.add(R);
@@ -57859,6 +57958,7 @@ pierPos=position;`,
     var { sin: vG, cos: NG, PI: xU, abs: DG } = Math,
       pG = 2 * xU;
     function QN(i) {
+      window.iskraDistrict(window.iskraInteriorKit.T,i,2,true);
       let e = loadNightCity();
       e.colorSpace = Ft;
       let t = { value: 0 },
@@ -58141,6 +58241,7 @@ pierPos=position;`,
       else {
         let g = r.view.clone();
         s.add(g), g.position.set(0, 1.5, 0);
+        window.iskraDistrict(window.iskraInteriorKit.T,s,1);
       }
       let u = WU(s, ...Ih[i]),
         d = T2(e, s, t, l, f, { north: !0 }, a);
@@ -63425,8 +63526,8 @@ const journey = (() => {
     x("explain").textContent=description;
     x("shiftChecklist").innerHTML=progress(" ");
     x("shiftHow").textContent= Bi
-      ? "Слева — джойстик. Для обзора веди пальцем справа. У цели нажми жёлтую кнопку."
-      : "WASD или стрелки — идти. Тяни мышью для обзора. E — действие, J — план, L — карта.";
+      ? "Слева — джойстик. Для обзора веди пальцем справа. У цели нажми жёлтую кнопку. «Рывок» — боднуть коллегу."
+      : "WASD или стрелки — идти. Тяни мышью для обзора. E — действие, J — план, L — карта, F — боднуть коллегу.";
     x("restartStory").hidden=false;
     x("shiftLook").textContent= P1()?"Повернуться к цели":goal()[2]==="taxi"?"Выбрать машину":goal()[2]==="lift"?"Перейти на этаж "+suggestedFloor():"Повернуться к цели";
   }
@@ -63446,13 +63547,13 @@ const journey = (() => {
   function map(){
     const story=playing();
     const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap"];
-    for(const el of x("chooser").querySelectorAll(".officeMap button")){
+    for(const el of x("routeStops").querySelectorAll("button")){
       el.disabled=story&&!local.includes(el.id);
       el.classList.toggle("nextStop",story && el.id===({1:z1()?"pierBtn":"lobbyBtn",2:"sportBtn",5:"hubBtn",[moscowOfficeFloor]:"deskBtn"})[suggestedFloor()]);
     }
     if(story){
-      x("mapTip").textContent=goal()[1]+" Остальные локации доступны в свободной игре из меню.";
-      x("walkText").textContent="Открыть план смены";
+      x("mapTip").textContent = Z0 ? "Премия за поездку — по желанию. В лифте время не идёт." : "";
+      x("walkText").textContent = goal()[0];
     }
   }
   function end(){
@@ -64133,24 +64234,47 @@ const journey = (() => {
     function moscowFloorsAvailable() {
       return !journey.playing() || !z1();
     }
-    function openMoscowFloor(floor, entry = "lift", origin = document.activeElement) {
+    // The map, phone and flight plan can all be underneath a visit. Closing
+    // the visit restores them, but choosing an explicit stop must go there.
+    function arriveFromVisit(stop, fromGym = false) {
+      if (p === "phone") { xl(() => arriveFromVisit(stop,fromGym)); return; }
+      if (p === "lift") qm();
+      if (p === "plan") f6(0);
+      if (p === "win") { journey.roam(); be("play"); }
+      if (p === "home" || z1()) {
+        // A free visit launched from the title or another city has no Moscow
+        // scene to resume. Never load a campaign checkpoint for such a visit.
+        lt(true); rs=null; dn=T=true; ln(0,7.1,Di); Ln();
+      }
+      if (p !== "play") return;
+      if (stop === 2) { gymQuest.open(true); return; }
+      if (stop >= 3 && stop <= 5) { openMoscowFloor(stop,"lift",null,fromGym ? 2 : Cr()); return; }
+      if (stop !== 1 && stop !== moscowOfficeFloor) return;
+      if (Wi) o6(false);
+      if (o.on) { o.park(h.x,h.y,h.z,h.yaw); o.on=false; D0(); }
+      if (stop !== Cr()) jZ(stop === 1 ? 1 : 0,true);
+      ln(0,bt ? 9.72 : 7.1,Di);
+      be("play"); Xi(0,true); f0(0); Ie=performance.now();
+    }
+    function openMoscowFloor(floor, entry = "lift", origin = document.activeElement, boardingFloor = Cr()) {
       if (!moscowFloorsAvailable() || !["lift", "play", "plan", "phone"].includes(p) ||
           window.night25?.active || !window.iskraFloors) return;
       const source = p, story = journey.playing();
-      const canOrder = !story || ["depart", "home", "roof"].includes(journey.phase);
       pe();
       window.iskraFloors.open({
-        floor, entry, canOrder, skin: Sl, sound: tl, order: story ? journey.bridge : freeBridgeOrder,
+        floor, entry, skin: Sl, sound: tl, order: story ? journey.bridge : freeBridgeOrder,
         // The physical lift has already travelled. A map/phone shortcut
         // has a departure floor only when both stops are in Moscow.
-        fromFloor: z1() || entry === "arrival" ? null : Cr(),
-        returnFloor: z1() ? null : Cr(),
+        fromFloor: z1() || entry === "arrival" ? null : boardingFloor,
+        onStop: arriveFromVisit,
         wallet: {
           balance: () => zi.money,
           preferred: ud(),
           pending: Array.isArray(zi.receipts) && zi.receipts.find(r => r?.floor === 3 && !r.eaten &&
             Number.isSafeInteger(r.number) && Number.isInteger(r.cart) && r.cart > 0 && r.cart < 16),
           pay: (cart, via) => payForMeal(cart, via, 0, false, 3),
+          drinks: [0, 2].map(slot => ({ slot, name: Rd[4 + slot], price: ZJ[4 + slot] })),
+          payDrink: slot => payForMeal(1 << slot, ud(), 4, false, 3),
           finishMeal(number) {
             if (!finishFloorMeal(number)) return false;
             Tp();
@@ -64158,7 +64282,6 @@ const journey = (() => {
           }
         },
         onOrder(value) {
-          if (!canOrder) return;
           if (story) journey.saveBridge(value);
           else freeBridgeOrder = window.iskraBridge.read(value);
         },
@@ -64226,7 +64349,16 @@ const journey = (() => {
         x, Bi, N0, zi, oa, Yt, Vr, pe, be, Xi, de, f0, makeTrainingRoom,
         get mode(){return p}, get from(){return Y4}, get floor(){return kt},
         get contact(){return is}, resetClock(){Ie=performance.now()},
-        talk: open=>Vl(open), inMoscow:()=>!z1()
+        talk: open=>Vl(open), inMoscow:()=>!z1(),
+        canTrain: moscow=>!journey.playing() || moscow !== z1(),
+        takeLift(stop,moscow) {
+          if (journey.playing() && moscow === z1()) return;
+          if (moscow) { arriveFromVisit(stop,true); return; }
+          if (p === "win") { journey.roam(); be("play"); }
+          if (!z1() || p === "home") { lt(true); rs=null; $0=3; }
+          if (!z1() || stop !== Cr()) jZ(stop === 1 ? 3 : stop);
+          ln(0,9.72,Di); be("play"); Xi(0,true); f0(0); Ie=performance.now();
+        }
       });
       function xe(B) {
         if (B !== 0) we.trainingLosses = 0;
@@ -64377,15 +64509,12 @@ const journey = (() => {
             ie && Bp();
             return;
           }
+          if (!o.on && wm()) { lB(); return; }
           if (!LD()) {
             if (kn) {
               if (kn === ir[0]) { openMoscowFloor(3, "lift", x("near")); return; }
               let B = kn;
               (c6 = ir.indexOf(B)), be("meal"), jp(B.coffee, kt === 1 ? "Москва · Лобби" : bt ? "Санкт-Петербург" : "Москва");
-              return;
-            }
-            if (!o.on && wm()) {
-              lB();
               return;
             }
             if (kt) {
@@ -64444,7 +64573,7 @@ const journey = (() => {
           (t.aspect = M / k),
           Xi(0, !0);
         // A resize clears the canvas. Paused scenes have no next animation frame.
-        if (p === "movie" || p === "pause" || p === "help") f0(0);
+        if (p === "movie" || p === "pause" || p === "help" || p === "lift") f0(0);
       }
       function ut(B, z = !1) {
         let Re = Math.floor(B),
@@ -69259,7 +69388,14 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Le = B ? (z ? (Lt(h.x - 7.21) > 0.46 ? 8.71 : 5.12) : 9.23) : z ? 0 : h.x > 6.68 ? 8.88 : 0;
         Ve.style.transform = "rotate(" + (Kl(Ke - h.x, h.z - Le) + se).toFixed(2) + "rad)";
       }
+      let hornRecoil=0;
+      function dipHorns(){
+        const amount=Y>0?1:N0(hornRecoil/.22);
+        m.userData.head.rotation.x+=(bt?.5:.52)*amount;
+        m.userData.torso.rotation.x+=(bt?.154:.17)*amount;
+      }
       function sl() {
+        hornRecoil=Math.max(0,hornRecoil-_);
         if (bi) {
           Sg(_);
           return;
@@ -69318,8 +69454,13 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         )
           Vi();
         else {
-          y1.get(Rn())?.bump(h, o.on ? 0.715 : 0.618),
-            UQ(bt ? U0.scene : e, h, _, Y, o.on, r),
+          const bumped=y1.get(Rn())?.bump(h, o.on ? .715 : .618, Y>0 && !o.on);
+          if(bumped){
+            Y=0;hornRecoil=.22;
+            h.vx=-.19*L;h.vz=-.19*ne;
+            H((h.x+bumped.x)*.5,h.y+.64,(h.z+bumped.z)*.5,8,.35);
+          }
+          UQ(bt ? U0.scene : e, h, _, Y, o.on, r),
             H0(h, o.on ? 0.421 : 0.335, h.y),
             xt.moving(h, o.on, Y > 0, ae),
             Li(h),
@@ -69536,7 +69677,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if (vt) {
           let k0 = xa[qe];
           (z = qe === 5 ? 7 : qe), (Re = k0.x), (ve = k0.z), (Ve = k0.label);
-        } else if (T) (z = h.z < -11 ? 6 : 5), (Ve = h.z < -11 ? "Вернуться в офис" : "На веранду"), (ve = h.z < -11 ? -9 : -13);
+        } else if (T) (z = h.z < -11 ? 6 : 5), (Ve = h.z < -11 ? "В рабочий зал" : "На веранду"), (ve = h.z < -11 ? -9 : -13);
         else if (O < 5)
           for (let k0 = 0; k0 < j.length; k0++) {
             let ll = j[k0];
@@ -69547,7 +69688,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         tt && !(Re === Le && ve < -4.35)
           ? ((Re = Le), (ve = -3), (Ve = "Выход из переговорной"))
           : h.z < -11 && ve > -11
-            ? ((z = 6), (Re = 0), (ve = -9.7), (Ve = "Обратно в офис"))
+            ? ((z = 6), (Re = 0), (ve = -9.7), (Ve = "В рабочий зал"))
             : h.z >= -11 && ve < -11 && h.z > -10 && ((z = 5), (Re = 0), (ve = -11.8), (Ve = "Выход на веранду")),
           b1 && ((Ve = "Вход по Face ID"), (ve = -4.35));
         let Ht = b1 ? R$ : (vt ? ke : O2)(h.x, h.z, z),
@@ -69612,7 +69753,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (R.visible = !o.on),
           f(le, B, Ne ? (Ae >= 3 ? 5 : Ae === 2 ? 2 + Qe : Ae) : O, T, E, h, A),
           Re && ((m.userData.head.rotation.y += 0.41), p === "dress" && (m.rotation.y += 0.35 + 0.34 * ei(1.94 * le))),
-          Y > 0 && ((m.userData.head.rotation.x += 0.52), (m.userData.torso.rotation.x += 0.17)),
+          (Y>0 || hornRecoil>0) && dipHorns(),
           R.position.set(h.x, ae + 0.032, h.z),
           (R.material.opacity = 0.29 / (1 + 0.72 * (h.y - ae)));
         danceInPlace(B);
@@ -69917,7 +70058,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               ["Ошибки", jt.bad],
               ["На карту Искры", "+" + B.bonus + " ₽"],
             ],
-            yr ? "К столику" : "В офис",
+            yr ? "К столику" : "К рабочим местам",
             S1,
             yr ? "Еда с собой" : "Ещё раз",
             yr
@@ -69952,7 +70093,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               ["Ошибки", jt.bad],
               ["Премия на карту", "+500 ₽"],
             ],
-            "В офис",
+            "К рабочим местам",
             S1,
             "Ещё раз",
             S$,
@@ -69981,7 +70122,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             [["Ошибки", jt.bad]],
             "Попробовать ещё",
             S$,
-            yr ? "К столику" : "В офис",
+            yr ? "К столику" : "К рабочим местам",
             S1,
           );
           return;
@@ -69995,7 +70136,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           [["Ошибки", jt.bad]],
           "Повторить смену",
           S$,
-          "В офис",
+          "К рабочим местам",
           S1,
         );
       }
@@ -71385,7 +71526,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       const danceTools=x("officeMoves"),danceStep=x("officeStep"),killMusic=x("officeOff");
       let mirror=null,mutedScore="",wasLever=0,solo=0;
       function officeHere(){
-        return !bt&&!kt&&h.z>-11.1&&h.y<3.65;
+        // The veranda is part of the same Moscow floor.
+        return !bt&&!kt&&h.y<3.65;
       }
       function canParty(){
         if((p!=="play"&&p!=="home")||!officeHere()||document.hidden||Z6.open||zn.open||Bc.open||x("collection").open)return false;
@@ -71418,13 +71560,14 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       function stageDoor(){
         const inPlay=p==="play"&&officeHere()&&!bi&&!Wi&&!o.on&&!jt.phase&&(!jt.pending||x("dutyToast").hidden)&&!is;
         danceTools.hidden=!inPlay||!danceMode.on;
-        if(!inPlay||danceMode.on||h.z<=4.49||Math.hypot(h.x+1.111,h.z-4.459)>4.59){gate.hidden=true;return}
+        const onDeck=h.z<-11;
+        if(!inPlay||danceMode.on||(!onDeck&&(h.z<=4.49||Math.hypot(h.x+1.111,h.z-4.459)>4.59))){gate.hidden=true;return}
         stageMark.copy(breaker.pivot.position).project(t);
         const left=(1+stageMark.x)*M/2,top=(1-stageMark.y)*k/2;
         // Reserve the whole task and navigation strip, including the 40px button
         // and its pointer. Keep the switch in the dock when the lever is behind UI.
         const clearance=k<=520&&M>k?148:M<=1060?242:213;
-        const show=stageMark.z>0&&stageMark.z<1&&left>28&&left<M-28&&top>clearance&&top<k-60;
+        const show=!onDeck&&stageMark.z>0&&stageMark.z<1&&left>28&&left<M-28&&top>clearance&&top<k-60;
         gate.classList.toggle('atLever',show);
         if(show){
           gate.style.left=Math.round(Math.max(66,Math.min(M-66,left)))+'px';
@@ -71435,13 +71578,16 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       function officeMusicFrame(now){
         if(!danceMode.on&&!officeBeat.level&&!mutedScore)return;
         if(bt||kt) danceMode.reset();
-        const present=officeHere()&&(p==='play'||p==='home'||p==='photo')&&!document.hidden&&
+        // Keep playback independent of canParty(): number keys belong to the
+        // replies during a conversation, but the sound and lighting stay live.
+        const musicScene=p==='play'||p==='home'||p==='chat';
+        const present=officeHere()&&(musicScene||p==='photo')&&!document.hidden&&
           !Z6.open&&!zn.open&&!Bc.open&&!x('officeBox').open&&!x('collection').open&&!jt.phase;
-        const playing=present&&danceMode.on&&(p==='home'||p==='play')&&!bi&&!Wi;
+        const playing=present&&danceMode.on&&musicScene&&!bi&&!Wi;
         // Leave the original score and volume preferences intact through dialogs and pause.
         if(playing&&B1!=='off'){mutedScore=B1;Hl('off')}
         if(!playing&&mutedScore&&!x('officeBox').open&&!jt.phase&&!zn.open&&!Bc.open&&!Z6.open&&!document.hidden){
-          if(B1==='off'&&(p==='play'||p==='home'))Hl(mutedScore);
+          if(B1==='off'&&musicScene)Hl(mutedScore);
           mutedScore='';
         }
         danceMode.tick(now,present,playing&&tl);
@@ -71465,7 +71611,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         const level=d.level*d.level*(3-2*d.level);
         for(let i=0;i<3;i++)d.steps[i]=d.weights[i]*level*solo;
         iskraDanceGoat(m,d,R,level*(1-solo));
-        if(d.active&&level*solo>.51)basement25.discover(dt);
+        if(p==="play"&&d.active&&level*solo>.51)basement25.discover(dt);
       }
       // A drag that rotates the camera must not accidentally flip the lever.
       let downOnOffice=null;
@@ -71622,7 +71768,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Vr(), Yt("click"), Re.blur(), z();
           };
         if (["skipAir", "trip", "tripEnd", "menu", "pause", "resume", "pauseBook", "restartStory", "wear", "cancelWear", "planClose", "shutLift"].includes(B) ||
-            Re.closest("#homeLibrary")) {
+            // On mobile, switching map layers on pointerup would also send
+            // the subsequent click to the action under the finger in the new view.
+            Re.matches("#floorMap, #places") || Re.closest("#homeLibrary, #chooser")) {
           Re.onclick = Le;
           return;
         }
@@ -71718,7 +71866,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             B.preventDefault();
             if (!B.repeat) {
               a6();
-              if (p === "pause" && z === "KeyJ" && !x("shiftPlan").hidden) showPause("plan");
+              if (p === "pause" && !x("shiftPlan").hidden) showPause("plan");
             }
             return;
           }
@@ -71894,14 +72042,14 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             ? [
                 ["Бег", "Джойстик слева"],
                 ["Обзор", "Веди пальцем"],
-                ["Боднуть кресло", "Рывок"],
+                ["Боднуть коллегу или кресло", "Рывок"],
                 ["Кресло и игра", "Кнопка рядом"],
               ]
             : [
                 ["Бег", "WASD / Стрелки"],
                 ["Обзор", "Тяни мышью / Q и R"],
                 ["Прыжок", "Пробел"],
-                ["Боднуть или турбо", "F / Shift"],
+                ["Боднуть коллегу или кресло, турбо", "F / Shift"],
                 ["Действие", "E / Enter"],
                 ["Пауза", "Esc / P"],
               ]
@@ -72045,7 +72193,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       function ln(B, z, Re) {
         ct && hi(),
           Object.assign(h, { x: B, y: 0, z, yaw: Re, vx: 0, vy: 0, vz: 0 }),
-          (Y = ae = re = te = C = P = se = y = W = K = 0),
+          (hornRecoil = Y = ae = re = te = C = P = se = y = W = K = 0),
           (oe = 3.64), (shoulderLift = shoulderPull = 0),
           (ie = !1),
           (x("hint").hidden = x("near").hidden = !0),
@@ -72056,13 +72204,17 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         (Ja = !1), ($e = 0), (ie = !1), (p0 = ""), (x("near").hidden = !0), be("play"), Xi(0, !0);
       }
       function ap() {
+        if (lu()) {
+          il = -2;
+          for (const label of iu) label.hidden = true;
+          return;
+        }
         if ((kt === 1 && !p0 && ((x("task").textContent = p0 = "Исследуй лобби"), (x("day").textContent = "Лобби")), kt && nu()))
           return;
         if (kt) {
           jc(), up();
           return;
         }
-        if (lu()) return;
         jc();
         if(!journey.active){ie=false;x("near").hidden=x("pin").hidden=true;uZ("task","Свободная прогулка");uZ("day","Петербург");x("pointer").style.display="none";nu();return;}
         if(journey.playing() && journey.includesMatch()){
@@ -72295,7 +72447,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           m.position.set(h.x, h.y + 0.018, h.z),
           m.rotation.set(0, h.yaw, 0, "YXZ"),
           Dl(m, le, re, Ei(1, fi(0, h.y - ae) * 1.45), Sl),
-          Y > 0 && ((m.userData.head.rotation.x += 0.5), (m.userData.torso.rotation.x += 0.154)),
+          (Y>0 || hornRecoil>0) && dipHorns(),
           p === "postcard" && $0 === 0 && (m.userData.head.rotation.y += 0.34 * ei(Ql * 1.95)),
           R.position.set(h.x, ae + 0.032, h.z),
           (R.material.opacity = 0.31 / (1 + 0.72 * (h.y - ae))),
@@ -72362,6 +72514,36 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       function qm() {
         p === "lift" && (be(Y4), p === "play" && f0(0));
       }
+      // Switch the directory, not the player. A flight is still required in story mode.
+      function showCity(north) {
+        const locked = journey.playing() && north !== z1();
+        x("routeMoscow").setAttribute("aria-pressed", String(!north));
+        x("routeNorth").setAttribute("aria-pressed", String(north));
+        x("mskStops").hidden = north;
+        x("spbStops").hidden = !north;
+        x("cityLock").hidden = !locked;
+        if (locked) x("cityLock").textContent = north
+          ? "Петербург откроется после перелёта. Сначала закончи дела в Москве."
+          : "Ты в Петербурге. Вернуться в Москву можно после записи открытки.";
+        x("routeList").scrollTop = 0;
+      }
+      x("routeMoscow").onclick = () => showCity(false);
+      x("routeNorth").onclick = () => showCity(true);
+      x("chooser").addEventListener("keydown", event => {
+        if (p !== "lift" || event.altKey || event.metaKey || event.ctrlKey) return;
+        const key = event.code;
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+          event.preventDefault();
+          const north = key === "ArrowRight";
+          showCity(north);
+          x(north ? "routeNorth" : "routeMoscow").focus();
+        } else if (key === "Tab" || key === "ArrowUp" || key === "ArrowDown") {
+          event.preventDefault();
+          const buttons = [...x("chooser").querySelectorAll("button:enabled")].filter(b => b.getClientRects().length);
+          const step = event.shiftKey || key === "ArrowUp" ? -1 : 1;
+          buttons[(buttons.indexOf(document.activeElement) + step + buttons.length) % buttons.length]?.focus();
+        }
+      });
       function Em() {
         if ((bi === "take" && ou(), bi || !["home", "play", "win"].includes(p))) return;
         (Y4 = p), Fp(), (x("mapCash").innerHTML = '<svg><use href="#bank"/></svg>' + g4());
@@ -72394,8 +72576,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               "Премия за поездку сохраняется в лифте и при переходе в лобби. Смена города или режима отменит задание."),
           be("lift"),
           journey.map(),basement25.refresh(),gymQuest.refresh(),x("lenaMap").disabled=false,
-          x("shutLift").focus({ preventScroll: !0 }),
-          (x("shutLift").closest(".mapCard").scrollTop = 0);
+          (x("routeKind").textContent = journey.playing() ? "Сюжет · обязательно" : "Свободная игра"),
+          showCity(Y4 !== "home" && z1()),
+          x("shutLift").focus({ preventScroll: true });
       }
       function Zp() {
         (x("chooser").hidden = !0), (x("traversal").hidden = !0);
@@ -72424,7 +72607,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             ln(-3.89, 1.77, Di), Ln(), f0(0), (ie = !0), Ot();
             return;
           }
-          ln(0, -13.64, Di), Ln(), de("Свободная прогулка · Выход в офис за спиной", 3);
+          ln(0, -13.64, Di), Ln(), de("Свободная прогулка · Вход в рабочий зал за спиной", 3);
           return;
         }
         (!z && !Re && B !== "hubBtn") ||
@@ -72500,12 +72683,15 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if (!hadScarf && jR()) C4.unlocked = true;
       });
       function wm() {
-        return h.y < 1 && (bt ? Lt(h.x) < 1.78 && h.z > (kt ? 10.4 : 10.66) : Lt(h.x) < 1.26 && h.z > 4.49 && h.z < 6.44);
+        // Include both jambs and the call panel, even with Iskra's nose
+        // against the doors. Do not steal actions behind the elevator island.
+        return h.y < 1 && (bt ? Lt(h.x) < 2.12 && h.z >= 9.95
+                              : Lt(h.x) < 1.78 && h.z >= 4.22 && h.z <= 6.86);
       }
       function lu() {
         return !wm() || o.on
           ? !1
-          : ((x("guide").hidden = x("pin").hidden = x("ride").hidden = !0),
+          : ((kn = null), (x("guide").hidden = x("pin").hidden = x("ride").hidden = !0),
             (!ie || x("near").dataset.lift !== "y") &&
               ((x("near").innerHTML = (Bi ? "" : "<kbd>E</kbd>") + "Вызвать лифт"), (x("near").dataset.lift = "y")),
             (ie = !0),
@@ -72514,11 +72700,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       let Rp = ["Пул", "Теннис", "Аэрохоккей", "Футбол"];
       function up() {
-        if (((x("pin").hidden = x("guide").hidden = x("ride").hidden = !0), lu())) {
-          il = -2;
-          for (let Le of iu) Le.hidden = !0;
-          return;
-        }
+        x("pin").hidden = x("guide").hidden = x("ride").hidden = true;
         il = -1;
         let B,
           z = "",
@@ -73647,12 +73829,14 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           ((x("taxiHint").textContent = "Такси и каршеринг"),
           (x("mobileTime").textContent = x("smallTime").textContent = Tg()),
           (x("mobileDate").textContent = (journey.midnight?"1 января":"31 декабря")+"  ·  "+Sc()),
-          (x("newTag").textContent = journey.playing()?"Глава "+journey.chapter()+" из 3":ju()),
+          (Pr.dataset.page = B),
+          (x("missionKind").textContent = jt.pending && Oa() ? "Павел" : journey.playing() ? "Сюжет" : "Искра"),
+          (x("newTag").textContent = jt.pending && Oa() ? "По желанию" : journey.playing() ? "Глава "+journey.chapter()+"/3" : ju()),
           (x("mobileMission").textContent = jt.pending && Oa() ? "Срочно · " + (Un?.title || "Сбой доставки") : z),
           (x("phoneApps").hidden = !Ve),
           (ve.hidden = Ve),
           (x("phoneBack").style.visibility = Ve ? "hidden" : "visible"),
-          (x("phoneTitle").textContent = { wallet: "Т-Банк", tasks: "Задачи", map: "План этажа", taxi: "Поездки" }[B] || ""),
+          (x("phoneTitle").textContent = { wallet: "Т-Банк", tasks: "Задания", map: "План этажа", taxi: "Поездки" }[B] || ""),
           x("mobileDisplay").classList.toggle("insideApp", !Ve),
           Ve)
         ) {
@@ -73798,16 +73982,26 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if(journey.playing()&&B==="taxi"&&!journey.allow(z1())){
           tt='<small>План смены</small><h2>'+z+'</h2><p class="msg">'+Re+'</p><button id="followShift" class="goLift">К заданию</button>';
         }
-        if(journey.playing() && B==="tasks"){
-          const extra=(Mi&&!Z0?'<button class="goLift second" id="guideOff">Снять маршрут</button>':"")+(Oa()?'<h3>Другие занятия</h3>'+eg()+Vh()+kD():"")+Vp();
-          tt='<small>Глава '+journey.chapter()+' из 3 · '+Sc()+'</small><h2>'+z+'</h2><p class="msg">'+Re+'</p>'+
-            '<div class="routeSteps">'+journey.progress()+'</div><button id="followShift" class="goLift">К заданию</button>'+
-            (Z0?qp():"")+extra;
-        }
-        if (B === "tasks" && !z1()) {
-          tt += '<button class="goLift" id="guideMeal">3 этаж · Дринкит и столовая</button>' +
-            '<button class="goLift second" id="guideDolyame">4 этаж · Команда Долями</button>' +
-            '<button class="goLift second" id="guideTPay">5 этаж · T-Pay и эквайринг</button>';
+        if (B === "tasks") {
+          const detours = z1() ? "" :
+            '<button class="goLift" id="guideMeal">3 этаж · Дринкит и столовая</button>' +
+            '<button class="goLift" id="guideDolyame">4 этаж · Ровный счёт</button>' +
+            '<button class="goLift" id="guideTPay">5 этаж · Пульс касс</button>';
+          const side = '<small class="goalKind">По желанию</small><h2>Дополнительные задания</h2>' +
+            '<p>Здесь можно заработать награды. Для финала эти задания не нужны.</p>';
+          if (journey.playing()) {
+            const calls = Oa() ? (jt.pending ? Vh()+eg() : eg()+Vh())+kD() : "";
+            tt = '<section class="taskMain"><small class="goalKind">Сюжет · обязательно для финала</small>' +
+              '<h2>'+z+'</h2><p class="msg">'+Re+'</p><button id="followShift" class="goLift">К заданию</button>'+
+              (Mi && !Z0 ? '<button class="goLift second" id="guideOff">Снять маршрут</button>' : "") +
+              '<div class="routeSteps">'+journey.progress(" ")+'</div></section>'+
+              '<section class="taskExtras">'+side+
+              '<button class="goLift" id="browseActivities">Встречи и игры на карте</button>'+
+              (Z0?qp():"")+calls+Vp()+detours+'</section>';
+          } else {
+            tt = '<small class="goalKind">Свободная игра · '+Sc()+'</small>' + tt +
+              (detours ? '<section class="taskExtras"><h3>По желанию</h3>'+detours+'</section>' : "");
+          }
         }
         if (((ve.innerHTML = tt), (ve.scrollTop = 0), B === "wallet" && FD(), B === "wallet"))
           for (let [Jt, Qt] of dJ())
@@ -73816,7 +74010,12 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               for (let pt of x("favoritePay").children) pt.setAttribute("aria-pressed", pt.id === "prefer-" + Jt);
               x("chosenPay").textContent = "На кассе выбрано по умолчанию — " + Qt + ".";
             };
-        if(x("followShift"))x("followShift").onclick=()=>xl(()=>{wl("");a6();});
+        if (x("browseActivities")) x("browseActivities").onclick = () => xl(Em);
+        if(x("followShift"))x("followShift").onclick=()=>xl(()=>{
+          wl("");
+          a6();
+          if (B === "tasks" && p === "pause" && !x("shiftPlan").hidden) journey.navigate();
+        });
         if(x("flyHomePhone"))x("flyHomePhone").onclick=()=>xl(()=>{
           if(p==="play"&&journey.playing()&&journey.phase==="return"&&z1()){
             be("returnTrip");journey.chooseReturn(true);
@@ -73933,7 +74132,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           yaw: se,
           blocks: r,
           nav: Iu,
-          floorId: kt,
+          floorNumber: Cr(),
           north: bt,
           way: z,
           planned: Z0 && Mi === "trip",
@@ -74120,7 +74319,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (x("walkHere").hidden = Wi);
       }
       si("walkHere", () => {
-        if(journey.playing()){qm();a6();return;}
+        if(journey.playing()){qm();openShiftPlan();return;}
         let B = Y4;
         if ((qm(), B === "home")) {
           Lm();
@@ -74157,6 +74356,10 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         (me = 0), (x("hint").hidden = !0), (Mi = B || (Z0 ? "trip" : "")), (p0 = ""), (iZ = ""), p === "play" && f0(0);
       }
       function yg() {
+        if (journey.playing()) {
+          const track = Mi && Mi !== "trip" ? "Маршрут" : "Сюжет";
+          if (x("goal").dataset.track !== track) x("goal").dataset.track = track;
+        }
         if(journey.hud())return;
         if(journey.playing()&&!P1())x("shiftGuide").hidden=true;
         if (BZ()) {
@@ -74370,7 +74573,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           12: "Шарф в цвет твоего огонька. Спасибо!",
         };
       function lo(B) {
-        return cZ.members.find((z) => z.id === B);
+        return y1.get(Rn())?.members.find((z) => z.id === B);
       }
       function Hu() {
         return kt ? null : lo(Ps[+bt] - 1);
@@ -74468,6 +74671,18 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Re = vr.id === 23 && !A && z < 150,
           ve = Math.round($i(M * (B.x + 1) * 0.5 + (Re ? (B.x < -0.43 ? 112 : -112) : 0), 74, M - 74)),
           Ve = Math.round($i(Re ? z + 80 : z, k < 490 ? 101 : BZ() && M <= 1060 ? 200 : Bi ? 172 : Re ? 166 : 134, k * 0.57));
+        // A projected name can sit directly under the fixed disco controls.
+        // Leave the head visible and avoid layout reads inside the render loop.
+        if (!danceTools.hidden || (!gate.hidden && !gate.classList.contains("atLever"))) {
+          const compact = M <= 1060 && !(k <= 520 && M > k);
+          const edge = M - (Bi ? 215 : 280);
+          const below = (compact ? 144 : 60) + Math.max(50, Math.min(78, k * .06)) +
+            (Bi && !danceTools.hidden && compact ? 122 : 78);
+          if (ve > edge && Ve < below) {
+            if (compact && below < k * .6) Ve = Math.round(below);
+            else ve = Math.max(74, edge);
+          }
+        }
         (ve !== Gg || Ve !== xg) &&
           ((ha.style.transform = "translate3d(" + ve + "px," + Ve + "px,0) translate(-50%,-50%)"), (Gg = ve), (xg = Ve)),
           ha.hidden && (ha.hidden = !1);
@@ -74833,7 +75048,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       function uZ(B, z) {
         x(B).textContent !== z && (x(B).textContent = z);
       }
-      function jZ(B) {
+      function jZ(B, fromVisit = false) {
         let z = Rn();
         if (
           (cJ(z),
@@ -74841,7 +75056,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (ie = !1),
           (kn = null),
           (il = -1),
-          !bt && B && (p === "cabin" || p === "lift") && (rs = { clock: $e, done: T, apprentice: Ne, roofTour: dn, rigOff: o.hide }),
+          !bt && B && (fromVisit || p === "cabin" || p === "lift") && (rs = { clock: $e, done: T, apprentice: Ne, roofTour: dn, rigOff: o.hide }),
           bt && U0.draw.rest(),
           B)
         )
@@ -75077,7 +75292,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (x("taxiState").textContent = "Машина подъезжает"),
           (x("taxiPause").textContent = "Пауза"),
           (x("taxiGo").hidden = !0),
-          (x("taxiLeave").textContent = "В офис"),
+          (x("taxiLeave").textContent = ZZ ? "В вестибюль" : "В лобби"),
           (x("rideLine").hidden = !0),
           (Dc = 0),
           $6.begin(m, ZZ, Oe),
@@ -75325,6 +75540,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         const stage = current?.querySelector("strong");
         x("pauseStage").textContent = stage && !x("shiftPlan").hidden
           ? stage.textContent + "   " + current.querySelector("b").textContent : "";
+        if (view === "plan") {
+          x("planFollow").querySelector("span").textContent = x("heading").textContent;
+          x("planFollow").title = x("shiftLook").textContent;
+          x("planHint").textContent = x("explain").textContent;
+        }
         overlay.dataset.view = view;
         sheet.setAttribute("aria-labelledby", view === "main" ? "heading" : "pauseTitle");
         x("pauseTitle").textContent = view === "plan" ? "План смены" : "Настройки";
@@ -75335,6 +75555,22 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         showPause("main", x("overlay").dataset.view === "plan" ? "pausePlan" : "pauseSettings");
       }
       x("pausePlan").onclick = () => showPause("plan");
+      x("planFollow").onclick = () => x("shiftLook").click();
+      x("planOptional").onclick = () => {
+        be("play");
+        _4();
+        if (p === "phone") {
+          Pn("tasks");
+          const extras = x("phoneBody").querySelector(".taskExtras");
+          if (extras) {
+            extras.scrollIntoView({ block: "start" });
+            extras.querySelector("button")?.focus({ preventScroll: true });
+          }
+        } else {
+          // The phone cannot open while seated or in midair.
+          Em();
+        }
+      };
       x("pauseSettings").onclick = () => showPause("settings");
       x("pauseBack").onclick = backToPause;
       x("collection").addEventListener("close", () => {
@@ -75398,13 +75634,14 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if(B==="pause"&&journey.playing()&&!bi&&!Wi&&!jt.phase)journey.pause();
         if(B==="pause"||B==="help")x("sheet").scrollTop=0;
       }
-      (x("shiftGuide").onclick = () => {
-        p === "play" && (P1()||journey.playing()) && a6();
-      }),
-        x("goal").addEventListener("click", () => {
-          p === "play" && (BZ()||journey.playing()) && a6();
-        }),
-        (x("shiftLook").onclick = () => {
+      function openShiftPlan() {
+        if (p !== "play" || !(P1() || journey.playing())) return;
+        a6();
+        if (p === "pause" && !x("shiftPlan").hidden) showPause("plan");
+      }
+      x("shiftGuide").onclick = openShiftPlan;
+      x("goal").addEventListener("click", openShiftPlan);
+      (x("shiftLook").onclick = () => {
           if(journey.playing()){journey.navigate();return;}
           if (p !== "pause" || !P1()) return;
           wl(""), (b1 = !1), be("play");

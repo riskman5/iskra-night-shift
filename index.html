@@ -2932,6 +2932,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #gymRest{position:absolute;inset:0;background:#0b0b18c9;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;text-align:center;padding:16px}
 #gymRest strong{font:630 clamp(24px,5vh,44px) Unbounded,Onest,sans-serif}
 #gymRest span{font-size:16px;font-weight:480}
+#gymMenu #gymLift svg{fill:none}
+#gym:has(#gymLift:not([hidden])) .gymHeader{max-width:calc(100% - var(--pad)*2 - 160px)}
+#gym:has(#gymLift:not([hidden])) #gymCounter{top:calc(max(3.6vh,env(safe-area-inset-top)) + 54px);right:var(--pad)}
+#gymRest:has(#gymStops:not([hidden])){gap:8px;overflow:auto;touch-action:pan-y;padding-top:max(58px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#gymRest:has(#gymStops:not([hidden])) strong{font:550 clamp(21px,4.4vh,36px) Onest;margin-top:auto}
+#gymRest:has(#gymStops:not([hidden])) #gymResume{margin-bottom:auto}
+#gymStops{display:grid;max-width:100%;touch-action:pan-y}
+#gymStops button{background:none;min-height:44px;text-align:left;justify-content:start;padding:.4em;font-size:clamp(15px,2.1vh,20px);touch-action:pan-y}
+#gymStops button:is(:hover,:focus-visible){color:var(--gold)}
+@media(max-height:495px) and (min-width:510px){
+ #gymStops{grid-template-columns:repeat(2,1fr)}
+ #gymRest:has(#gymStops:not([hidden])) span{display:none}
+ #gymRest:has(#gymStops:not([hidden])) #gymResume{min-height:42px;padding:8px}
+}
 .isTraining #dock,.isTraining #audio,.isTraining #day,.isTraining #hint,.isTraining #tally,.isTraining #meet,.isTraining #pin,.isTraining #shiftGuide,.isTraining #hud,.isTraining #tour,.isTraining #tip{display:none!important}
 @media(max-width:900px){
  #gymAct{min-width:156px;padding:.75em .85em}
@@ -3680,15 +3694,18 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 
 </style>
 <link rel="stylesheet" href="./assets/floors-198f469ceaa7cc.css">
+<link rel="stylesheet" href="./assets/arcades-3545aa2b4e059e.css">
+<link rel="stylesheet" href="./assets/routes-dce7ad5665ffec.css">
 <link rel="stylesheet" href="./assets/pause-34a0511a7dc07a.css">
 <script defer src="./assets/gym-bag-4080fdacc0f515.js"></script>
 <script defer src="./assets/shaker-c941136d053dfd.js"></script>
 <script defer src="./assets/sauna-172bf94bc62e30.js"></script>
 <script defer src="./assets/steam-pose-8cbd696758e39b.js"></script>
-<script src="./assets/training-ed523405d1e0e3.js"></script>
+<script src="./assets/training-a5510769674750.js"></script>
 <script src="./assets/sre-ea2bb21593019e.js"></script>
 <script src="./assets/lift-9118efa998a6cf.js"></script>
-<script src="./assets/floors-e14bf49ef01281.js"></script>
+<script src="./assets/district-e3643be4f86902.js"></script>
+<script src="./assets/floors-7ee89d43db9e25.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -4039,6 +4056,7 @@ function open(opts={}){
    if(!order)choice(box,'Заказать для ребят',menu);
    else if(!order.picked)choice(box,'Забрать заказ',pickup);
    else choice(box,'К Долями на 4 этаж',opts.onStudio?go(opts.onStudio):studio);
+   if(opts.onPersonal)choice(box,'Заказать себе',go(opts.onPersonal));
    if(opts.onTennis)choice(box,'Сыграть в теннис',go(opts.onTennis));
    if(opts.onCanteen)choice(box,'В столовую',go(()=>opts.onCanteen(order)));
    else choice(box,opts.onOrder?'Вернуться к смене':'В меню',close);
@@ -5418,7 +5436,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9da98cdbd12c12.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-ceb3f7543ba051.js';
  document.head.append(startLink);
 }
 
@@ -5595,12 +5613,14 @@ window.iskraMenu = function(library){
   <div id="gymCounter"></div>
  </div>
  <div id="gymMenu">
+  <button id="gymLift" aria-label="Вызвать лифт" title="Вызвать лифт (L)" aria-controls="gymStops" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3v18m-5-13 5-5 5 5m5 13V3m-5 13 5 5 5-5"/></svg></button>
   <button id="gymPause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
   <button id="gymExit" aria-label="Сохранить и выйти из зала"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/></svg></button>
  </div>
  <div id="gymRest" hidden>
   <strong>Передышка</strong>
   <span>Сборы и повторы сохраняются автоматически</span>
+  <div id="gymStops" role="group" aria-label="Выбери этаж" hidden></div>
   <button class="gold" id="gymResume">Продолжить</button>
  </div>
 </section>
@@ -5627,7 +5647,7 @@ window.iskraMenu = function(library){
 </div>
 <div id="victory" class="screen" hidden><div id="result"><div id="badge" hidden><svg><use href="#bank"/></svg>Т-БАНК &nbsp; / &nbsp; 1 ЯНВАРЯ</div><h2 id="ending">Звезда <br><b>зажглась!</b></h2><p id="record"></p><div id="keepsake" hidden></div><div id="night25opt" hidden><button type="button" id="salute25">Салют на крыше</button><button type="button" id="club25finish" hidden>После полуночи · Этаж −1</button></div><button id="award" hidden><svg><use href="#shirt"/></svg><span id="wonLook"></span></button><button class="gold" id="again">Ещё забег</button><button id="tripEnd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.95 2.05c-1.04-1.04-2.63-.18-3.68.83L13.23 7.9 3.8 5.56 2 7.36l7.46 4.34-4.19 4.82-3.12-.26-1.27 1.27 4.56 2.04 2.03 4.47 1.27-1.27-.24-3.11 4.8-4.21L17.64 23l1.8-1.8-2.33-9.43 5-5.04c1.01-1.05.86-3.68-.16-4.68Z" fill="currentColor" stroke="none"/></svg>В Петербург</button><button id="roam">Гулять дальше</button><button type="button" id="newShift" hidden>Новая смена</button></div></div>
 <section id="deskView" class="screen" aria-label="Рабочие мониторы" hidden>
-<button id="deskExit"><svg viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></svg>В офис</button>
+<button id="deskExit"><svg viewBox="0 0 24 24"><path d="M20 12H4l7-7m-7 7 7 7"/></svg>Отойти от экрана</button>
 <div class="deskNav"><button id="deskPrev" aria-label="Предыдущий монитор"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="deskName" aria-live="polite"></div><button id="deskNext" aria-label="Следующий монитор"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
 </section>
 <div id="dock"><button id="how" class="icon" title="Как играть" aria-label="Как играть"><svg><use href="#help"/></svg></button><button id="floorMap" title="Карта и быстрые переходы (L)" aria-label="Карта и быстрые переходы" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9h16v11M2 21h20M12 9v11M4 5l3-3 3 3m4-3 3 3 3-3" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke-width="1.9"/></svg><span>Карта</span></button><button id="phone" class="icon" aria-label="Телефон Искры" title="Телефон (T)" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3.2"/><path d="M10 5h4m-3.1 14h2.2"/></svg></button><button id="shoot" class="icon" aria-label="Фоторежим" title="Фоторежим (C)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path fill="none" d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4" fill="none"/></svg></button><button class="icon" id="audio" aria-label="Звук"><svg><use href="#sound"/></svg></button><button class="icon" id="pause" aria-label="Пауза" hidden><svg><use href="#pauseMark"/></svg></button></div>
@@ -5702,23 +5722,59 @@ window.iskraMenu = function(library){
  </div>
 </dialog>
 <section id="chooser" class="screen" role="dialog" aria-modal="true" aria-labelledby="liftHead" hidden>
-<div class="mapCard"><div class="mapTop"><div><small id="youAre"></small><h2 id="liftHead">Быстрые переходы</h2></div><span id="mapCash"></span><button id="shutLift" aria-label="Закрыть">×</button></div>
-<div class="duelTravel"><button id="walkHere"><svg viewBox="0 0 24 24"><path d="M3 21V3h18v18M12 3v18M7.5 9v6m-2.5-4 2.5-2.5L10 11m6.5-2v6m-2.5-2 2.5 2.5 2.5-2.5" /></svg><span id="walkText">Дойти до лифта</span><b>→</b></button><button type="button" class="duelEntry" id="duelMap" aria-haspopup="dialog" aria-label="Играть вдвоём онлайн" title="Теннис, аэрохоккей и кикер по ссылке · Вне сюжета"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="8" r="3.6"/><path d="M2 20v-1a6.5 5.5 0 0 1 13 0v1M15.5 4.7a3.5 3.5 0 0 1 0 6.7M17 14a5.8 5.3 0 0 1 5 5v1"/></svg>Вдвоём</button></div><div class="officeMap">
-<div><h3>Москва</h3>
-<button id="lobbyBtn"><strong>Лобби</strong><small>1 этаж · Стойка такси и кофейня</small></button>
-<button id="deskBtn"><strong>Рабочий этаж</strong><small>17 этаж · Павел и Маша</small></button>
-<button type="button" id="bridgeMap" aria-haspopup="dialog"><strong>Дринкит</strong><small>3 этаж · Переход между башнями</small></button>
-<button type="button" id="dolyameMap" aria-haspopup="dialog"><strong>Долями</strong><small>4 этаж · Команда и мастерская</small></button>
-<button type="button" id="tpayMap" aria-haspopup="dialog"><strong>T-Pay</strong><small>5 этаж · Эквайринг</small></button>
-<button id="clubDoor" class="roomEntry" hidden><svg viewBox="0 0 26 20" aria-hidden="true"><path d="M1 7h3v6H1zM6 3h3v14H6zM11 0h3v20h-3zM16 4h3v12h-3zM21 7h3v6h-3z"/></svg><span>Баттл с Павлом</span></button>
-<button id="mashaMap" class="roomEntry" aria-haspopup="dialog"><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M1 10h6l4-8 6 16 4-10 2 2h4"/></svg><span>Дежурство с Машей</span></button>
-<button id="lenaMap" class="roomEntry" title="Лена · 17 этаж · Новогодняя открытка"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="3" fill="#ffdc69"/><path d="M1 2L14 12L27 2" stroke="#734322" fill="none" stroke-width="2"/><circle cx="14" cy="11" r="4" fill="#c73649"/></svg><span>Релиз с Леной</span></button><button id="gymMoscow" class="roomEntry" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button><button id="runBtn"><strong>Забег по ёлке</strong><small>Сразу на трассу · 49 рядов</small></button>
-<div class="deskRow"><button id="roofBtn"><strong>Веранда</strong></button><button id="visitScreens"><strong>Мониторы</strong></button></div><div class="breaks" role="group" aria-label="Москва"><button id="goEat0" aria-label="Столовая · 3 этаж"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v5Q4 11 7 11T10 8V3M7 3v18m12 0V3q-5 2-5 11h5"/></svg>Столовая · 3</button><button id="goEat1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v5q0 5-5 5H8q-5 0-5-5zM16 9h2a3 3 0 0 1 0 6h-2M4 21h13M7 5V3m4 2V3"/></svg>Кофейня</button><button id="visitGate"><svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5M8 9v2m8-2v2m-4-2v4h-1m-3 2q4 4 8 0"/></svg>Face ID</button></div></div>
-<div><h3>Санкт-Петербург</h3>
-<button id="hubBtn"><strong>Рабочий этаж</strong><small>5 этаж · Командировка и каминная</small></button>
-<button id="pierBtn"><strong>Вестибюль</strong><small>1 этаж · Выход к такси</small></button><button id="sportBtn"><strong>Игротека</strong><small>2 этаж · Пул, теннис, аэрохоккей, футбол</small><span id="clubProgress"></span></button><button id="gymMap" class="roomEntry" title="Петербург · В зал с Павлом">Тренажёрный зал</button><div class="breaks" role="group" aria-label="Петербург"><button id="goEat2"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3v5Q4 11 7 11T10 8V3M7 3v18m12 0V3q-5 2-5 11h5"/></svg>Столовая</button><button id="goEat3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h13v5q0 5-5 5H8q-5 0-5-5zM16 9h2a3 3 0 0 1 0 6h-2M4 21h13M7 5V3m4 2V3"/></svg>Кофейня</button></div>
-</div></div>
-<p id="mapTip"></p></div></section>
+ <div id="routePanel">
+  <header id="routeHeader">
+   <div><small id="youAre"></small><h2 id="liftHead">Карта</h2></div>
+   <span id="mapCash"></span>
+   <button id="shutLift" aria-label="Закрыть карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
+  </header>
+  <div id="cityChoice" role="group" aria-label="Город">
+   <button aria-pressed="true" aria-controls="mskStops" id="routeMoscow">Москва</button>
+   <button aria-pressed="false" aria-controls="spbStops" id="routeNorth">Петербург</button>
+  </div>
+  <div id="routeList">
+   <button id="walkHere"><span><small id="routeKind"></small><strong id="walkText"></strong></span><b aria-hidden="true">→</b></button>
+   <p id="cityLock" hidden></p>
+   <div id="routeStops">
+    <div id="mskStops" class="routeCity">
+     <section class="routeLevels"><h3>Этажи</h3>
+      <button id="deskBtn" data-level="17"><span>Рабочий этаж<small>Команда и веранда</small></span></button>
+      <button id="tpayMap" data-level="05" aria-haspopup="dialog"><span>T-Pay<small>Эквайринг · Пульс касс</small></span></button>
+      <button id="dolyameMap" data-level="04" aria-haspopup="dialog"><span>Долями<small>Мастерская · Ровный счёт</small></span></button>
+      <button id="goEat0" data-level="03" aria-haspopup="dialog"><span>Столовая<small>Дринкит · Теннис</small></span></button>
+      <button id="gymMoscow" data-level="02" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button>
+      <button id="lobbyBtn" data-level="01"><span>Лобби<small>Кофейня и такси</small></span></button>
+      <button id="clubDoor" data-level="−1" hidden><span>Баттл с Павлом</span></button>
+     </section>
+     <section class="routeExtras"><h3>По желанию</h3>
+      <button id="mashaMap" aria-haspopup="dialog">Дежурство с Машей</button>
+      <button id="lenaMap" title="Лена · 17 этаж · Новогодняя открытка">Релиз с Леной</button>
+      <button id="bridgeMap" aria-haspopup="dialog">Заказ в Дринкит</button>
+      <button id="roofBtn">Веранда</button>
+      <button id="visitScreens">Мониторы</button>
+      <button id="runBtn">Забег по ёлке</button>
+      <button id="goEat1">Кофейня</button>
+      <button id="visitGate">Face ID</button>
+     </section>
+    </div>
+    <div id="spbStops" class="routeCity" hidden>
+     <section class="routeLevels"><h3>Этажи</h3>
+      <button id="hubBtn" data-level="05"><span>Рабочий этаж<small>Переговорная и каминная</small></span></button>
+      <button id="sportBtn" data-level="02"><span>Игротека<small id="clubProgress"></small></span></button>
+      <button id="pierBtn" data-level="01"><span>Вестибюль<small>Выход к такси</small></span></button>
+     </section>
+     <section class="routeExtras"><h3>По желанию</h3>
+      <button id="gymMap" title="Петербург · В зал с Павлом">Тренажёрный зал</button>
+      <button id="goEat2">Столовая</button>
+      <button id="goEat3">Кофейня</button>
+     </section>
+    </div>
+   </div>
+   <button id="duelMap" class="duelEntry" aria-haspopup="dialog" aria-label="Играть вдвоём онлайн" title="Теннис, аэрохоккей и кикер по ссылке">Играть вдвоём <small>Вне сюжета</small></button>
+   <p id="mapTip"></p>
+  </div>
+ </div>
+</section>
 <div id="tableLabels" hidden><span></span><span></span><span></span><span></span></div><button type="button" class="duelEntry" id="duelRoom" aria-haspopup="dialog" aria-label="Играть вдвоём онлайн" title="Теннис, аэрохоккей и кикер по ссылке · Вне сюжета" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8.5" cy="8" r="3.6"/><path d="M2 20v-1a6.5 5.5 0 0 1 13 0v1M15.5 4.7a3.5 3.5 0 0 1 0 6.7M17 14a5.8 5.3 0 0 1 5 5v1"/></svg><span><small id="duelCaption">Игротека</small>Вдвоём</span></button>
 <aside id="traversal" class="screen" hidden><span id="elevatorMsg">Открываем этаж</span></aside><section id="movie" class="screen" hidden>
 <div id="moment"></div><div id="guestPass" hidden><svg viewBox="0 0 32 34" aria-hidden="true"><use href="#bank"/></svg><span>Искра<small>Гость · до полуночи</small></span></div><div id="movieBtns"><button id="freezeFilm">Пауза</button><button id="skipFilm">Пропустить</button></div>
@@ -5748,10 +5804,10 @@ window.iskraMenu = function(library){
    <div id="phoneApps">
     <div id="mobileDate"></div><div id="mobileTime"></div>
     <button id="appTaxi"><svg viewBox="0 0 32 32"><path d="m4 16 3-8h18l3 8 2 2v7h-3v3h-4v-3H9v3H5v-3H2v-7zM4 16h24M7 20h3m12 0h3M13 5h6"/></svg><span>Поездки<small id="taxiHint"></small></span><b>›</b></button>
-    <button id="newTask"><span><b>Павел</b><small id="newTag"></small></span><strong id="mobileMission"></strong></button>
+    <button id="newTask"><span><b id="missionKind">Павел</b><small id="newTag"></small></span><strong id="mobileMission"></strong></button>
     <div id="phoneRow">
      <button id="appWallet"><i><svg viewBox="0 0 32 33"><use href="#bank"/></svg></i>Банк</button>
-     <button id="appTasks"><i><svg viewBox="0 0 32 32"><path d="m5 10 3 3 5-6m-8 15 3 3 5-6m4-9h10M17 22h10"/></svg></i>Задачи</button>
+     <button id="appTasks"><i><svg viewBox="0 0 32 32"><path d="m5 10 3 3 5-6m-8 15 3 3 5-6m4-9h10M17 22h10"/></svg></i>Задания</button>
      <button id="appMap"><i><svg viewBox="0 0 32 32"><path d="M26 13q0 7-10 16Q6 20 6 13a10 10 0 1 1 20 0Z"/><circle cx="16" cy="13" r="3.5"/></svg></i>План</button>
      <button id="appCamera"><i><svg viewBox="0 0 32 32"><path d="M3 12q0-3 3-3h4l2-4h8l2 4h4q3 0 3 3v12q0 3-3 3H6q-3 0-3-3Z"/><circle cx="16" cy="17" r="5"/></svg></i>Камера</button>
     </div>
@@ -5771,7 +5827,7 @@ window.iskraMenu = function(library){
 </section>
 <section class="screen traveling" id="taxicab" hidden aria-label="Такси">
  <header><div><small id="taxiCity"></small><strong id="taxiState" role="status"></strong></div><button id="taxiPause">Пауза</button></header>
- <div id="pickActions" class="travelBtn"><button id="taxiLeave">В офис</button><button class="gold" id="taxiGo">Сесть в машину</button></div>
+ <div id="pickActions" class="travelBtn"><button id="taxiLeave">В лобби</button><button class="gold" id="taxiGo">Сесть в машину</button></div>
  <div id="rideLine" hidden><div></div></div>
 </section>
 <section class="screen traveling" id="returnPass" hidden role="dialog" aria-modal="true" aria-labelledby="returnTitle" aria-describedby="returnNote">
@@ -5931,9 +5987,16 @@ window.iskraMenu = function(library){
  </section>
 </dialog>
 <template id="shiftTemplate">
- <button type="button" id="shiftGuide" aria-label="Открыть план смены" title="План смены"><span id="shiftTip"></span><span class="planTitle">План</span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3 6h.3M3 12h.3M3 18h.3"/></svg></button>
+ <button type="button" id="shiftGuide" aria-label="Открыть план смены" title="План смены"><span id="shiftTip"></span><span class="planTitle">Задания</span><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M3 6h.3M3 12h.3M3 18h.3"/></svg></button>
  <div id="shiftPlan" hidden>
-  <div id="shiftChecklist"></div>
+  <div id="planDetails">
+   <small class="goalKind">Сюжет · обязательно для финала</small>
+   <button id="planFollow" type="button"><span></span><b aria-hidden="true">→</b></button>
+   <p id="planHint"></p>
+   <div id="shiftChecklist"></div>
+   <button id="planOptional" type="button">Дополнительные задания <b aria-hidden="true">→</b></button>
+   <p id="optionalHint">Встречи и игры можно пропустить.</p>
+  </div>
   <p id="shiftHow"></p>
   <button id="shiftLook">Повернуться к цели</button>
  </div>
@@ -8458,7 +8521,7 @@ window.iskraClub = (() => {
         Z.hidden = false;
         $.classList.remove("cgYellow");
         (m = Se),
-          (l("clubBack").textContent = !shiftMatch && document.body.classList.contains("mentorGame") ? "Вернуться в офис" : "Вернуться к столу"),
+          (l("clubBack").textContent = "Вернуться к столу"),
           (L = matchMedia("(pointer:coarse)").matches || navigator.maxTouchPoints > 0);
         try {
           (j = Number(localStorage.getItem("iskra.club." + Se)) || 0), (u = Number(localStorage.getItem("iskra.streak." + Se)) || 0);
@@ -10412,10 +10475,12 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-9da98cdbd12c12.js',bytes:4822079};
+ const engine={url:'./assets/iskra-ceb3f7543ba051.js',bytes:4835852};
  window.iskraFloorFiles={
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
+     pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',
+     splitGame:'./assets/view-splitgame-wide-e9aadde616ee89.webp',
      lift5:'./assets/view-pay-lift5-5c074d6cca6fed.webp',
      rita:'./assets/view-pay-rita-aa60bd1cd70433.webp',
      anton:'./assets/view-pay-anton-d6d646e1f99d1b.webp',
@@ -10445,6 +10510,8 @@ window.iskraStartLite = function(){
      studio:'./assets/view-studio-00511b444a8730.webp'
    },
    vertical:{
+     pulseGame:'./assets/view-pulsegame-tall-23a130c3ed04bc.webp',
+     splitGame:'./assets/view-splitgame-tall-711678ce7437bf.webp',
      lift5:'./assets/view-pay-lift5-portrait-44fe0157bf280e.webp',
      rita:'./assets/view-pay-rita-portrait-5f1c09b064e586.webp',
      anton:'./assets/view-pay-anton-portrait-807c14baed48b7.webp',
@@ -10473,8 +10540,8 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-3748b515b28223.webp',
      studio:'./assets/view-studio-portrait-037e5de10a0dc2.webp'
    },
-   view:'./assets/floor-view-e12d655d72492a.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
-   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-b85c1f659c0f0e.js','./assets/corridor-cfcc98a123dda4.js','./assets/dolyame-f6e156dfee3819.js','./assets/crew-d16aebc1478a8d.js']
+   view:'./assets/floor-view-b44268ac2ec1bd.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
+   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-768dc12271310f.js','./assets/corridor-cfcc98a123dda4.js','./assets/dolyame-e9a71d5ed48399.js','./assets/crew-7e1992d39d63de.js','./assets/arcades-8fca0dc0494f79.js']
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();

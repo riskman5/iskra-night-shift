@@ -20,11 +20,13 @@ const stations={
   lift4:['Лифт',0,6.53,pi], mira:['Мира · Дизайн',-1.57,2.1,-pi/2,-.045],
   lev:['Лев · Разработка',1.57,2.1,pi/2,-.045], asya:['Ася · Продукт',0,-2.8,0,-.04],
   studio:['Мастерская',-5,-2.25,0,-.25],
+  splitGame:['Долями · Ровный счёт',5.34,-5.62,0,.135],
+  pulseGame:['T-Pay · Пульс касс',5.34,-5.62,0,.135],
   lift5:['Лифт',0,6.53,pi], rita:['Рита · Интернет-магазин',-1.57,2.1,-pi/2,-.045],
   anton:['Антон · Кофейня',1.57,2.1,pi/2,-.045], vera:['Вера · Сверка платежей',0,-2.8,0,.105],
   museum:['Витрина · Бесконтактная оплата',-5,-2.25,0,.035]
 };
-const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio'],5:['lift5','rita','anton','vera','museum']};
+const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio','splitGame'],5:['lift5','rita','anton','vera','museum','pulseGame']};
 const input=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight']);
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const point=k=>({x:stations[k][1],z:stations[k][2]});
@@ -37,7 +39,7 @@ function free(f,x,z){
   }
   return Math.abs(x)<6.65&&Math.abs(z)<8.38&&
     !(Math.abs(x)>2.58&&z>.5&&z<3.53)&&!(x< -2.5&&z< -3.48&&z> -7.5)&&
-    !(Math.abs(x)<.57&&Math.abs(z+5.7)<.68);
+    !(Math.abs(x)<.57&&Math.abs(z+5.7)<.68)&&!(x>4.18&&z< -6.94);
 }
 // Shortest visible paths around the serving island and desks. Manual movement
 // uses the same obstacles so it can interrupt a walk anywhere along the way.
@@ -113,6 +115,8 @@ function open(opts={}){
       <div id="floorActions">
         <button id="floorAct"></button>
         <button id="floorGo"></button>
+        <button id="floorGame" hidden></button>
+        <button id="floorBump" hidden>Боднуть</button>
       </div>
     </section>
     <div id="floorCaption" class="sceneCaption"><section id="floorReply" hidden><small></small><p aria-live="polite"></p><div></div></section></div>
@@ -137,6 +141,12 @@ function open(opts={}){
     balance:()=>cash,
     pay(mask){const total=amount(mask);if(cash<total)return false;
       cash-=total;return {total,balance:cash,number:++tickets}},
+    drinks:[{slot:0,name:'Капучино',price:160},{slot:2,name:'Облепиховый чай',price:140}],
+    payDrink(slot){
+      const total=this.drinks.find(drink=>drink.slot===slot)?.price;
+      if(!total||cash<total)return false;
+      cash-=total;return {total,balance:cash,number:++tickets};
+    },
     finishMeal(){cash+=50;return true}
   };
   const project={design:'',tested:false,launched:false};
@@ -205,11 +215,19 @@ function open(opts={}){
   function cancel(){if(ready&&choices.length)resume();else close()}
   const back=['Назад',()=>{}];
   function lift(){
+    const leaveAt=to=>()=>travel(to,null,()=>{
+      close();
+      opts.onStop(to);
+    });
     say('Москва   /   Лифт','На какой этаж?',[
       ['3   Столовая и Дринкит',()=>travel(3)],
       ['4   Долями',()=>travel(4)],
       ['5   T-Pay · Эквайринг',()=>travel(5)],
-      [opts.onClose?(opts.returnFloor===1?'Вернуться в лобби':'Вернуться в офис'):'В меню',()=>opts.returnFloor?travel(opts.returnFloor,null,close):close()]
+      ...(opts.onStop ? [
+        ['17   Рабочий этаж',leaveAt(17)],
+        ['2   Тренажёрный зал',leaveAt(2)],
+        ['1   Лобби',leaveAt(1)]
+      ] : [['В меню',close]])
     ]);
   }
   // Every detour should return to the next unfinished step of the same lunch.
@@ -223,11 +241,13 @@ function open(opts={}){
     ]);
     else if(floor===5)say('T-Pay   /   5 этаж','Куда пойдём?',[
       to('Рита · Интернет-магазин','rita'),to('Антон · Кофейня','anton'),
-      to('Вера · Сверка платежей','vera'),to('Витрина терминалов','museum'),back
+      to('Вера · Сверка платежей','vera'),to('Витрина терминалов','museum'),
+      to('Игра · Пульс касс','pulseGame'),back
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
       to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
-      to('Ася · продукт','asya'),to('Мастерская','studio'),back
+      to('Ася · продукт','asya'),to('Мастерская','studio'),
+      to('Игра · Ровный счёт','splitGame'),back
     ]);
   }
   function foodMenu(){
@@ -235,13 +255,37 @@ function open(opts={}){
       ...dishes.map((d,i)=>[(cart&(1<<i)?'✓ ':'')+d.name+' · '+price(d.price),()=>walk(d.id)]),back
     ]);
   }
+  // The team has one sponsored order per shift. A personal cup is a separate
+  // purchase, including when a saved souvenir is already on the postcard.
+  function drinkMenu(){
+    const tell=(text,list)=>say('Бариста   /   Дринкит',text,list,'sfTalk');
+    const change=['Выбрать другой напиток',drinkMenu];
+    const confirm=drink=>{
+      const total=price(drink.price);
+      if(wallet.balance()<drink.price)return tell('На '+drink.name.toLowerCase()+' нужно '+total+'. Осталось '+price(wallet.balance())+'.',[change,back]);
+      const via=methods.find(([id])=>id===wallet.preferred)?.[1]||'Картой';
+      const source=trial?'На прогулку':'В кошельке Искры';
+      tell(drink.name+' с собой. '+source+' '+price(wallet.balance())+'.',[
+        [via+' · '+total,()=>{
+          const receipt=wallet.payDrink(drink.slot);
+          if(!receipt)return drinkMenu();
+          const perk=trial?'Осталось '+price(receipt.balance)+'.':'В следующем забеге будет дополнительный рывок.';
+          tell(drink.name+' готов! Чек № '+receipt.number+' на '+price(receipt.total)+'. '+perk,[
+            ['Забрать с собой',()=>{}],['В столовую',toCanteen]
+          ]);
+        }],change,back
+      ]);
+    };
+    tell('Что налить для тебя?',[
+      ...wallet.drinks.map(drink=>[drink.name+' · '+price(drink.price),()=>confirm(drink)]),
+      ['К заказу команды',()=>coffee()]
+    ]);
+  }
   function coffee(studio=false){
-    if(opts.canOrder===false){
-      say('Павел','Сначала разнесём подарки. Потом заглянем за напитками для команды.',[['В столовую',toCanteen],back]);return;
-    }
     stop();nested=true;
     window.night25.open({bridge:true,studio,tpay:shift.done,sound:opts.sound,order,
       onOrder(value){order=value;opts.onOrder?.(value)},
+      onPersonal:wallet.payDrink?drinkMenu:undefined,
       onClose(){nested=false;resume();last=performance.now()},
       onTennis:opts.onTennis?tennis:undefined,
       onStudio:()=>travel(4,'studio'),
@@ -327,9 +371,8 @@ function open(opts={}){
     const drinkit=()=>travel(3,'drinkit');
     const finale=()=>talk(vera,order?.picked?'Ярмарка открыта! Две кружки, два кофе и ни одного двойного списания.':
       order?'Заказ в Дринките уже ждёт тебя. Ярмарка открыта!':
-      opts.canOrder===false?'Ярмарка открыта! Павел просил помочь с подарками, дальше можно заглянуть за кофе.':
       'Ярмарка открыта! Я включила T-Pay для нашего заказа в Дринките. Угостим команду?',[
-        opts.canOrder!==false&&['В Дринкит',drinkit],to('museum'),['Остаться на этаже',()=>{}]
+        ['В Дринкит',drinkit],to('museum'),['Остаться на этаже',()=>{}]
       ]);
     if(shift.done)return finale();
     if(!shift.web||!shift.pos)return talk(vera,'Нужны две пробные покупки. Рита проверяет магазин на сайте, Антон — терминал у стойки.',[
@@ -451,6 +494,14 @@ function open(opts={}){
     if(k.startsWith('lift'))return lift();
     if(k==='drinkit')return coffee();
     if(k==='tennis')return tennis();
+    if(k==='splitGame'||k==='pulseGame'){
+      stop();nested=true;
+      window.iskraArcades.open(floor,()=>{
+        nested=false;last=performance.now();resume();
+        act.focus({preventScroll:true});
+      });
+      return;
+    }
     if(floor===5)return payStory(k);
     if(floor===4)return speak(k);
     if(k==='table')return eat();
@@ -468,6 +519,8 @@ function open(opts={}){
     updateTray();update(true);
   }
   function options(k){
+    if(k==='splitGame')return ['Играть в «Ровный счёт»',projectGoal()];
+    if(k==='pulseGame')return ['Играть в «Пульс касс»',payGoal()];
     if(floor===5){
       const label={lift5:'Вызвать лифт',rita:shift.web?'Сверить заказ':'Проверить оплату',
         anton:shift.pos?'Найти чек':'Испытать терминал',vera:shift.done?'Поговорить с Верой':'Проверить платежи',
@@ -476,7 +529,7 @@ function open(opts={}){
       return [label[k],k!==next?next:{rita:'anton',anton:'vera',vera:shift.done?'lift5':'museum'}[k]];
     }
     if(k.startsWith('lift'))return ['Вызвать лифт',floor===3?(paid?'table':'drinkit'):projectGoal()];
-    if(k==='drinkit')return [order&&!order.picked?'Забрать заказ':'Зайти в Дринкит',canteenGoal()];
+    if(k==='drinkit')return [order&&!order.picked?'Забрать заказ':'Заказать в Дринките',canteenGoal()];
     if(k==='tennis')return ['Сыграть в теннис',canteenGoal()];
     if(floor===4){
       const label={mira:'Поговорить с Мирой',lev:'Проверить расчёт со Львом',asya:'Поговорить с Асей',studio:'Войти в мастерскую'};
@@ -495,6 +548,12 @@ function open(opts={}){
   }
   function nearest(){
     if(route)return '';
+    // The café runs along the aisle from the collection slots (z=7)
+    // to the kiosks (z=13). The camera marker alone misses both ends.
+    if(floor===3 && p.x>=-1.15 && p.z>=6.6 && p.z<=13.65)return 'drinkit';
+    // The walk-to point is set back for the camera. Continue to offer the
+    // button up to the actual threshold and at either side of the door.
+    if (Math.abs(p.x)<2.18 && p.z >= (floor===3 ? 17.12 : 5.94)) return names[floor][0];
     let closest='',range=1.58;
     for(const k of names[floor]){
       if(k==='tennis'&&!opts.onTennis)continue;
@@ -506,7 +565,21 @@ function open(opts={}){
   const toLabel={...payLabel,tray:'К подносам',fork:'К приборам',salad:'К салату',soup:'К супу',pasta:'К пасте',
     cakes:'К сырникам',till:'К кассе',table:'К столику',drinkit:'К Дринкиту',lev:'К Льву',mira:'К Мире',
     asya:'К Асе',studio:'В мастерскую',lift4:'К лифту'};
+  const bump=el('Bump');
+  function canBump(){
+    return !route&&!p.tumble&&view?.colleague&&dist(p,view.colleague)<1.4;
+  }
+  bump.onclick=()=>{
+    if(!ready||ride||nested||choices.length||!canBump())return;
+    const c=view.colleague,d=dist(p,c), reach=Math.max(0,d-.68)/d;
+    p.facing=Math.atan2(c.x-p.x,p.z-c.z);
+    const diff=Math.atan2(p.x-c.x,p.z-c.z)-c.yaw;
+    p.tumble={age:0,still:reduced,turn:clamp(Math.atan2(Math.sin(diff),Math.cos(diff)),-1.25,1.25),
+      dx:(c.x-p.x)*reach,dz:(c.z-p.z)*reach};
+    bump.hidden=true;refresh();
+  };
   function update(force=false){
+    bump.hidden=!canBump();
     const k=nearest(),location=floor===5?'T-Pay':floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
     if(k===here&&!force&&el('Place').textContent===location)return;
     const atRegister=k==='till'&&here!=='till'&&cart&&!paid;
@@ -514,6 +587,9 @@ function open(opts={}){
     placeTray();
     el('Place').textContent=location;
     el('Number').textContent=floor+' этаж';
+    const game=el('Game');
+    game.hidden=!!route||!(k==='lift4'||k==='lift5');
+    if(!game.hidden)game.textContent=floor===4?'Игра · Ровный счёт':'Игра · Пульс касс';
     if(route){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
     }
@@ -599,7 +675,7 @@ function open(opts={}){
     renderer.dispose(true);
   }
   function enter(n,entry){
-    stop();p.speaking=false;dlg.dataset.mode='walk';
+    stop();p.speaking=false;p.tumble=null;dlg.dataset.mode='walk';
     if(!ready||floor!==n){
       floor=n;
       if(view)try{
@@ -641,6 +717,11 @@ function open(opts={}){
         e.preventDefault();e.stopImmediatePropagation();
         if(!e.repeat)ride.trip.key(code);
       }
+      return;
+    }
+    if((code==='KeyF'||code.startsWith('Shift'))&&!choices.length&&!bump.hidden){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat)bump.click();
       return;
     }
     const digit=Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
@@ -759,6 +840,11 @@ function open(opts={}){
       return;
     }
     if(!ready)return;
+    if(p.tumble){
+      p.tumble.age+=dt;
+      if(p.tumble.age>=1.2)p.tumble=null;
+      refresh();
+    }
     if(!choices.length)move(dt);
     if(dirty||(!reduced&&now-painted>85)){
       dirty=false;painted=now;view.render(p,reduced?0:now/1000);
@@ -770,6 +856,7 @@ function open(opts={}){
   el('Cancel').onclick=close;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready)navigation()};
   el('Lift').onclick=()=>{if(ready)lift()};
+  el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
   go.onclick=()=>{if(route){stop();update(true)}else walk(goal)};
   act.onclick=run;
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};

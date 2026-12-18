@@ -92,9 +92,14 @@ window.iskraCanteen = function (a) {
   for (const sx of [-1,1]) {
     box(sx*6.5,1.94,-2.015,5,3.88,.12,cream);
     box(sx*4.06,1.8,-2.09,.12,3.6,.18,oak);
-    box(sx*8.98,1.94,-11,.12,3.88,18,0x31403c);
+    // Keep the side piers and lintels, with open bays between them.
+    box(sx*8.98,3.65,-11,.12,.58,18,0x31403c);
+    box(sx*8.98,.41,-11,.12,.82,18,0x31403c);
+    for(const [z,d] of [[-2.21,.42],[-8,.24],[-13.7,.24],[-19.64,.72]])
+      box(sx*8.98,2.1,z,.12,2.65,d,0x31403c);
   }
-  box(0,1.94,-20.02,18,3.88,.12,0x25332f);
+  box(0,3.73,-20.02,18,.4,.12,0x25332f);
+  for(const x of [-8.9,8.9])box(x,2.14,-20.02,.2,2.86,.12,0x25332f);
   // A continuous bank of windows looks onto the city beyond the far wall.
   a.polish(terrazzo,sky(0,2.18,-19.94,17.75,2.84),.22);
   for(let x=-8.25;x<=8.3;x+=1.65) box(x,2.18,-19.86,.075,2.84,.09,charcoal);

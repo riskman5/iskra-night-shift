@@ -291,10 +291,12 @@ window.iskraDolyame = function (a) {
     lantern(side*7.59,2.4,-2.45,.276);
     lantern(side*7.98,2.9,-1.86,.145);
   }
-  lantern(4.9,2.49,-6.6,.308);
+  lantern(4.9,2.76,-6.6,.308);
   lantern(5.55,2.88,-6.78,.177);
   // A glazed back bay opens the sightline to the Moscow skyline beyond the meeting wall.
-  box(0,1.96,-9.07,18.14,3.94,.13,ink);
+  box(-2.51,1.96,-9.07,13.12,3.94,.13,ink);
+  box(6.51,3.86,-9.07,5,.16,.13,ink);
+  box(6.51,.1,-9.07,5,.2,.13,ink);
   sky(6.51,2.01,-8.984,4.87,3.56,0);
   for (const x of [4.08,5.7,7.33,8.94]) box(x,2.02,-8.94,.07,3.58,.08,frame);
   box(6.51,2.91,-8.92,4.87,.05,.08,frame);

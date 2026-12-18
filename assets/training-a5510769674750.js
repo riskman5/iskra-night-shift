@@ -956,7 +956,8 @@ window.iskraTraining=function(env){
         const title=prior.seq===18&&!prior.rest?"Зал · Ещё раз":prior.seq?"Зал · Продолжить":"Тренажёрный зал";
         x("gymMoscow").textContent=x("gymMap").textContent=title;
         x("gymTalk").textContent=label();
-        x("gymMoscow").disabled=x("gymMap").disabled=false;
+        x("gymMoscow").disabled=!env.canTrain(true);
+        x("gymMap").disabled=!env.canTrain(false);
       }
       function progress(){
         x("gymStatus").textContent=stage>=4?"Квест пройден":"Зал  /  "+(stage+1)+" из 4";
@@ -1315,6 +1316,8 @@ window.iskraTraining=function(env){
         x("gymCity").textContent=moscow?"Москва":"Петербург";
         be("gym");root.hidden=false;x("gymBoard").hidden=x("gymPause").hidden=false;
         x("gymRest").hidden=true;
+        x("gymLift").hidden=!env.canTrain(moscow);
+        x("gymStops").hidden=true;
         paused=false;state.hop=fx=0;state.side=1;
         const current=prior.seq===18&&!prior.rest?{}:prior;
         seq=current.seq||0;perfect=current.perfect||0;mask=current.mask||0;
@@ -1343,6 +1346,8 @@ window.iskraTraining=function(env){
         if(env.mode!=="gym"||value===paused)return;
         if(value&&phase==="charge")ready();
         paused=value;owner=null;x("gymRest").hidden=!value;
+        x("gymStops").hidden=true;
+        x("gymRest").querySelector("strong").textContent="Передышка";
         x("gymBoard").hidden=value;x("gymPause").hidden=value;
         if(value)x("gymResume").focus({preventScroll:true});else focusAction();env.resetClock();
       }
@@ -1420,6 +1425,28 @@ window.iskraTraining=function(env){
       act.onpointercancel=act.onlostpointercapture=ev=>{if(owner===ev.pointerId&&phase==="charge")ready()};
       act.onclick=ev=>{if(phase==="next"||!ev.detail){down("assist");up("assist")}};
       act.oncontextmenu=ev=>ev.preventDefault();
+      x("gymLift").onclick=()=>{
+        if(env.mode!=="gym" || !env.canTrain(moscow))return;
+        pause(true);
+        const stops=moscow
+          ? [[17,"Рабочий этаж"],[5,"T-Pay"],[4,"Долями"],[3,"Дринкит и столовая"],[1,"Лобби"]]
+          : [[5,"Рабочий этаж"],[2,"Игротека"],[1,"Вестибюль"]];
+        const list=x("gymStops");
+        list.replaceChildren(...stops.map(([stop,name])=>{
+          const button=document.createElement("button");
+          button.dataset.stop=stop;
+          button.textContent=stop+"　"+name;
+          button.onclick=()=>{
+            if(!paused || env.mode!=="gym")return;
+            exit();
+            env.takeLift(stop,moscow);
+          };
+          return button;
+        }));
+        list.hidden=false;
+        x("gymRest").querySelector("strong").textContent="Лифт · "+x("gymCity").textContent;
+        list.firstChild.focus({preventScroll:true});
+      };
       x("gymPause").onclick=()=>pause(true);
       x("gymResume").onclick=()=>pause(false);
       x("gymExit").onclick=exit;
@@ -1435,9 +1462,13 @@ window.iskraTraining=function(env){
         ev.stopImmediatePropagation();
         if(ev.code==="Tab"){
           ev.preventDefault();
-          const buttons=paused?[x("gymResume"),x("gymExit")]:[...choices.children,act,x("gymPause"),x("gymExit")].filter(btn=>!btn.disabled&&!btn.hidden);
+          const buttons=(paused?[...x("gymStops").children,x("gymResume"),x("gymLift"),x("gymExit")]:
+            [...choices.children,act,x("gymLift"),x("gymPause"),x("gymExit")]).filter(btn=>!btn.disabled&&!btn.closest("[hidden]"));
           const n=buttons.indexOf(document.activeElement);
           buttons[(n+(ev.shiftKey?-1:1)+buttons.length)%buttons.length].focus({preventScroll:true});return;
+        }
+        if(ev.code==="KeyL"&&!x("gymLift").hidden){
+          ev.preventDefault();if(!ev.repeat)x("gymLift").click();return;
         }
         if(["KeyP","Escape"].includes(ev.code)){
           ev.preventDefault();if(!ev.repeat)pause(!paused);return;
@@ -1448,6 +1479,7 @@ window.iskraTraining=function(env){
         }
         if(!["KeyE","Enter","NumpadEnter","Space"].includes(ev.code))return;
         ev.preventDefault();if(ev.repeat)return;
+        if(ev.target===x("gymLift")||x("gymStops").contains(ev.target)){ev.target.click();return;}
         if(paused){if(ev.target===x("gymExit"))exit();else pause(false);return;}
         if(ev.target===x("gymExit")||ev.target===x("gymPause")){ev.target.click();return;}
         if(choices.childElementCount){
