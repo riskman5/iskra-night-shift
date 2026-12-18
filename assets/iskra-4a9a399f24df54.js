@@ -29188,6 +29188,17 @@ varying vec3 softUV;
   surface=finishType;
   uvSkin=derma;
   lookShift=vec3(0.);
+  #ifdef MASHA
+  // Let the front of the coat drape over each knee independently as it rises.
+  if(portraitPart==1.&&position.y<.15&&position.z>0.){
+    vec3 axis=mix(getBoneMatrix(7.)[1].xyz,getBoneMatrix(13.)[1].xyz,
+                  smoothstep(-.05,.05,position.x));
+    float bend=smoothstep(.19,.77,-dot(normalize(axis),getBoneMatrix(0.)[2].xyz));
+    float fold=bend*(1.-smoothstep(-.064,.15,position.y))*smoothstep(.0,.08,position.z);
+    transformed.y+=.072*fold;
+    transformed.z+=.044*fold;
+  }
+  #endif
   #ifdef PAVEL
   if(surface>.5&&surface<1.5&&skinIndex.x>=1.&&skinIndex.x<=2.){
     // Для шеи обе стороны границы скелета используют одинаковые координаты.
@@ -29207,6 +29218,10 @@ varying vec3 softUV;
    #ifdef PAVEL
    lookShift.y=lookShift.y*.74-1.23;
    lookShift.x=lookShift.x*.88-.44*sign(position.x);
+   #endif
+   #ifdef MASHA
+   // Keep the gaze just below the camera as she addresses Iskra.
+   lookShift.y-=.74;
    #endif
    // Expression controls in head coordinates. These two bones carry values,
    // not a skin transform, so every character keeps an independent expression.
@@ -29336,7 +29351,26 @@ varying vec3 softUV;
       float eyes=(1.-smoothstep(22.,45.,abs(abs(px)-49.)))*(1.-smoothstep(10.,24.,abs(py)));
       aligned.x+=.267*eyes*(px-49.5*sign(px));
       aligned.y+=eyes*(.39*py+.55);
+      #ifdef MASHA
+      // Register the brow separately from the moving lids, keeping the blink seam fixed.
+      float above=smoothstep(9.,31.,-py)*(1.-smoothstep(43.,99.,-py));
+      float outer=smoothstep(29.,69.,abs(px));
+      aligned.y-=above*(26.-7.*outer);
+      aligned.x+=above*.12*(px-50.*sign(px));
+      float corner=smoothstep(19.,38.,abs(px))*lip;
+      aligned.y-=corner*4.6;
+      aligned.x+=lip*(.04*px-2.3);
+      // The upper lip is fuller along either side of the philtrum.
+      float bow=exp(-pow(abs((abs(px)-11.)*.123),2.));
+      aligned.y+=lip*(clamp(107.-py,-2.,11.)*.18+bow*1.05-2.3*(1.-smoothstep(0.,6.,abs(px))));
+      #endif
       vec3 sampleFace=texture2D(lenaProjection,vec2(aligned.x,1254.-aligned.y)/1254.).rgb;
+      #ifdef MASHA
+      // Satin berry lipstick. Follow the pigment so the moving lip edges
+      // and the corners of the mouth stay soft through the phonemes.
+      float ink=lip*(1.-smoothstep(37.,49.,abs(px)))*(1.-smoothstep(.1,.22,sampleFace.g));
+      sampleFace*=mix(vec3(1.),vec3(.895,.716,.84),ink);
+      #endif
       float temple=smoothstep(.049,.068,abs(tailorPos.x)+.015*smoothstep(.031,.084,tailorPos.y));
       float crown=smoothstep(.061,.083,tailorPos.y);
       float jaw=smoothstep(.078,.096,-tailorPos.y);
@@ -29404,6 +29438,15 @@ varying vec3 softUV;
   vec3 local=tailorPos;
   float ax=abs(local.x);
   float mobileDetail=1.-smoothstep(.00058,.0032,length(fwidth(local)));
+  #ifdef MASHA
+  // Reflections of the long overhead lights in the acetate frame and lenses.
+  if(surface>7.5&&abs(portraitPart-3.)<.2){
+    vec3 sky=reflect(-V,N);
+    float strip=1.-smoothstep(.013,.057,abs(sky.y+.23*sky.x-.88));
+    float window=smoothstep(.3,.9,sky.y)*(.54+.46*sin(14.*sky.x));
+    outgoingLight=albedo*(.8+.4*wrap)+vec3(.067,.081,.11)*(window+.71*strip);
+  }else
+  #endif
   if(surface>6.5&&surface<7.5){
     // Tangential highlights on the locks, with filtered fine striations.
     vec2 strands=vec2(uvSkin.x*127.+1.1*sin(uvSkin.y*7.+uvSkin.x*6.),uvSkin.x*381.+.91*sin(uvSkin.y*12.+uvSkin.x*24.));
@@ -29449,7 +29492,16 @@ varying vec3 softUV;
       float streak=.72*sin(4.63*dry+.52*sin(13.*t))+.28*sin(8.42*dry-.34*sin(19.*t));
       float coolRoot=1.-smoothstep(.09,.54,t);
       #ifdef MASHA
-      outgoingLight*=vec3(.97,.942,.96)+coolRoot*vec3(-.14,.005,.14);
+      // Soft rose blonde, with a deeper shadow by the jaw and a satin sheen.
+      float interior=1.-smoothstep(.32,.52,ao);
+      float gather=smoothstep(.057,.099,ax);
+      float contact=smoothstep(.01,.076,local.z)*(1.-gather);
+      float sheen=sin(6.1*dry+.32*sin(13.*t+dry*.9));
+      outgoingLight*=vec3(1.,.977,1.025)+coolRoot*vec3(-.155,.014,.105);
+      outgoingLight*=1.-.28*interior-.18*contact;
+      outgoingLight+=nearLight*vec3(.041,.038,.045)*satin*(.8+.2*sheen);
+      textureGain*=.64;
+      streak*=.66;
       #else
       outgoingLight*=vec3(1.035,1.,.945)+coolRoot*vec3(.074,.042,.062);
       #endif
@@ -29519,7 +29571,8 @@ varying vec3 softUV;
     vec3 pigment=albedo;
     if(uvSkin.x>1.5){
       #ifdef MASHA
-      pigment=mix(pigment,vec3(.142,.116,.048),irisEdge*.48);
+      pigment=mix(pigment,vec3(.14,.124,.054),irisEdge*.46);
+      pigment=mix(pigment,vec3(.77,.79,.805),.215*(1.-irisEdge));
       #else
       pigment=mix(pigment,vec3(.045,.065,.069),irisEdge*.62);
       #endif
@@ -29559,6 +29612,11 @@ varying vec3 softUV;
       vec2 windowRef=(eye-vec2(2.3,3.3))*vec2(.49,1.23);
       sheen=.95*sheen+.19*exp(-dot(windowRef,windowRef));
     }
+    #ifdef MASHA
+    vec2 catchlight=ref+vec2(-.68,.35);
+    sheen+=.45*exp(-dot(catchlight,catchlight)*.59);
+    pigment*=vec3(1.,1.03,1.1);
+    #endif
     float water=exp(-dot(ref-vec2(3.6,-.7),ref-vec2(3.6,-.7))*1.09);
     float occl=(.81+.19*keyWindow)*(1.-.54*smoothstep(.8,7.1,eye.y));
     outgoingLight=mix(pigment,outgoingLight,.074)*occl;
@@ -29786,7 +29844,19 @@ varying vec3 softUV;
         vec3 border=vec3(.744,.37,.271)*(bounce+.025*keyWindow);
         outgoingLight=mix(outgoingLight,border,join);
         outgoingLight+=nearLight*(vec3(.024,.019,.016)*keySoft+.009*keySharp);
+        #ifdef MASHA
+        // Cool soft light from the windows and reflected warmth at the cheeks.
+        float flush=exp(-pow(abs((ax-.047)*49.),2.)-pow(abs((local.y+.02)*48.),2.));
+        float lipCurve=exp(-pow(abs((local.y+.064)*421.),2.)-pow(ax*61.,2.));
+        outgoingLight*=vec3(1.03,1.055,1.099)+vec3(.051,-.077,-.028)*flush;
+        outgoingLight+=nearLight*(.025*lid+.021*tint)*vec3(.9,.68,.58);
+        outgoingLight+=nearLight*vec3(.024,.013,.016)*lipCurve*(.7+detail);
+        float arch=.077+.004*smoothstep(.002,.024,ax)-.031*smoothstep(.027,.064,ax);
+        float hairEdge=smoothstep(-.012,.007,local.y-arch+.004*detail)*smoothstep(.03,.059,local.z);
+        outgoingLight*=1.-.29*hairEdge;
+        #else
         outgoingLight+=nearLight*(.079*lid+.027*tint)*vec3(1.,.635,.34);
+        #endif
         outgoingLight*=max(.46,1.-hairRim)*mix(1.,.48,under*(.39+.61*underCut));
         float brow=exp(-pow(abs((local.y-.023-.006*exp(-pow(abs((ax-.04)*53.),2.)))*244.),2.))*smoothstep(.011,.019,ax)*(1.-smoothstep(.04,.057,ax));
         outgoingLight*=1.-.032*brow;
@@ -29916,16 +29986,22 @@ varying vec3 softUV;
     }
     #endif
     #ifdef MASHA
-    // Rib-knit roll neck, recessed under a pair of flannel lapels.
+    // The knit follows the opening cut into the coat. Filter the ribbing
+    // at the pixel footprint to keep the wool stable while the camera pans.
     if(surface<.5){
-      float bib=1.-smoothstep(.0,.004,ax-(.049+.039*smoothstep(.15,.43,local.y)));
-      float roll=abs(portraitPart-2.)<.2?1.:0.;
-      if(abs(portraitPart-1.)<.2&&local.z>.022&&uvSkin.z>3.5)roll=bib;
-      float rib=sin(1420.*local.x+620.*local.z);
-      float wool=portraitNoise(local*vec3(617.,423.,707.));
-      vec3 knit=vec3(.012,.012,.017)*(.48+.7*wrap+.42*keyWindow);
-      outgoingLight=mix(outgoingLight,knit*(1.+.21*rib*mobileDetail),roll);
-      outgoingLight*=.79+.41*wool;
+      float neck=abs(portraitPart-2.)<.2?1.:0.;
+      float roll=uvSkin.z>2.8?1.-smoothstep(-.0009,.0013,uvSkin.x):neck;
+      float angle=mix(1430.*local.x+194.*local.z,72.*atan(local.x,local.z+.00001),neck);
+      float rib=cos(angle)*max(0.,1.-.29*fwidth(angle));
+      bool sleeve=abs(portraitPart-13.5)<4.1;
+      vec3 twist=local*vec3(1.,sleeve?.303:1.,1.);
+      float fibreDetail=1.-smoothstep(.0008,.0048,length(fwidth(twist)));
+      float wool=portraitNoise(twist*vec3(655.,509.,669.))-.5;
+      vec3 knit=vec3(.013,.012,.017)*(.48+.7*wrap+.34*keyWindow);
+      knit*=1.+.25*rib+.087*sin(57.*local.y-7.*local.x);
+      knit*=1.-.32*neck*smoothstep(.018,.055,local.y);
+      outgoingLight=mix(outgoingLight,knit,roll);
+      outgoingLight*=1.+.48*wool*(.2+.8*fibreDetail);
     }
     #endif
     // Localized cool edge along the knitted sleeves.
@@ -30163,7 +30239,7 @@ varying vec3 softUV;
         D = t % 3 === 0,
         N = t % 3 === 1,
         v = l ? 0.937 : 1,
-        H = isMasha ? 0x79243d : portraitRig ? 0x192c49 : D ? [3554126, 4799296, 3424337][Math.floor(t / 3) % 3] : g,
+        H = isMasha ? 0x692237 : portraitRig ? 0x192c49 : D ? [3554126, 4799296, 3424337][Math.floor(t / 3) % 3] : g,
         q = 0,
         h = (L, ne, P, W, K, ae = 1, y = 0, T = 0, ee = 0) => {
           n.push(0, 0, 0, 0),
@@ -30173,6 +30249,14 @@ varying vec3 softUV;
             o.push(L, 0, 0, 0),
             f.push(1, 0, 0, 0),
             Z.push(y, T, ee);
+          // Weight the hem, welts and buttons together so the jacket follows
+          // the pelvis during walking, dancing and leaning on the desk.
+          if(isMasha&&L===i.b.torso&&P<.17){
+            const blend=.92*N0((.17-P)/.125);
+            o[o.length-3]=i.b.hip;
+            f[f.length-4]=1-blend;
+            f[f.length-3]=blend;
+          }
         };
       // Folds are in bind coordinates. Relief, contact shading and seam placement
       // travel with each joint without new materials, objects or per-frame work.
@@ -30218,6 +30302,22 @@ varying vec3 softUV;
           low * (0.0019 * Math.sin(y * 85 + 3 * sweep + 12 * x) + 0.0014 * Math.cos(y * 119 + 1.4 * sweep - 33 * x))
         );
       }
+      // The coat, roll line and pocket welts share a pattern. The first
+      // coordinate is the height above the hip in the unposed torso.
+      const coat=isMasha&&[
+        [-.003,.19,.142,.015,.45],[.001,.193,.149,.015,.91],
+        [.005,.193,.149,.015,1],[.032,.188,.141,.01,.97],
+        [.061,.181,.132,.004,.99],[.104,.177,.128,.003,1],
+        [.151,.172,.124,.002,1],[.194,.169,.121,.001,.98],
+        [.237,.171,.123,.003,.99],[.279,.175,.128,.008,1],
+        [.325,.181,.131,.013,1],[.353,.185,.13,.013,1],
+        [.391,.19,.124,.009,.98],[.418,.197,.119,.005,.97],
+        [.455,.203,.11,.001,.99],[.485,.205,.106,-.002,1],
+        [.502,.203,.103,-.004,1],[.516,.195,.1,-.005,.99],
+        [.529,.168,.095,-.006,.96],[.543,.117,.081,-.004,.88],
+        [.552,.082,.068,-.003,.76],[.557,.055,.05,.001,.5]
+      ];
+      const opening=y=>.039+.053*N0((y-.08)/.38)-.041*N0((y-.445)/.124)+.01*N0((.1-y)/.122);
       function F(L, ne, P, W = 14, K = 0) {
         $.setHex(ne), (W = e ? W : An(5, W >> 1));
         const limb = i.b.arms.find(
@@ -30263,7 +30363,20 @@ varying vec3 softUV;
               py = T,
               pz = V + E * cz * b,
               dye = U * (1 + 0.054 * Tl(w * 2) + 0.55 * (b - 1));
-            if (staffTop) {
+            if (isMasha && staffTop) {
+              const side=Math.abs(px),pit=crease(T-.339,.084)*N0((side-.105)/.061);
+              const edge=side-opening(T),front=N0(cz*4);
+              const sideSeam=crease(cz-.034,.075);
+              const dart=crease(side-.128+.019*Tl(9*T),.008)*crease(T-.199,.127)*front;
+              const tension=T-.36*side+.009*vi(6*w);
+              const folds=.0025*vi(6*w+T*5)*crease(T-.119,.208)+
+                pit*(.0047*crease(tension-.237,.018)-.003*crease(tension-.261,.017))-
+                .0016*sideSeam-.0012*dart;
+              px+=sx*folds;
+              pz+=cz*folds;
+              dye*=1+folds*28-.125*sideSeam-.144*dart-.26*pit;
+              dye*=1-.27*crease(edge,.015)*front-.16*crease(side,.005)*N0(-cz*4);
+            } else if (staffTop) {
               const pinch = crease(T - 0.43 + 0.38 * Math.abs(px) + 0.024 * cz, 0.044);
               const f = drape(px, T, w) * 0.85 + 0.0034 * pinch * vi(T * 137 + 21 * px + t);
               dye *= 1 - 0.23 * pinch * (1 - 0.67 * cz * cz);
@@ -30314,6 +30427,10 @@ varying vec3 softUV;
             } else if (leg) {
               const side = limb.sign * sx,
                 thigh = limb.thigh === L;
+              if(isMasha&&thigh){
+                const blend=1-.37*N0((T+.314)/.322);
+                px*=blend;pz*=blend;
+              }
               const seam = crease(1 - side, 0.024);
               const tension = thigh ? N0((-T - 0.52) * 2.7) : N0((0.38 + T) * 3) + N0((-T - 0.57) * 2.6);
               const front = crease(cz - 1, 0.048);
@@ -30362,7 +30479,10 @@ varying vec3 softUV;
               dye*=1-.11*crease(py-.491+.16*r,.015);
             }
             h(L, px, py, pz, $, dye);
-            if(isMasha&&staffTop)n[n.length-2]=4;
+            if(isMasha&&staffTop){
+              n[n.length-4]=cz>0?Math.abs(px)-opening(T):.025;
+              n[n.length-2]=3;
+            }
             if(y){
               let me = ae + y * W + G,
                 fe = ae + y * W + ((G + 1) % W);
@@ -30756,7 +30876,7 @@ varying vec3 softUV;
         F(
           k,
           H,
-          [
+          isMasha ? coat.slice() : [
             [-0.008, 0.174, 0.122, 0.004, 0.43],
             [-0.003, 0.18, 0.132, 0.004, 0.74],
             [0.003, 0.18, 0.132, 0.004, 0.94],
@@ -30783,7 +30903,7 @@ varying vec3 softUV;
             [0.556, 0.061, 0.052, 0.004, 0.6],
           ],
           22,
-          0.018,
+          isMasha ? 0 : 0.018,
         ),
           (q = 1),
           portraitRig ? buildThroat() : F(
@@ -30817,7 +30937,7 @@ varying vec3 softUV;
             ],
             20,
           ),
-          e)
+          e || isMasha)
         ) {
           let K = function (y, T) {
             let ee = a.length / 3;
@@ -30829,33 +30949,62 @@ varying vec3 softUV;
             }
           };
           if(isMasha){
-            // Notched collar. The outer edge folds back above the button.
-            for(const sign of [-1,1]){
-              const strip=(color,path)=>K(color,path.map(([x,y,z,end,height,depth,value])=>
-                sign>0?[x,y,z,end,height,depth,value]:[-end,height,depth,-x,y,z,value]));
-              strip(0x971f44,[
-                [.052,.135,.125,.065,.135,.122,.62],
-                [.061,.205,.128,.088,.216,.12,.87],
-                [.066,.30,.156,.123,.325,.135,1],
-                [.076,.393,.141,.144,.434,.095,1.05],
-                [.077,.446,.113,.113,.462,.101,.98],
-                [.068,.495,.095,.132,.463,.093,.88],
-                [.057,.522,.081,.099,.526,.072,1.15],
-                [.048,.55,.033,.077,.557,.028,.96]
-              ]);
-              strip(0x481327,[
-                [.049,.135,.124,.052,.135,.126,.61],
-                [.058,.205,.127,.061,.205,.129,.73],
-                [.063,.30,.156,.066,.30,.158,1],
-                [.073,.393,.141,.076,.393,.143,.97],
-                [.074,.445,.113,.077,.446,.115,.9],
-                [.065,.495,.095,.068,.495,.097,.9],
-                [.054,.522,.081,.057,.522,.083,.9]
-              ]);
+            // Rounded lapels, with an inset seam and a separate collar above
+            // the notch. Project each strip onto the same chest profile.
+            const front=(x,y)=>{
+              const i=coat.findIndex(row=>row[0]>=y);
+              const p=coat[i-1],r=coat[i],v=(y-p[0])/(r[0]-p[0]);
+              const col=j=>p[j]+v*(r[j]-p[j]);
+              return col(3)+col(2)*Math.sqrt(Math.max(.03,1-(x/col(1))**2));
+            };
+            const roll=[
+              [.001,.009],[.005,.009],[.032,.01],[.074,.01],[.105,.011],
+              [.149,.013],[.183,.018],[.221,.024],[.272,.036],[.32,.046],
+              [.347,.051],[.369,.056],[.392,.061],[.41,.066],[.426,.071],
+              [.433,.038]
+            ];
+            const collar=[
+              [.435,.033],[.451,.067],[.471,.064],[.488,.062],[.506,.061],
+              [.526,.054],[.541,.044],[.551,.02],[.556,.003]
+            ];
+            const stitch=e?[0,.04,.1,.18,.36,.57,.77,.875,.913,.961,1]:[0,.19,.6,.9,1];
+            function panel(sign,rows,isPocket=false){
+              const start=a.length/3,cols=stitch.length;
+              $.setHex(isPocket?0x772341:0x76253f);
+              for(let j=0;j<rows.length;j++){
+                const [height,width]=rows[j];
+                for(let i=0;i<cols;i++){
+                  const t=stitch[i],rim=vi(t*Ea),outer=width>.023;
+                  const x=isPocket?.074+width*t:opening(height)-.004+width*t;
+                  const y=height+(isPocket?.021*t:0);
+                  const z=front(x,y)+.005+(isPocket?.005:.003+.007*N0(width/.048))*rim;
+                  const seam=outer&&i===8?.7:1;
+                  const gain=(i===0?.43:i===cols-1?.6:i===cols-2?1.09:1)*seam;
+                  h(k,sign*x,y,z,$,gain*(.89+.13*rim)*(isPocket&&j===0?.36:1));
+                  if(!i||!j)continue;
+                  const b=start+j*cols+i,d=b-cols;
+                  if(sign>0)c.push(d-1,d,b-1,b-1,d,b);
+                  else c.push(d-1,b-1,d,b-1,b,d);
+                }
+              }
             }
+            for(const sign of [-1,1]){
+              panel(sign,roll);panel(sign,collar);
+              if(e)panel(sign,[[.072,.075],[.074,.075],[.077,.075],[.088,.075],[.09,.075]],true);
+            }
+            // Small tortoiseshell buttons. The round brass pin carries the
+            // same heartbeat motif as the telemetry screen.
             q=8;
-            for(const y of [.178,.09])_(k,0xba8d56,-.075,y,.113,.008,.008,.005);
-            K(0xe4b468,[[.089,.401,.143,.105,.401,.139],[.089,.407,.144,.105,.407,.140]]);
+            for(const y of [.177,.116,.055]){
+              const x=opening(y)+.022,z=front(x,y);
+              _(k,0x35232b,-x,y,z+.003,.010,.010,.005);
+              _(k,0x64404a,-x,y,z+.007,.0075,.0075,.002);
+            }
+            const x=.108,y=.365,z=front(x,y)+.015;
+            _(k,0xe4bf78,x,y,z,.0117,.0117,.005);
+            _(k,0x262032,x,y,z+.004,.0097,.0097,.002);
+            K(0xffcf89,[[-8,0],[-4,0],[-2,-3],[0,5],[3,-1],[4,0],[8,0]].map(([a,b])=>
+              [x+a*.001,y+(b+.8)*.001,z+.007,x+a*.001,y+(b-.8)*.001,z+.007]));
             q=0;
           }else if(portraitRig){
             // Folded polo with a knit edge and narrow two-colour piping.
@@ -31152,6 +31301,27 @@ varying vec3 softUV;
             ],
             U = a.length / 3,
             X = e ? 32 : 16;
+          if(isMasha){
+            // One continuous tailored sleeve from wrist through elbow to
+            // shoulder. The cap shares the arm bone during conversation.
+            V.splice(4,V.length-4,
+              [P,-.957,.032,.029,0,.7],[P,-.95,.049,.048,0,.71],
+              [P,-.944,.052,.052,0,.98],[P,-.909,.052,.052,0,1.07],
+              [P,-.894,.051,.051,0,.81],[P,-.875,.052,.052,0,.98],
+              [P,-.716,.056,.056,0,.98],[P,-.572,.059,.059,0,1],
+              [P,-.433,.062,.061,0,.97],[P,-.291,.064,.063,0,1],
+              [P,-.185,.064,.062,0,.98],[P,-.116,.063,.061,0,.97],
+              [P,-.057,.063,.061,0,.95],
+              [ne,-.968,.063,.062,-.004,.95],[ne,-.914,.065,.064,-.003,.99],
+              [ne,-.812,.066,.067,0,.98],[ne,-.696,.067,.069,0,1],
+              [ne,-.555,.071,.074,0,1],[ne,-.42,.073,.078,0,1],
+              [ne,-.314,.075,.08,0,1],[ne,-.2,.078,.084,0,1],
+              [ne,-.09,.08,.087,0,.99],[ne,.009,.081,.088,0,.99],
+              [ne,.082,.081,.084,0,.99],[ne,.126,.077,.078,0,.98],
+              [ne,.166,.069,.067,0,.99],[ne,.19,.049,.047,0,.95],
+              [ne,.204,.033,.032,0,.96],[ne,.214,.012,.012,0,.92],
+              [ne,.218,.002,.002,0,.88]);
+          }
           $.setHex(S);
           for (let G = 0; G < V.length; G++) {
             let [w, b, me, fe, Ie, He] = V[G],
@@ -31159,13 +31329,8 @@ varying vec3 softUV;
             // Radius profiles for the wrist, elbow, brachioradialis and upper arm.
             const forearm = w === P;
             if(isMasha){
-              const sleeve=!forearm||b>-.94;
-              q=sleeve?0:1;
-              $.setHex(sleeve?H:S);
-              if(sleeve){
-                const seam=forearm?crease(b+.827,.048):0;
-                me+=.013+.006*seam;fe+=.013+.006*seam;He*=1-.31*seam;
-              }
+              q=forearm&&b<-.955?1:0;
+              $.setHex(q?S:H);
             }
             const bulge = (center, spread) => Math.exp(-(((b - center) / spread) ** 2));
             const elbow = forearm ? bulge(0.02, 0.28) : bulge(-1.01, 0.2);
@@ -31173,7 +31338,7 @@ varying vec3 softUV;
             me *= 0.915 + 0.009 * elbow + 0.021 * armCurve;
             fe *= 0.927 + 0.016 * elbow + 0.055 * armCurve;
             Ie += 0.0046 * armCurve - 0.0021 * elbow;
-            He *= 1 - 0.075 * elbow - 0.21 * (forearm ? 0 : N0((b + 0.64) * 6));
+            He *= 1 - 0.075 * elbow - (isMasha?.025:.21) * (forearm ? 0 : N0((b + 0.64) * 6));
             for (let ue = 0; ue < X; ue++) {
               let Be = (ue * 2 * Ea) / X,
                 Me = vi(Be),
@@ -31184,14 +31349,26 @@ varying vec3 softUV;
                 Ne = An(0, Ze - 0.24 * T * Me) ** 2,
                 Ae = ge ? -0.102 * N0((b + 0.58) * 1.86) : 0.078 * N0((-b - 0.52) * 2.22),
                 Qe = 1 + De - 0.014 * Ne;
+              let cap=0,fold=0,shade=1;
+              if(isMasha&&q===0){
+                cap=forearm?0:N0((b+.09)/.31);
+                // Relax the fabric at the elbow and follow the trapezius.
+                const side=Me*T,tuck=forearm?b+.066*side:b+1-.042*side;
+                const elbowFold=crease(tuck+.19,.055)-crease(tuck+.26,.039)+
+                  .78*crease(tuck-.18,.049)-.54*crease(tuck-.24,.044);
+                fold=.081*elbowFold*(.5+.45*Ze)+.019*vi(4*Be-5*b)+
+                     .035*vi(5*Be+14*b)*crease(tuck,.32);
+                Qe+=fold;
+                shade=(1+2.1*fold)*(1-.21*N0(-side))*(1-.17*crease(side+.18,.096));
+              }
               if (
                 (h(
                   w,
-                  me * Me * Qe + T * armCurve * (forearm ? 0.0034 : -0.0016),
-                  b + Ne * Ae,
+                  me * Me * Qe + T * armCurve * (forearm ? 0.0034 : -0.0016)-T*.033*cap,
+                  b + Ne * Ae - .044*cap*T*Me,
                   Ie + fe * Ze * Qe,
                   $,
-                  He * (1 + De * 1.25 + 0.063 * Me * T - 0.05 * Ne * pl(Ae) * 6),
+                  He * shade * (1 + De * 1.25 + 0.063 * Me * T - 0.05 * Ne * pl(Ae) * 6),
                 ),
                 G)
               ) {
@@ -31211,7 +31388,7 @@ varying vec3 softUV;
           }
           if(portraitRig){
             q=0;
-            F(ne,H,[
+            if(!isMasha)F(ne,H,[
               [-.494,.064,.070,.005,.63],[-.474,.066,.072,.005,.95],
               [-.436,.066,.072,.005,1.09],[-.423,.066,.072,.005,.64],
               [-.392,.067,.073,.005,.93],[-.316,.067,.074,.005,.96],
@@ -31684,9 +31861,23 @@ varying vec3 softUV;
           a[v+1]=y+.022*forehead+.0033*taper+.049*(y-.011)*eye+.017*(y+.06)*mouth+(.00009+.00063*x/.026)*corner;
           a[v+2]=z+.0016*cheek*front-.0036*nose-.0015*mouth-.0017*front*crease(y-.033,.023)+.0007*eye-.004*forehead;
           if(isMasha){
-            a[v]*=1.006+.066*mouth+.025*taper+.008*eye;
-            a[v+1]+=.0009*cheek-.0015*taper-.052*(y+.057)*mouth+.12*(y-.011)*eye-.0015*corner;
-            a[v+2]+=.0027*nose-.002*mouth+.0019*eye;
+            // Keep the eyelids, tear line and moving iris on the same orbit.
+            // A slightly wider forehead tapers to soft cheekbones and a round chin.
+            const orbit=crease(ax-.031,.022)*crease(y-.011,.014)*front;
+            const arch=crease(y-.032,.018)*crease(ax-.032,.035)*front;
+            const tip=crease(y+.024,.017)*crease(x,.014)*front;
+            const bridge=crease(y+.002,.028)*crease(x,.011)*front;
+            const chin=crease(y+.086,.018)*crease(x,.028)*front;
+            const bow=crease(ax-.008,.007)*crease(y+.048,.005)*front;
+            const lips=crease(y+.056,.016)*crease(x,.026)*front;
+            a[v]*=1-.034*cheek-.025*jaw+.008*taper+.084*chin-.032*mouth+.052*nose;
+            a[v]+=(.00155+.177*(ax-.031))*orbit*Math.sign(x);
+            a[v+1]+=.0011*cheek-.0019*taper+.028*(y+.057)*lips+.137*(y-.011)*orbit
+              -.0039*corner+.00038*bow-.0006*arch+.0018*tip;
+            a[v+1]+=front*.00125*crease(y+.064,.007)*crease(x,.009);
+            a[v+2]+=front*.0014*crease(y+.065,.01)*crease(ax-.013,.009);
+            a[v+2]+=.0025*orbit-.0021*arch-.0022*bridge-.00485*tip
+              +.0007*cheek+.0006*lips+.0009*bow-.001*corner+.0022*chin;
           }
           if(r[idx]===2||r[idx]===4)n[4*idx]+=2;
           if(r[idx]===1||r[idx]===6)n[4*idx]=3.1;
@@ -31743,7 +31934,7 @@ varying vec3 softUV;
           [[136,-351,-107],[129,-362,-124],[114,-370,-139],[96,-377,-150],[73,-379,-157],[47,-385,-162],[22,-391,-165],[0,-396,-167]],
           [[119,-379,-106],[109,-396,-124],[102,-409,-139],[91,-426,-150],[69,-439,-157],[37,-429,-162],[17,-458,-165],[0,-460,-167]]
         ];
-        const palette=(isMasha ? [0x694839,0x966d50,0xc59871,0xe6bf97,0xf7debf,0xffedd7] :
+        const palette=(isMasha ? [0x51382e,0x8a6551,0xc59877,0xecbe98,0xf1d2b9,0xffead4] :
           [0x543d35,0x88664f,0xba9469,0xd7b485,0xf5d8a0,0xffebc3]).map(x=>new ze(x));
         function guide(side,front,u){
           const k=front?u:u+5;
@@ -31778,16 +31969,18 @@ varying vec3 softUV;
             z-7.5*fringeLift-16.5*temple+1.2*edge
           ];
           if(isMasha){
-            displaced[0]-=part*3.2;
-            displaced[1]-=fringeLift*5.7+root*1.6;
-            displaced[2]+=temple*3.4;
+            // The bob stops at the jaw. Its guides include the ends, so undo
+            // the shoulder drape and temple offset of the long hairstyle.
+            displaced[0]=x+6.2*part;
+            displaced[1]=y+17.5*fringeLift+.64*root;
+            displaced[2]=z-8.6*fringeLift-10.6*temple;
           }
           const v=a.length/3,grad=max(0,min(4.99,tone)),level=grad|0;
           $.copy(palette[level]).lerp(palette[level+1],grad-level);
           h(A,displaced[0]*.001,displaced[1]*.001,displaced[2]*.001,$,light);
           const idx=v*4;
           n[idx]=uv;n[idx+1]=t;n[idx+2]=min(.74,max(.02,ao));n[idx+3]=3;
-          const blend=isMasha?.26*smooth((-pos[1]-59)/91):smooth((-pos[1]-28)/136);
+          const blend=isMasha?.15*smooth((-pos[1]-54)/78):smooth((-pos[1]-28)/136);
           f[idx]=1-blend;f[idx+1]=blend;o[idx+1]=i.b.cascade;
           return v;
         }
@@ -31828,74 +32021,141 @@ varying vec3 softUV;
         // The bob is a continuous sheet from part to chin. Layers share
         // guides so the crown and light ends stay joined as the head tilts.
         function bob(side){
-          const W=e?142:58,H=e?36:20;
+          const W=e?104:46,H=e?38:21;
+          const short=side<0;
           let previous,lining;
           for(let j=0;j<=W;j++){
-            const k=12*Math.pow(j/W,1.08),near=1-smooth(k/4.5);
-            const curve=crown.slice(0,6).map((row,idx)=>{
+            // Sample more densely near the temples. The part bends towards
+            // the middle of the crown and closes where both halves meet.
+            const k=12*Math.pow(j/W,1.21),near=1-smooth(k/4.7);
+            const edge=1-smooth(k/2.01),back=smooth((k-4)/7.98);
+            const wave=sin(3.5*k+side),grain=sin(19*k+side*2);
+            const line=.5+.5*sin(8.4*k+side);
+            const curve=crown.map((row,m)=>{
               let [x,y,z]=sample(row,k);
-              x=side*x+(-16+5*sin(k*.56))*(1-smooth(idx/4));
-              y+=near*sin(idx*.97)*(side>0?3:-1.55);
+              const part=1-smooth(m/4.2);
+              const fall=smooth((m-2)/3.8);
+              x*=1-.109*fall;
+              // Let the section on the right drift in from the eye to the jaw.
+              const cheek=smooth((m-4)/2);
+              x+=cheek*(near*(short?2:-4.1)-edge*(short?0:3.6));
+              x+=near*fall*(short?3.45:-1.46)+near*(1-fall)*min(1,m*.52)*(short?-1:2);
+              x=side*x+(-17+3.5*sin(k*.63)+10*back)*part;
+              y+=near*sin(m*.97)*(short?-.85:3.45)-3*smooth((m-3)/2)-cheek*wave*7;
+              z+=near*fall*(short?1:13)+min(1,m*.64)*near*(short?-.9:2.4);
               return [x,y,z];
             });
-            const [bx,by,bz]=sample(crown[6],k);
-            const cut=-106-24*near-5*sin(k*.62+side)+10*smooth((k-6)/6);
-            const grain=sin(21*k+side*2),wave=sin(4.2*k+side);
-            for(let u of [.31,.64,.86,1]){
-              const sweep=sin(PI*u),turn=near*(side<0?-7:1);
-              curve.push([side*(bx*(1+.046*sweep)+u*turn+wave*2.7*u),
-                by+(cut-by)*u+(1-u)*30,bz+(1-near)*u*6+near*(9*sweep+13*u)]);
+            const [bx,by,bz]=curve[6];
+            const cut=-106-(short?8:15)*near+6*back-4*sin(k*1.33+side)+2.2*wave;
+            for(let u of [.36,.72,1]){
+              const sweep=sin(PI*u),bend=(short?5:-9)*near;
+              const tuck=(short?-1:1)*edge;
+              const sweepOut=(1-near)*(short?1.3:-3);
+              curve.push([bx+side*(wave*2.75*u+u*u*(bend+sweepOut)-sweep*tuck-1.1*sweep),
+                by+(cut-by)*u,bz+(back*6-7)*u+near*((short?3:8)*sweep+6*u)]);
+            }
+            function lock(t,rise){
+              const point=sample(curve,t*9);
+              const root=smooth(t*9),tip=smooth((t-.747)/.253);
+              const ridge=sin(8.4*k+6*t+side)+.46*sin(15.27*k+8*t);
+              const radial=unit([point[0],max(-5,point[1]-14),point[2]+7]);
+              const depth=root*(4.7+1.08*ridge+.4*grain+wave*.91+rise)-(1-smooth(k/.46))*3.8;
+              const p=add(point,radial,depth);
+              const jaw=smooth((t-.49)/.3);
+              p[0]+=side*(1.55*sin(3.6*k+8*t)+.9*sin(10*k-4*t))*jaw;
+              p[2]+=near*jaw*(4.7*sin(4*k+7*t+side)-2);
+              p[2]+=near*3.4*(1-smooth(t*9));
+              p[1]+=near*2.6*(1-smooth(t*10));
+              p[0]+=side*(tip*(1.9*wave+grain)-1.9*(1-root));
+              p[1]+=tip*(1.45*ridge+1.36*grain+1.1*wave);
+              p[2]+=tip*wave*3;
+              return p;
+            }
+            function colour(t){
+              return .63+3.28*smooth(t*1.62)+.19*wave+.26*line+.19*grain+.31*edge;
             }
             for(let l=0;l<=H;l++){
-              const t=l/H,d=t*9,pos=sample(curve,d);
-              const fade=smooth(t*9),tip=smooth((t-.775)/.225),edge=1-smooth(k/.33);
-              const ridge=sin(9.3*k+6*t+side)+.54*sin(13.27*k+7*t);
-              const height=fade*(4.8+.96*ridge+grain*.59+wave*1.35)-edge*5;
-              const p=add(pos,unit([pos[0],max(-4,pos[1]-14),pos[2]+7]),height);
-              p[0]+=side*(-.14+.15*grain)*(1-fade)+side*tip*(2.4*wave+1.6*grain);
-              p[1]+=tip*(3*ridge+2*grain+3.4*wave)+edge*sin(32*t+side)*1.3;
-              p[2]+=tip*wave*4;
-              const comb=2.1*k+.132*sin(3.2*k+7*t+side);
-              const tone=.95+3.39*smooth((t+.03)*1.18)+.21*ridge+.19*grain+.16*wave;
-              vertex(p,tone,.97,comb,t,.57+.045*grain+.052*wave);
-
+              const t=l/H;
+              const comb=2.25*k+.057*sin(2.6*k+6*t+side);
+              vertex(lock(t,0),colour(t),.94,comb,t,.556+.033*grain+.041*wave);
             }
             const outer=a.length/3-1;
-            // Each outer column connects to the last one before adding
-            // the inner shell and wisps. Those have different strides.
             if(j)for(let l=1;l<=H;l++){
               const b=outer-H+l,p=previous-H+l;
               if(side<0)c.push(p-1,b-1,b,b,p,p-1);
               else c.push(p-1,b,b-1,b,p-1,p);
             }
             previous=outer;
+            // Roll the outer layer under towards the nape, darken its lining
+            // and close the hem so the office is not visible through the tips.
             const inside=a.length/3;
-            for(let u=0;u<=5;u++){
-              const point=sample(curve,9-u*.81),end=u/5;
-              point[0]*=.83+.11*(1-end);
-              point[1]+=3*wave+5*(1-end);
-              point[2]*=.84+.08*end;
-              const b=vertex(point,3.54-end,.81,2*k,.97-u*.081,.44);
+            for(let u=0;u<=7;u++){
+              const t=1-u*.123,end=smooth(u/4),point=lock(t,-4*end);
+              point[0]*=1-.3*end;
+              point[1]+=end*3+wave*end;
+              point[2]=point[2]*(1-.14*end)-end*4;
+              const b=vertex(point,colour(t)-.8*end,.88,2.25*k,t,.51-.23*end);
               if(j&&u){
                 const m=lining+u;
-                c.push(m-1,b-1,b,b,m,m-1);
+                if(side<0)c.push(m-1,b-1,b,b,m,m-1);
+                else c.push(m-1,b,b-1,b,m-1,m);
               }
             }
             lining=inside;
-            if(!e||!j||j===W)continue;
-            // Delicate lifted strands run to slightly different lengths at the cut.
-            const drift=rng()*4,dist=.16+.62*rng(),light=.74+.25*rng();
-            const count=21;
-            for(let m=0;m<=count;m++){
-              const t=.26+.74*m/count, pos=sample(curve,t*9),tip=smooth((t-.72)/.28);
-              const rad=unit([pos[0],max(-4,pos[1]-14),pos[2]+7]);
-              const p=add(pos,rad,4.4+drift+wave+2.7*sin(k*9+t*8));
-              p[1]+=tip*(6*wave-5+3*grain);
-              p[2]+=tip*7*sin(k*5+side);
-              for(const dir of [-1,1]){
-                const width=dist*dir*(.12+sin(PI*m/count));
-                const b=vertex([p[0]+width*rad[2],p[1],p[2]-width*rad[0]],1+3.38*smooth(t*1.18)+.34*grain+.34*wave,light,k+width*.067,t,.6);
-                if(dir>0&&m)bridge(b,2,1);
+            if(j===0){
+              // Blend the hairline back into the scalp at the part and temples.
+              // A thin side band seals the open edge of the shell in profile.
+              for(let v=0;v<=H;v++){
+                const t=v/H,p=lock(t,0);
+                const tuck=smooth(t*3)*(1-smooth((t-.74)*3.85));
+                for(let u=0;u<=5;u++){
+                  const f=u/5;
+                  const b=vertex([p[0]*(1-.14*f*tuck),p[1]-f*(3+5*tuck)+2*sin(9*f)*tuck,p[2]-f*(6+21*tuck)],
+                    colour(t)-1.15*f,.89,-f*1.34,t,.51-.27*f);
+                  if(v&&u)bridge(b,6,-side);
+                }
+              }
+            }
+            if(e&&k<.44){
+              // Tapered hairs sweep from the part towards the temple.
+              // Lift their centres, leaving both ends inside the main locks.
+              for(let v=0;v<3;v++){
+                const offset=rng(),light=.71+.21*rng();
+                const span=.31+.27*rng(),drift=rng()*PI*2;
+                for(let row=0;row<=15;row++){
+                  const f=row/15,t=f*span;
+                  const p=lock(t,0),arc=sin(PI*f);
+                  const reach=arc*(1+2.6*offset+1.2*cos(f*6.18+drift));
+                  const x=p[0]-side*reach*smooth(f*1.67),y=p[1]-reach*(1.3-f);
+                  for(let sign of [-1,1]){
+                    const radius=sign*(.11+.18*offset)*(.07+arc);
+                    const v=vertex([x+radius*side*f,y+radius*(1-f),p[2]-1+arc*6],
+                      colour(t)-.26,light,.91*k,t,.54);
+                    if(sign>0&&row)bridge(v,2,side);
+                  }
+                }
+              }
+            }
+            if(!e||j===W)continue;
+            // Outer sections follow the same guides. Fine tapered pieces
+            // soften the line of the part and turn in towards the cheek.
+            const count=19;
+            for(let pass=0;pass<(k<1.3?3:1);pass++){
+              const drift=rng()*4,dist=.118+.47*rng(),light=.79+.23*rng();
+              const anchor=rng()*.28,travel=.91+.09*rng(),phase=rng()*PI*2;
+              for(let m=0;m<=count;m++){
+                const f=m/count,t=anchor+f*(travel-anchor),tip=smooth((t-.66)/.34);
+                const p=lock(t,(2.5+drift+sin(k*9+t*8))*smooth((t-.23)/.24));
+                const wisp=sin(f*PI),sweep=sin(8*t+phase)*wisp;
+                p[0]+=side*(2*sweep-edge*(1.1+1.5*pass+1.85*sweep)*smooth(t*3));
+                p[1]+=tip*(4*wave-6+1.7*grain)+sweep*1.6;
+                p[2]+=tip*4*sin(k*5+side)+edge*(3+1.2*pass)*wisp;
+                const rad=unit([p[0],0,p[2]+7]);
+                for(const dir of [-1,1]){
+                  const width=dist*dir*(.075+wisp);
+                  const b=vertex([p[0]+width*rad[2],p[1],p[2]-width*rad[0]],colour(t)+.24*wave,light,k*2.25+width*.067,t,.55);
+                  if(dir>0&&m)bridge(b,2,1);
+                }
               }
             }
           }
@@ -31919,22 +32179,28 @@ varying vec3 softUV;
               }
             }
           }
-          wire([[-11,141,77],[-7,144,79],[0,145,80],[7,144,79],[11,141,77]],2.25,0x2a181a);
+          wire([[-12,134,58],[-8,136,60],[0,137,61],[8,136,60],[12,134,58]],2.25,0x241e20);
           for(const sign of [-1,1]){
             const rim=[],N=e?32:16;
             const center=a.length/3;
-            $.setHex(0x291e28);
-            h(A,sign*.044,.129,.071,$);
+            $.setHex(0x30252b);
+            h(A,sign*.043,.126,.055,$);
             for(let j=0;j<=N;j++){
-              const t=j*2*PI/N,x=cos(t),z=sin(t),y=131-11*x+12*z;
-              const p=[sign*(44+34*x),y,70-7*x-16*z];
+              const t=j*2*PI/N;
+              const x=cos(t),z=sin(t);
+              const wide=x*(1+.19*z*z+.09*z),arc=z*(1+.21*x*x);
+              const p=[sign*(43+33*wide),126-9*wide+11*arc,55-8*wide-18*arc];
               rim.push(p);
-              h(A,p[0]/1000,p[1]/1000,p[2]/1000,$,.75+.37*z);
-              if(j)c.push(center,center+j,center+j+1);
+              h(A,p[0]/1000,p[1]/1000,p[2]/1000,$,.73+.36*arc);
+              if(j){
+                const v=center+j;
+                if(sign>0)c.push(center,v,v+1);
+                else c.push(center,v+1,v);
+              }
             }
-            wire(rim,2.1,0x221922);
-            wire([[77*sign,120,63],[85*sign,107,48],[94*sign,82,21],[100*sign,55,-8],[102*sign,41,-19]],2.4,0x201920);
-            wire([[79*sign,117,60],[81*sign,114,56]],2.7,0xb99863);
+            wire(rim,2.25,0x211b1f);
+            wire([[77*sign,117,47],[85*sign,104,36],[93*sign,83,17],[98*sign,60,-4],[98*sign,37,-22]],2.2,0x201920);
+            wire([[79*sign,113,44],[81*sign,110,41]],2.4,0xc19f6f);
           }
           q=7;
         }
@@ -32034,7 +32300,7 @@ varying vec3 softUV;
           }
         }
         if(!isMasha)for(const side of [-1,1]){section(side,true);section(side,false)}
-        if(e)for(const side of [-1,1]){
+        if(e&&!isMasha)for(const side of [-1,1]){
           // Broken wisps below the part soften the contact with the forehead.
           for(let k=0;k<32;k++){
             const u=rng(),a1=rng(),sweep=rng()-.5;
@@ -32051,7 +32317,7 @@ varying vec3 softUV;
               [side*(66+13*a1),-101,74+8*a1],
               [side*(57+17*a1),-144,96+12*a1]
             ];
-            const radius=.12+.21*rng(),light=.63+.42*rng(),maxV=2.75+rng()*(isMasha?4.7:6.21);
+            const radius=.12+.21*rng(),light=.63+.42*rng(),maxV=2.75+rng()*6.21;
             if(side<0){
               path[0][1]-=4;path[0][2]+=4;
               path[1][1]-=3+3*u;path[1][2]+=2;
@@ -52535,6 +52801,7 @@ uniform sampler2D pic,dep,blur1,blur2,blur3;
 uniform vec2 pixel,clipZ;
 uniform vec3 wick,firePos;
 uniform vec2 lensProfile;
+uniform float portraitLight;
 uniform float grade;
 uniform float focus,aperture,expo,phase,slope;
 uniform mat4 invProj,camWorld,viewProjection;
@@ -53005,6 +53272,17 @@ void main(){
  #ifdef MOSCOW_FLOOR
  if(partyClock.x>0.)col=afterHours(col,w,mat3(camWorld)*n,ray);
  #endif
+ // Separate the speaker from the office with soft bounce at the focal
+ // distance. Use scene depth so glass, hair and chairs keep their contours.
+ if(portraitLight>.5){
+   float gap=(z-focus)/max(.63,focus);
+   float subject=1.-smoothstep(.12,.48,abs(gap));
+   float behind=smoothstep(.15,1.05,gap);
+   float y=dot(col,vec3(.23,.66,.11));
+   float mid=smoothstep(.009,.15,y)*(1.-smoothstep(.32,.83,y));
+   col*=vec3(1.)-vec3(.147,.121,.098)*behind*(1.-smoothstep(.51,1.21,y));
+   col+=subject*(col*vec3(.094,.073,.056)*mid+vec3(.008,.006,.005)*mid);
+ }
  float l=dot(col,vec3(.23,.66,.11));
  col=mix(vec3(l),col,.972);
  // Neutral midtones on skin, blue ambient in the shadows, warm practicals.
@@ -53135,6 +53413,7 @@ void main(){
           dep: N(g.depthTexture),
           contactMap:N(null),
           lensProfile:N(new Bt(1,1)),
+          portraitLight:N(0),
           blur1: N(J.texture),
           blur2: N(S.texture),
           blur3: N(Q.texture),
@@ -53300,7 +53579,8 @@ void main(){
                                     : ne === "win"
                                       ? 2.4
                                       : 1.25) * Math.min(1, y / 850)),
-          q.lensProfile.value.set(.86,1),
+          q.portraitLight.value = ne === "chat" ? 1 : 0,
+          q.lensProfile.value.set(.86,ne === "chat" ? 1.23 : 1),
           t.userData.gymLens && (
             q.lensProfile.value.set(.26,1),
             q.focus.value=t.userData.gymFocus,
@@ -74947,7 +75227,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
                 : k < 500
                   ? 1.12
                   : 0.904
-              : (z.id===6||z.id===24)&&z.mskCrew ? (A?1.31:k<510?1.06:.81)+.29*(z.receiving||0) : (A ? 1.49 : k < 510 ? 1.26 : 1.025) + 0.244 * (z.receiving || 0) + (z.kind === "pool" ? 0.14 : 0),
+              : (z.id===6||z.id===24)&&z.mskCrew ? (A?(z.id===24?1.12:1.31):k<510?1.06:.81)+.29*(z.receiving||0) : (A ? 1.49 : k < 510 ? 1.26 : 1.025) + 0.244 * (z.receiving || 0) + (z.kind === "pool" ? 0.14 : 0),
           Le = z.x + ei(Ve) * ve,
           tt = z.z + F0(Ve) * ve;
         t.clearViewOffset(), (t.aspect = M / k), t.position.set(Le, Wg, tt);
