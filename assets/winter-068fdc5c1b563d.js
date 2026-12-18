@@ -4,7 +4,7 @@ window.iskraWinter=function({T,scene}){
   let seed=91031;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const court=window.iskraGarden.court({T,scene});
-  scene.background=new T.Color(0x15244a);scene.fog=new T.Fog(0x394f80,19,77);
+  scene.background=new T.Color(0x15244a);scene.fog=new T.Fog(0x51577f,19,87);
   const moon=new T.DirectionalLight(0xffead5,2.1);
   moon.position.set(-8,14,9);
   scene.add(moon,new T.HemisphereLight(0xd0e6ff,0xd3c2db,1.66));
@@ -42,14 +42,6 @@ window.iskraWinter=function({T,scene}){
     add(shaft,mat,c,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2,r,hypot(dx,dy,dz),r,Math.atan2(dx,dz),Math.atan2(hypot(dx,dz),dy));
   };
   const navy=0x233349,brass=0xb5804c,frost=0xd6e5f6;
-  function sign(text,x,y,z,w,h,rot=0){
-    const map=texture(1024,176,(g,W,H)=>{
-      g.fillStyle='#18273b';g.fillRect(0,0,W,H);
-      g.fillStyle='#ffdf90';g.font='800 95px Onest, Arial';g.textAlign='center';g.fillText(text,W/2,123,W-60);
-      g.fillRect(0,H-6,W,6);
-    });
-    mesh(new T.PlaneGeometry(w,h),basic({map}),x,y,z,rot);
-  }
   const glowMap=texture(96,96,g=>{
     const f=g.createRadialGradient(48,48,0,48,48,48);
     for(const [x,a] of [[0,1],[.12,.62],[.32,.22],[.6,.062],[1,0]])f.addColorStop(x,'rgba(255,195,102,'+a+')');
@@ -71,25 +63,15 @@ window.iskraWinter=function({T,scene}){
     const a=rand()*tau,r=rand()*.082+.023;
     add(bulb,stars,i%3?0xb1ccea:0xffe6bc,sin(a)*81,rand()*54,cos(a)*81,r,r,r);
   }
-  add(ball,stars,0xffefcf,26,27,-73,3.8,3.8,3.8);
-  const skyline=[];
-  for(let i=0;i<4;i++){
-    const map=texture(256,512,(g,w,h)=>{
-      g.fillStyle=['#121e34','#293959','#253045','#273355'][i];g.fillRect(0,0,w,h);
-      for(let j=0;j<20;j++)for(let k=0;k<8;k++){
-        g.fillStyle=rand()<.4?['#97aed2','#ffd58a','#dfbb97','#6c89a5'][Math.floor(rand()*4)]:'#304360';
-        g.fillRect(k*32+4,j*26+2,23,15);
-      }
-    });
-    skyline.push(basic({map}));
-  }
-  for(let i=0;i<45;i++){
-    const a=i/45*tau,r=36+rand()*22,w=5+rand()*7,h=6+rand()*19;
-    const x=r*sin(a),z=r*cos(a);
-    add(box,skyline[i%4],0xffffff,x,h/2-1,z,w,h,6,a);
-    beam(x,h-1,z,w+.14,.3,6.17,0x93acc6,a);
-    if(i%4===0)orb(x,h-.63,z,.11,0xfe6469);
-  }
+  add(ball,stars,0xffefcf,12,25,-73,3.5,3.5,3.5);
+  // The same district as the lobby, seen across the garden from street level.
+  const district=new T.Group();
+  window.iskraDistrict(T,district,1,false,true);
+  district.scale.set(1.94,.72,1.47);
+  district.rotation.y=.194;
+  district.position.x=2.75;
+  district.traverse(o=>{if(o.isMesh)o.material.fog=true});
+  scene.add(district);
   // The paths, ambient occlusion, pools from lanterns and traces in the snow
   // share a single texture projected onto the ground in garden coordinates.
   let ink;
@@ -238,12 +220,48 @@ window.iskraWinter=function({T,scene}){
   }
   spruce(-12.42,-.45,5.65,true);spruce(13.4,0,4.73,true);
   spruce(1.7,17.26,6.1,true);spruce(-3.78,17.43,4.6);
+  // Two uneven rows of distant firs hide the street beyond the snow bank.
+  // A simpler silhouette keeps the number of triangles low in the match.
+  const tip=new T.CylinderGeometry(.02,1,1,10);
+  for(let row=0;row<2;row++)for(let i=-9;i<=9;i++){
+    const x=i*2.35+rand()*2,z=-23-rand()*3-row*7;
+    const h=2.6+rand()*3.25+row*1.35;
+    const snow=row?0x7183a5:0x96aacc;
+    add(ball,lit,snow,x,.03,z,3.8,.78,3.5);
+    for(let n=0;n<6;n++){
+      const w=h*(.26-.034*n),y=h*(.245+.119*n),length=h*(.43-.024*n);
+      add(tip,lit,navy,x,y,z,w,length,w,.22*n);
+      add(tip,lit,snow,x,y+length*.123,z,w*.955,length*.83,w*.955,.23*n);
+    }
+  }
   // A lit conservatory spans the north end of the promenade. The curved
   // glass roof and steel ribs share the same circular cross section.
   const cz=-16.76;
-  beam(0,.026,cz,11.86,.049,4.68,0x826856);
-  beam(0,2.08,cz-2.32,11.95,4.12,.16,0x664029);
-  beam(0,2.08,cz-2.21,11.53,3.91,.07,0xf5ae68,0,emissive);
+  beam(0,.026,cz,11.86,.049,4.68,0x604535);
+  for(let i=0;i<38;i++)beam(i*.31-5.73,.052,cz,.304,.015,4.63,i%3?0x93634b:0x83533a);
+  const back=texture(768,448,(g,w,h)=>{
+    const haze=g.createLinearGradient(0,0,0,h);
+    for(const [at,color] of [[0,'#2f4360'],[.3,'#816067'],[.5,'#b07556'],[.72,'#e6a467'],[1,'#674050']])haze.addColorStop(at,color);
+    g.fillStyle=haze;g.fillRect(0,0,w,h);
+    for(let i=0;i<66;i++){
+      const x=rand()*w,y=h*(.36+rand()*.56),r=rand()*28;
+      g.fillStyle=i%2?'#38344470':'#44334d52';
+      g.fillRect(x-1,y,2,h-y);
+      for(let j=0;j<7;j++){
+        const a=tau*j/7;
+        g.beginPath();g.ellipse(x+r*.75*cos(a),y+r*.6*sin(a),r,r*.28,a,0,tau);g.fill();
+      }
+    }
+    for(let i=1;i<8;i+=2){
+      const x=w*i/8,y=h*.49;
+      const light=g.createRadialGradient(x,y,0,x,y,124);
+      light.addColorStop(0,'#ffdea5c4');light.addColorStop(1,'#ffa04a00');
+      g.fillStyle=light;g.fillRect(x-124,y-124,248,248);
+    }
+    g.globalCompositeOperation='destination-in';
+    g.beginPath();g.ellipse(w/2,h*.455,w/2,h*.455,0,PI,tau);g.lineTo(w,h);g.lineTo(0,h);g.closePath();g.fillStyle='white';g.fill();
+  });
+  mesh(new T.PlaneGeometry(12,6.81),basic({map:back,alphaTest:.47,side:T.DoubleSide}),0,3.405,cz-2.32);
   block(0,cz-2.24,6,.16);
   for(const s of [-1,1]){
     beam(s*5.96,1.85,cz,.095,3.75,4.68,0xace0fb,0,pane);
@@ -258,7 +276,7 @@ window.iskraWinter=function({T,scene}){
       const len=hypot(X(b)-X(a),Y(b)-Y(a));
       add(box,pane,0x99dffa,(X(a)+X(b))*.5,(Y(a)+Y(b))*.5,cz,len,.052,4.62,0,0,angle);
       beam(X(b),3.7+(Y(b)-3.7)*.5,cz+2.3,.052,Y(b)-3.7,.074,navy);
-      beam(X(b)*.98,3.73+(Y(b)-3.7)*.5,cz-2.31,len+.15,Y(b)-3.7,.05,0xca8853,0,emissive);
+      cable(X(a),Y(a)+.045,cz+2.32,X(b),Y(b)+.045,cz+2.32,.049,frost);
     }
     for(const a of [-1,1]){
       const z=cz+a*2.3;
@@ -272,7 +290,10 @@ window.iskraWinter=function({T,scene}){
       const z=cz-.88+rand()*.8;
       block(x*s,z,.56,.58);
       add(shaft,lit,0xa0704b,x*s,.37,z,.53,.78,.53);
-      beam(x*s,2.79,cz+.77,.17,.69,.17,0xffebbd,0,emissive);
+      const drop=3.71+3.1*Math.sqrt(1-(x/6)**2);
+      cable(x*s,3.12,cz+.77,x*s,drop,cz+.77,.015,navy);
+      add(shaft,lit,brass,x*s,3.145,cz+.77,.126,.091,.126);
+      add(shaft,emissive,0xffebbd,x*s,2.79,cz+.77,.099,.65,.099);
       halo(x*s,2.75,cz+.86,1.67);
       for(let i=0;i<16;i++){
         const a=i*2.4,h=.68+rand()*1.58,r=.4+rand()*.45;
@@ -282,7 +303,6 @@ window.iskraWinter=function({T,scene}){
     }
     lantern(s*2.2,-13.93);
   }
-  sign('ЗИМНИЙ САД',0,3.76,cz+2.5,4.28,.72);
   for(let i=0;i<10;i++)pool(rand()*10-5,cz+1.8,2.6,3.9,'#ffb3679e');
   lights(-5.88,cz+2.45,5.88,cz+2.45,3.58,.64,28);
   const lamp=new T.PointLight(0xffca71,17,7,2);lamp.position.set(0,3,cz);scene.add(lamp);
@@ -330,7 +350,8 @@ window.iskraWinter=function({T,scene}){
     beam(-8+1.13*s,.018,17.9,.05,.028,1.41,0xffeca3,0,emissive);
     lantern(-8+s*2.53,18.55);
   }
-  sign('В ОФИС',-8,3.12,18.14,2.52,.435,PI);
+  const officeWay=texture(640,192,(g,w,h)=>window.iskraWayfinding(g,w,h,'В ОФИС'));
+  mesh(new T.PlaneGeometry(1.38,.414),basic({map:officeWay,alphaTest:.4}),-8,3.12,18.14,PI);
   pool(-8,19.82,3.73,5.8,'#ffca73f0');
   for(let i=0;i<81000;i++){
     const x=rand()*48-24,z=rand()*48-24;
@@ -345,17 +366,24 @@ window.iskraWinter=function({T,scene}){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flakes=new T.InstancedMesh(bulb,basic({color:0xdae6fa,transparent:true,opacity:.8,depthWrite:false}),reduced?150:740);
   scene.add(flakes);
+  // Keep the sightline between the match camera and the ball clear. The
+  // same flakes continue to fall in the garden when the near glass is hidden.
   const snow=Array.from({length:flakes.count},()=>[rand()*40-20,rand()*13,rand()*40-20,rand()*.018+.008]);
+  let lastMatch;
   function tick(t){
     entrance.rotation.y=reduced?.55:t*.18;
-    if(reduced&&flakes.userData.still)return;
+    const match=!court.rear.visible;
+    if(reduced&&match===lastMatch)return;
+    lastMatch=match;
+    let visible=0;
     for(let i=0;i<snow.length;i++){
       const [x,y,z,r]=snow[i];
+      if(match&&z>-10&&Math.abs(x)<6)continue;
       tmp.rotation.set(0,0,0);tmp.scale.setScalar(r);
       tmp.position.set(x+sin(i+t*.53)*.48,(y+13-(t*(.33+r*24))%13)%13,z+.33*sin(t*.4+i*4));
-      tmp.updateMatrix();flakes.setMatrixAt(i,tmp.matrix);
+      tmp.updateMatrix();flakes.setMatrixAt(visible++,tmp.matrix);
     }
-    flakes.instanceMatrix.needsUpdate=true;flakes.userData.still=true;
+    flakes.count=visible;flakes.instanceMatrix.needsUpdate=true;
   }
   return {court,spots,walls,spawn:[-8,14.55,.14],bounds:[-19,19,-18.7,19.48],tick};
 };

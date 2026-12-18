@@ -1,6 +1,6 @@
 // Neighbouring buildings share one atlas and one draw call. A window is
 // actual glazing: the same roof is visible round the corner of the room.
-window.iskraDistrict = (T, scene, floor, river=false) => {
+window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
   let seed=river ? 92341 : 7526;
   const rand=()=> (seed=seed*16807%2147483647)/2147483647;
   const choose=a=>a[Math.floor(rand()*a.length)];
@@ -101,7 +101,14 @@ window.iskraDistrict = (T, scene, floor, river=false) => {
       if(k%3!==0)tower(sign*(18+rand()*2),k*7,4.7+rand(),5.3,h,false);
       tower(sign*(33+rand()*4),k*8,6.1,5.6,h+(river?1:k%2?4:2),true);
     }
-    if(!river||sign>0)for(let k=-3;k<=3;k++){
+    if(garden&&sign<0){
+      // Lower, staggered blocks leave a pocket of sky above the conservatory.
+      for(let k=-6;k<=6;k++){
+        const x=k*4.44+rand(),h=2+Math.floor(rand()*3);
+        tower(x,-31-rand()*6,3+rand(),3,h,false);
+        if(Math.abs(x)>3)tower(x+1.6,-40-rand()*6,3+rand(),4,h+1+Math.floor(rand()*2),true);
+      }
+    }else if(!river||sign>0)for(let k=-3;k<=3;k++){
       if(k%2)tower(k*8,sign*32,6,5,high?13:river?3:4,false);
       tower(k*8+1,sign*41,6.7,6,(high?12:river?2:5)+Math.floor(rand()*5),true);
     }

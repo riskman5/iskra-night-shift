@@ -3735,7 +3735,50 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <script src="./assets/training-a5510769674750.js"></script>
 <script src="./assets/sre-40f2193417d917.js"></script>
 <script src="./assets/lift-192ffa51da829f.js"></script>
-<script src="./assets/district-e3643be4f86902.js"></script>
+<script src="./assets/district-98e65b22d8b07e.js"></script>
+<script>
+// Projecting light boxes at the doors and enamel floor markers on the columns.
+window.iskraWayfinding=function(ctx,w,h,caption){
+  const radius=h*.46;
+  ctx.save();
+  function shell(y,fill){
+    ctx.beginPath();
+    ctx.arc(radius,radius+y,radius,Math.PI*.5,Math.PI*1.5);
+    ctx.arc(w-radius,radius+y,radius,-Math.PI*.5,Math.PI*.5);
+    ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  }
+  shell(h*.073,'#080a10');
+  shell(0,'#1c1d23');
+  const glass=ctx.createLinearGradient(0,0,0,h);
+  glass.addColorStop(0,'#ffffff');glass.addColorStop(.82,'#f3f2ea');glass.addColorStop(1,'#d7dae3');
+  ctx.translate(w*.5,radius);ctx.scale(1-h*.092/w,.9);
+  ctx.save();ctx.translate(-w*.5,-radius);shell(0,glass);ctx.restore();
+  if(!caption){ctx.restore();return}
+  ctx.fillStyle='#14151b';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+  const arrow=caption.match(/[←→↑↗]/);
+  if(arrow){
+    const side=arrow.index===0?-1:1;
+    ctx.save();ctx.translate(side*(w*.5-h*.515),0);ctx.scale(h,h);
+    ctx.rotate({'←':Math.PI,'→':0,'↑':-Math.PI/2,'↗':-Math.PI/4}[arrow[0]]);
+    ctx.beginPath();ctx.moveTo(-.21,0);ctx.lineTo(.18,0);ctx.moveTo(.01,-.18);ctx.lineTo(.19,0);ctx.lineTo(.01,.18);
+    ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.066;ctx.lineCap=ctx.lineJoin='round';ctx.stroke();ctx.restore();
+    ctx.translate(-side*h*.31,0);w-=h*.7;caption=caption.replace(arrow[0],'').trim();
+  }
+  const short=caption.length<=2;
+  const size=short ? .46 : .49;
+  ctx.font=(short?'580 ':'460 ')+size*h+'px Unbounded,Onest,Arial';
+  const metrics=ctx.measureText(caption),scale=Math.min(1,(w-h*(short ? .24 : .57))/metrics.width);
+  ctx.scale(scale,Math.min(1,scale*1.12));ctx.fillText(caption,0,metrics.actualBoundingBoxAscent*.5);
+  ctx.restore();
+};
+window.iskraDirections=function(ctx,w,h,left,right,split=.5){
+  const gap=h*.088;
+  window.iskraWayfinding(ctx,w*split-gap/2,h,left);
+  ctx.save();ctx.translate(w*split+gap/2,0);
+  window.iskraWayfinding(ctx,w*(1-split)-gap/2,h,right);
+  ctx.restore();
+};
+</script>
 <script src="./assets/floors-ba0e2ec7027c2b.js"></script>
 </head><body>
 <script>
@@ -5519,7 +5562,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-eeaa24c4fa762e.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-bc0554d5bb4bda.js';
  document.head.append(startLink);
 }
 
@@ -10579,12 +10622,12 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-eeaa24c4fa762e.js',bytes:4856626};
- window.iskraNikitaPortrait='./assets/nikita-5e4a30105533fa.webp';
+ const engine={url:'./assets/iskra-bc0554d5bb4bda.js',bytes:4853971};
+ window.iskraNikitaPortrait='./assets/nikita-a80465246a0be4.webp';
  window.iskraNikitaTone='./assets/nikita-tone-402b523aea9f46.webp';
  window.iskraFloorFiles={
-   promenade:'./assets/promenade-e4213a13d91ee6.js',winter:'./assets/winter-b69faceee2321f.js',
-   drift:['./assets/nikita-9114c583a54932.js','./assets/drift-15d3a20b09f66a.js'],garden:['./assets/garden-941edc0ae2facf.js'],
+   promenade:'./assets/promenade-13822f18e1b55c.js',winter:'./assets/winter-068fdc5c1b563d.js',
+   drift:['./assets/nikita-3d21ba4c44242e.js','./assets/drift-98bb4797458d3b.js'],garden:['./assets/garden-55a28f8783a348.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',

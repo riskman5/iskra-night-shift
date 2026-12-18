@@ -23838,9 +23838,12 @@ void main() {
     };
     // Both office floors use this same Three.js build. A standalone visit
     // stops here, before the main campaign, its listeners and saves start.
+    // Both the airport traffic and the standalone garage use this car geometry.
+    var { sin: kS, cos: MS, PI: bI } = Math;
     window.iskraInteriorKit = {
       T:{BoxGeometry:ht,CylinderGeometry:ft,SphereGeometry:Xt,PlaneGeometry:_e,TorusGeometry:gi,
         Scene:L0,Group:It,Color:ze,PerspectiveCamera:d0,Mesh:Ce,MeshStandardMaterial:nt,
+        ShaderMaterial:yi,trafficCar:HT,trafficPlates:BT,
         MeshLambertMaterial:S6,MeshBasicMaterial:Xe,CanvasTexture:Gt,HemisphereLight:X0,
         DirectionalLight:Oi,PointLight:l0,Fog:Jf,WebGLRenderer:H5,InstancedMesh:Ti,
         BufferGeometry:yt,Float32BufferAttribute:gt,mergeGeometries:Nt,Object3D:qi,Vector3:je,Matrix4:ri,DoubleSide:2,SRGBColorSpace:"srgb"},
@@ -37638,8 +37641,7 @@ void main(){
       }
       return { open: ce, key: Y, tick: ne };
     }
-    var { sin: kS, cos: MS, PI: bI } = Math,
-      qS = [
+    var qS = [
         [5932719, 14213357, 9185587, 2963024, 9145233, 12425848],
         [12893102, 2436933, 11814958, 12247548, 4806530, 8728651],
         [15329252, 5278662, 15721675, 11160377, 10070980, 15658732],
@@ -40976,19 +40978,14 @@ void main(){
       return c.position.set(t, l, n), (c.rotation.y = s), i.add(c), c;
     }
     function aQ(i, e) {
-      return d4(768, 154, (t, l, n) => {
-        let r = t.createLinearGradient(0, 0, l, n);
-        if (
-          (r.addColorStop(0, "#322f31"),
-          r.addColorStop(1, "#161619"),
-          (t.fillStyle = r),
-          t.fillRect(0, 0, l, n),
-          t.translate(80, 77),
-          (t.lineWidth = 8),
-          (t.strokeStyle = t.fillStyle = "#ffdb47"),
-          (t.lineJoin = t.lineCap = "round"),
-          e === "music")
-        ) {
+      return d4(e==="coffee"?936:768,154,(t,l,n)=>{
+        window.iskraWayfinding(t,n,n,"");
+        t.save();t.translate(n+10,0);
+        window.iskraWayfinding(t,l-n-10,n,i);
+        t.restore();t.translate(n/2,n*.46);t.scale(.87,.87);
+        t.lineWidth=7;t.strokeStyle=t.fillStyle="#15161c";
+        t.lineJoin=t.lineCap="round";
+        if(e==="music"){
           t.stroke(new Path2D("M-22 24V-29L33-40V13M-22-13L33-24"));
           for (let a of [
             [-34, 27],
@@ -41005,7 +41002,6 @@ void main(){
                   "M-39-9H24V4Q24 32-7 32Q-39 32-39 4ZM24-6H34Q58 9 22 16M-43 43H36M-21-23C-32-35-11-33-20-45M2-23C-9-34 12-33 3-45",
                 ),
               );
-        t.translate(-80, -77), Hs(t, i, 430, 82, i.length > 8 ? 83 : 96, "#fff3de", 570, "center", 730);
       });
     }
     function LT() {
@@ -41077,17 +41073,9 @@ void main(){
         { box: l, finish: n } = Z4(t, e),
         { alloy: r, grain: a, light: s } = e;
       l(0, 1.778, 0.556, 2.608, 3.556, 0.094, Tn), l(0, 3.343, 2.303, 2.611, 0.44, 3.407, Tn);
-      let c = d4(768, 176, (f, Z, $) => {
-        (f.fillStyle = "#171719"),
-          f.fillRect(0, 0, Z, $),
-          Hs(f, "←", 75, 96, 108, "#ffdc49", 112, "center"),
-          Hs(f, "Лифт", 163, 92, 63, "#fff4e3", 372),
-          Hs(f, "Кофе", 604, 92, 63, "#fff4e3", 372, "right"),
-          Hs(f, "→", 706, 96, 108, "#ffdc49", 112, "center"),
-          (f.fillStyle = "#786954"),
-          f.fillRect(382, 41, 3, 93);
-      });
       for (let f of [-1, 1]) {
+        const c=d4(1024,152,(ctx,w,h)=>window.iskraDirections(ctx,w,h,
+          f<0?"← КОФЕ":"← ЛИФТ",f<0?"ЛИФТ →":"КОФЕ →"));
         l(f * 1.249, 1.774, 2.341, 0.127, 3.55, 3.727, rQ), l(f * 1.307, 0.091, 2.337, 0.059, 0.166, 3.735, Qs, r);
         for (let Z = 0; Z < 44; Z++) {
           let $ = 0.549 + Z * 0.0831;
@@ -41097,21 +41085,9 @@ void main(){
           l(f * 1.304, 1.787, Z, 0.094, 3.541, 0.062, Bn, r), l(f * 1.353, 1.811, Z, 0.005, 3.327, 0.018, S2, s);
         l(f * 1.317, 3.485, 2.334, 0.068, 0.129, 3.697, Qs, r),
           l(f * 1.341, 3.426, 2.334, 0.022, 0.013, 3.695, S2, s),
-          l(f * 1.344, 2.037, 2.41, 0.023, 0.324, 1.419, Bn, r),
-          R3(t, c, f * 1.357, 2.037, 2.41, 1.399, 0.302, f * Ir * 0.5);
+          R3(t,c,f*1.357,2.037,2.41,1.88,.28,f*Ir*.5).material.alphaTest=.4;
       }
-      let o = t.children[0];
-      (o.material.map = d4(768, 176, (f, Z, $) => {
-        (f.fillStyle = "#171719"),
-          f.fillRect(0, 0, Z, $),
-          Hs(f, "←", 75, 96, 108, "#ffdc49", 112, "center"),
-          Hs(f, "Кофе", 163, 92, 63, "#fff4e3", 372),
-          Hs(f, "Лифт", 604, 92, 63, "#fff4e3", 372, "right"),
-          Hs(f, "→", 706, 96, 108, "#ffdc49", 112, "center"),
-          (f.fillStyle = "#786954"),
-          f.fillRect(382, 41, 3, 93);
-      })),
-        n();
+      n();
     }
     function WI(i, e, t, l, n = 0) {
       i.cyl(e, t, l, 0.058, 0.021, 14325845, void 0, 0.062, 12), i.cyl(e, t + 0.011, l, 0.05, 0.004, 15841391, void 0, 0.058, 12);
@@ -41147,8 +41123,7 @@ void main(){
       for (let D = 0; D < 14; D++) n((D - 6.5) * 0.174, 1.665, 0.052, 0.168, 1.371, 0.013, D % 3 ? 4472901 : 5130314);
       n(0, 2.353, 0.26, 2.502, 0.066, 0.53, Qs, o),
         n(0, 2.311, 0.443, 2.374, 0.018, 0.063, 16772309, f),
-        n(0, 2.916, 0.487, 2.17, 0.462, 0.047, Bn, o, 0.012),
-        R3(t, aQ("КОФЕ-ПОИНТ", "coffee"), 0, 2.916, 0.513, 2.133, 0.424);
+        R3(t, aQ("КОФЕ-ПОИНТ", "coffee"), 0, 2.916, 0.513, 2.133, 0.351).material.alphaTest=.4;
       let m = d4(640, 91, (D, N, v) => {
         (D.fillStyle = "#ffdb47"), D.fillRect(0, 0, N, v), Hs(D, "БЕСПЛАТНО", N / 2, v / 2 + 3, 61, "#1c1815", 555, "center", 800);
       });
@@ -41311,8 +41286,7 @@ void main(){
             for (let J = 0; J < 9; J++) u.box(g * (0.732 + J * 0.054), 1.204, -0.019, 0.029, 2.392, 0.065, J % 3 ? u3 : 10316099, n);
         if (
           (u.box(0, 2.621, -0.054, 2.494, 0.479, 0.247, $ ? 3157302 : u3, n),
-          u.box(0, 2.613, 0.081, 1.892, 0.413, 0.035, Bn, l),
-          R3(j, aQ($ ? "МУЗЫКА" : "НОРКИ", $ ? "music" : "nook"), 0, 2.613, 0.104, 1.865, 0.38),
+          R3(j, aQ($ ? "МУЗЫКА" : "НОРКИ", $ ? "music" : "nook"), 0, 2.613, 0.104, 1.865, 0.38).material.alphaTest=.4,
           u.box(0, 0.022, 0.011, 1.368, 0.017, 0.226, Bn, l),
           $)
         ) {
@@ -49588,44 +49562,17 @@ atrium=position;`,
     function BK(i, e, t, l) {
       let { shell: n, bright: r, rough: a, item: s, plate: c, rod: o } = e,
         f = b3(488),
-        Z = Q4(1024, 256, (N) => {
-          (N.fillStyle = "#231f21"),
-            N.fillRect(0, 0, 1024, 256),
-            (N.font = "650 91px Onest, Arial"),
-            (N.fillStyle = "#fff6e5"),
-            N.fillText("Кофейня", 152, 164, 404),
-            N.fillText("Такси", 631, 164, 260),
-            (N.fillStyle = "#c2ae88"),
-            N.fillRect(588, 62, 3, 132),
-            (N.strokeStyle = "#ffdb58"),
-            (N.lineWidth = 13),
-            (N.lineJoin = N.lineCap = "round"),
-            N.stroke(new Path2D("M47 129H125M86 90L47 129L86 168M927 162L984 103H927M984 103V160"));
-        }),
+        Z = Q4(1280,148,N=>window.iskraDirections(N,1280,148,"← КОФЕЙНЯ","ТАКСИ ↗",.55)),
         $ = -3.69,
         m = 2.83,
         R = 2.083,
-        j = new Ce(new _e(2.268, 0.567), new Xe({ map: Z, color: new ze(1.51, 1.411, 1.196) }));
-      j.position.set($, m, R + 0.05),
-        i.add(j),
-        c(n, Td, $, m, R, 2.329, 0.608, 0.085),
-        c(r, zJ, $, m - 0.298, R + 0.036, 2.134, 0.009, 0.016, 0, 0, 1.19);
-      for (let N of [-0.89, 0.89]) o(n, VJ, $ + N, m + 0.3, R, $ + N, 4.09, R, 0.012);
-      let u = Q4(768, 192, (N) => {
-          (N.fillStyle = "#211f1d"),
-            N.fillRect(0, 0, 768, 192),
-            (N.strokeStyle = "#ffdb58"),
-            (N.lineWidth = 12),
-            (N.lineCap = N.lineJoin = "round"),
-            N.stroke(new Path2D("M84 135V56M47 93L84 56L121 93")),
-            (N.fillStyle = "#fff1df"),
-            (N.font = "630 82px Onest, Arial"),
-            N.fillText("К лифту", 158, 125),
-            (N.fillStyle = "#ffdb58"),
-            N.fillText(moscowOfficeFloor, 577, 125);
-        }),
-        d = new Ce(new _e(2.268, 0.567), new Xe({ map: u, color: new ze(1.45, 1.383, 1.203) }));
-      d.position.set($, m, R - 0.05), (d.rotation.y = Ml), i.add(d);
+        j = new Ce(new _e(2.87,.332),new Xe({map:Z,alphaTest:.4}));
+      j.position.set($,m,R+.023);i.add(j);
+      c(n,Td,$,m,R,2.66,.044,.042);
+      for (let N of [-.89,.89]) o(n,VJ,$+N,m+.12,R,$+N,4.09,R,.012);
+      let u = Q4(1280,148,N=>window.iskraDirections(N,1280,148,"↑ К ЛИФТУ",moscowOfficeFloor+" ЭТАЖ",.45)),
+        d = new Ce(j.geometry,new Xe({map:u,alphaTest:.4}));
+      d.position.set($,m,R-.023);d.rotation.y=Ml;i.add(d);
       for (let [N, v, H, q] of [
         [-6.24, 4.672, 3.912, -12.144],
         [-10.913, 3.986, 3.523, -6.254],
@@ -57724,14 +57671,11 @@ pierPos=position;`,
           qe.push(new ht(Ge, Pe === 0.914 ? 0.029 : 0.067, 0.045).translate(Ge * 0.5, Pe, 0).rotateY(Ee));
       }
       Je.add(new Ce(Nt(qe), t.graphite));
-      const winterWay = X(1024,180,ctx=>{
-        ctx.fillStyle="#151f31";ctx.fillRect(0,0,1024,180);
-        ctx.fillStyle="#ffde6e";ctx.fillRect(0,174,1024,6);
-        ctx.font="800 94px Onest,Arial";ctx.textAlign="center";
-        ctx.fillText("ЗИМНИЙ САД",512,125,920);
-      });
-      T(new _e(2.4,.422),new Xe({map:winterWay}),Ae,3.122,Qe+Ge+.051);
+      const winterWay = X(1024,192,ctx=>window.iskraWayfinding(ctx,1024,192,"ЗИМНИЙ САД"));
+      T(new _e(1.93,.362),new Xe({map:winterWay,alphaTest:.4}),Ae,2.573,Qe+Ge+.064);
       for(const side of [-1,1]){
+        E(A,Ae+side*.63,2.824,Qe+Ge+.028,.035,.23,.045,j);
+        E(A,Ae+side*.63,2.908,Qe+Ge-.088,.035,.041,.26,j);
         E(p,Ae+side*1.13,.024,Qe+1.93,.038,.007,1.36,0xffd989);
         E(A,Ae+side*1.16,.02,Qe+1.93,.092,.03,1.41,j);
       }
@@ -58033,18 +57977,9 @@ pierPos=position;`,
           Ee = [],
           it = (lt, Mt, Ot, di, xt, zt, Li, Hi, H0 = 0, ul = 0, D0 = 0) => E(lt, Mt, 6.12 + Ot, di, xt, zt, Li, Hi, H0, ul, D0),
           Vt = (lt, Mt, Ot, di, xt = !1) => Ee.push({ x: lt - Ot / 2, z: Mt - di / 2, r: lt + Ot / 2, b: Mt + di / 2, tall: xt }),
-          ii = (lt, Mt, Ot, di, xt, zt, Li, Hi, H0, ul = "700 66px Unbounded", D0 = !1) => {
-            let Se = X(1024, D0 ? 512 : 128, (We, ct, Zt) => {
-                (We.fillStyle = Hi),
-                  We.fillRect(0, 0, ct, Zt),
-                  (We.fillStyle = H0),
-                  (We.font = ul),
-                  (We.textAlign = "center"),
-                  (We.textBaseline = "middle"),
-                  We.fillText(lt, ct / 2, Zt / 2, ct * 0.92);
-              }),
-              Te = T(new _e(xt, zt), new Xe({ map: Se }), Mt, 6.12 + Ot, di, Li);
-            Te.renderOrder = 1;
+          vinylSign = (label,x,y,z,width,height) => {
+            const map=X(1024,Math.round(1024*height/width),(ctx,w,h)=>window.iskraWayfinding(ctx,w,h,label));
+            T(new _e(width,height),new Xe({map,alphaTest:.4}),x,6.12+y,z).renderOrder=1;
           },
           ut = (() => {
             let lt = 274;
@@ -58076,9 +58011,12 @@ pierPos=position;`,
         for (let lt of [6.14, 8.35]) it(re, lt, 0.54, 6.785, 0.035, 1.11, 0.035, J), it(ne, lt, 1.139, 6.785, 0.065, 0.065, 0.065, g);
         it(C, 10.17, -2.56, 0, 3.45, 1.07, 2.09, 11237713),
           it(C, 7.26, -2.53, -1.052, 2.16, 0.99, 0.105, 7684135),
-          ii("2  /  ВИНИЛОВАЯ   →", 7.232, -2.43, -0.987, 1.792, 0.277, 0, "#281b19", "#ffdc8a", "650 82px Onest"),
-          E(A, 2.291, 0.601, 1.293, 2.411, 0.441, 0.079, g),
-          ii("ВИНИЛОВАЯ   ·   2 ЭТАЖ   →", 2.291, 0.601 - 6.12, 1.345, 2.319, 0.366, 0, "#211716", "#ffde90", "800 79px Onest");
+          vinylSign("ВИНИЛОВАЯ  →",7.232,-2.43,-.987,1.66,.301),
+          vinylSign("ВИНИЛОВАЯ   2 ЭТАЖ  ↗",2.291,.851-6.12,1.345,2.319,.305);
+        for(const x of [1.57,3.012]){
+          E(A,x,.383,1.31,.037,.766,.04,g);
+          E(A,x,.014,1.31,.211,.028,.143,g);
+        }
         for (let lt = 0; lt < 133; lt++) {
           let Mt = -12.6 + lt * 0.19;
           it(C, Mt, 1.13, 12.766, 0.18, 2.24, 0.18, lt % 3 ? 9790529 : 7093806);
@@ -58174,8 +58112,7 @@ pierPos=position;`,
         }
         Vt(0, 7.589, 4.402, 1.561, !0), it(C, 0, 0.954, 7.024, 4.326, 1.91, 0.212, 6636595);
         for (let lt = 0; lt < 58; lt++) it(C, -2.095 + lt * 0.0735, 1.312, 7.155, 0.061, 1.202, 0.078, lt % 3 ? 8540471 : 11171671);
-        it(A, 0, 1.596, 7.209, 2.981, 0.452, 0.072, g),
-          ii("В И Н И Л О В А Я", 0, 1.599, 7.25, 2.921, 0.404, 0, "#2e1715", "#ffeeaf", "750 87px Unbounded"),
+        vinylSign("ВИНИЛОВАЯ",0,1.599,7.25,2.08,.41),
           it(p, 0, 1.897, 7.195, 4.314, 0.018, 0.019, 16764805),
           it(C, 0, 0.459, 7.79, 4.27, 0.767, 1.043, 12023107),
           it(A, 0, 0.828, 7.721, 4.32, 0.054, 1.206, g),

@@ -210,10 +210,10 @@ window.iskraGarden={court,open(opts={}){
     for(let i=0;i<200;i++)oval(W*random(),H*.26*random(),.7,.7,'#e3f6ffd4');
     // Warm office windows, cold edges and staggered rooflines beyond the garden.
     for(let layer=0;layer<2;layer++){
-      const size=H*(.011+.008*layer);
+      const size=H*(.006+.0025*layer);
       for(let x=-size*2;x<W;){
         const cols=3+Math.floor(random()*6),w=cols*size;
-        const y=H*(.025+random()*.185+.065*layer+.078*(1-abs(x-mid)/mid));
+        const y=top-H*(.05+random()*.094-.02*layer+.034*abs(x-mid)/mid);
         rect(x,y,w,H*.42,layer?'#213569':'#3e5283');
         rect(x,y,w,2,'#acccf6');
         rect(x+w*.14,y-size*.41,w*.3,size*.4,'#293969');
@@ -291,9 +291,6 @@ window.iskraGarden={court,open(opts={}){
       pine(X(d*7.7,10),Y(10)+.026*H,H*.4);
       pine(X(d*7.2,2),Y(2)+.052*H,H*.52);
     }
-    const s=min(H*.12,W*.132);
-    rect(mid-s*1.32,roof+.021*H,2.64*s,.046*H,'#202e4c');
-    text('ЗИМНИЙ САД',mid,roof+.045*H,min(.024*H,.291*s),'#fff1c1');
     // The snow stops at the glass. The playing area is brushed blue turf.
     const corners=[P(-5,0),P(-5,20),P(5,20),P(5,0)];
     poly(corners,grad(0,top,0,bottom,'#22478d','#2d80ba','#245aa0','#182e69'),'#daeaff',3*scale);

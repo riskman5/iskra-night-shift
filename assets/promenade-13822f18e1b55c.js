@@ -24,8 +24,8 @@ window.iskraPromenade=function(opts){
 #promenade .pNav{left:var(--edge);max-width:calc(100% - 96px)}
 #promenade .pNav:after{content:"";border:solid #ffd854;border-width:0 2px 2px 0;display:inline-block;width:7px;height:7px;transform:translateY(-3px) rotate(45deg);margin-left:14px}
 #promenade .pExit{width:45px;padding:0;right:max(15px,env(safe-area-inset-right));font-size:23px}
-#promenade .pPin{position:absolute;transform:translate(-50%,-100%);background:#121b30e8;white-space:nowrap;font-size:15px;pointer-events:auto}
-#promenade .pPin:after{content:"";position:absolute;bottom:-6px;left:calc(50% - 6px);width:12px;height:12px;transform:rotate(45deg);background:#151e30}
+#promenade .pPin{position:absolute;transform:translate(-50%,-100%);background:#151720ed;white-space:nowrap;border-radius:24px;font-size:15px;pointer-events:auto}
+#promenade .pPin:after{content:"";position:absolute;bottom:-8px;left:calc(50% - 7px);width:0;height:0;border:7px solid transparent;border-top:8px solid #ffdc52;border-bottom:0}
 #promenade .pAction,#promenade .pPrimary{background:#ffda50;color:#241907;border-color:#ffe586}
 #promenade .pAction{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:var(--foot);min-height:53px;max-width:56vw}
 #promenade .pHelp{position:absolute;text-shadow:0 1px 5px #010924,0 1px 2px #010924;left:var(--edge);bottom:var(--foot);font-size:14px;pointer-events:none}
@@ -322,7 +322,9 @@ window.iskraPromenade=function(opts){
     const label=near?s.label:garage?(s.id==='car'?'К машине':s.id==='lift'?'К лифту':'К Никите'):s.id==='exit'?'В офис':s.id==='court'||s.id==='east'?'К корту':s.label;
     const d=Math.ceil(dist(player,s));
     const text=near?label:label+'  ·  '+d+' м';
-    mark.set(s.x,s.y,s.z).project(camera);
+    // The parking route ends at the driver's door. Put the floating label over the car.
+    const anchor=s.anchor||s;
+    mark.set(anchor.x,s.y,anchor.z).project(camera);
     const on=mark.z<1&&Math.abs(mark.x)<.88&&mark.y>-.6&&mark.y<.59;
     pin.hidden=!on||!!near;
     if(!pin.hidden){
