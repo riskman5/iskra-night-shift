@@ -9,7 +9,7 @@ window.iskraCorridor = function (a) {
   const brass = 0xb69b69;
   const blue = 0x1833b0;
   const milk = 0xf1e8d5;
-  const steel = new T.MeshStandardMaterial({ color: 0xb3b4ad, roughness: 0.33, metalness: 0.32 });
+  const steel = new T.MeshStandardMaterial({ color: 0xc4c5c6, roughness: 0.29, metalness: 0.42 });
   const enamel = new T.MeshStandardMaterial({ color: 0x1534bb, roughness: 0.31, metalness: 0.09 });
   const warmLamp = new T.MeshBasicMaterial({ color: 0xffe6ae });
   const blueLamp = new T.MeshBasicMaterial({ color: 0x365cff });
@@ -52,13 +52,13 @@ window.iskraCorridor = function (a) {
       }
     }
   }
-  function finishSurfaces(){
+  function finishSurfaces(parent=a.scene){
     for(const [m,{points,tints,indices}] of parts){
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(points,3));
       if(tints.length)g.setAttribute('color',new T.Float32BufferAttribute(tints,3));
       g.setIndex(indices);g.computeVertexNormals();
-      a.scene.add(new T.Mesh(g,m));
+      parent.add(new T.Mesh(g,m));
     }
     parts.clear();
   }
@@ -213,7 +213,8 @@ window.iskraCorridor = function (a) {
     base.addColorStop(1, '#2b323641');
     g.fillStyle = base;
     g.fillRect(0, 0, 512, 128);
-  }, 0.40);
+  }, 0.34);
+  brushed.metalness=.29;
   const tiles = surface(512, 256, g => {
     const rand = noise(72);
     g.fillStyle = '#414955';
@@ -685,15 +686,16 @@ window.iskraCorridor = function (a) {
   sign(1.505, 0.69, 7.86, 1.17, 0.15, 'Выдача заказов', '#142c67', '#d2d0c7', towardAisle);
 
 
-  function takeaway(x,y,z,c) {
-    shadow(x,y,z,.10,.10,.42);
+  function takeaway(x,y,z,c,parent) {
+    const contact=shadow(x,y,z,.10,.10,.54);
     turn(clay,x,y,z,[[0,.049,c,.51],[.007,.056],[.16,.071],[.165,.073,pearl],
       [.17,.077,pearl],[.18,.076,pearl],[.184,.069,pearl],[.193,.064,pearl],[.195,.059,pearl],[.182,.054,pearl,.92],
       [.18,0,pearl,.9]],c);
     const ex=x>0?-1:1;
     const mark=panel(96,96,g=>whale(g,3,3,90,c===milk?'#3044bf':'#fff4d6'));
-    plane(x+.065*ex,y+.097,z,.064,.064,mark,ex*side);
-    ball(x+.058*ex,y+.194,z,.005,.002,.013,ink);
+    const logo=plane(x+.065*ex,y+.097,z,.064,.064,mark,ex*side);
+    const vent=ball(x+.058*ex,y+.194,z,.005,.002,.013,ink);
+    parent?.add(contact,logo,vent);
   }
   function saucer(x,y,z,r){
     turn(clay,x,y,z,[[0,.055],[.007,.082,r,.7],[.022,.146],[.028,.15],
@@ -767,7 +769,7 @@ window.iskraCorridor = function (a) {
     box(x,1.208+rand()*.026,z,.011,.197,.005,0xdfc79c).rotation.x=rand()*.29-.146;
   }
   for(let i=0;i<10;i++) box(1.843+i*.012,1.168,8.924,.011,.128,.169,pearl).rotation.z=i*.015-.09;
-  latte(1.765,9.52,blue,-1);latte(1.79,9.941,0x33404a,1);
+  latte(1.765,9.52,blue,-1);latte(1.79,10.047,0x33404a,1);
   pitcher(2.037,.968,9.22,.91);
   for(let i=0;i<6;i++)saucer(1.756,.971+.022*i,12.41,milk);
   leafPot(1.98,.97,12.59,.48);
@@ -1098,4 +1100,14 @@ window.iskraCorridor = function (a) {
     ball(1.945,1.103,z,.009,.009,.009,warmLamp);
   }
   finishSurfaces();
+  // Slide the lid, sleeve and contact shadow together along the worktop.
+  const cup=new T.Group();
+  cup.name='Стакан с собой';
+  takeaway(1.61,.969,9.815,blue,cup);
+  finishSurfaces(cup);
+  a.scene.add(cup);
+  return progress=>{
+    cup.visible=progress!=null;
+    if(cup.visible)cup.position.x=.486*(1-progress*progress*(3-2*progress));
+  };
 };

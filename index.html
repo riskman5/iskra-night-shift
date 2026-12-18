@@ -3599,6 +3599,11 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #chooser .officeMap #tpayMap{--shot:url("./assets/view-pay-lift5-5c074d6cca6fed.webp");background-position:center,right 47%;min-height:44px}
 #inside{max-height:calc(100dvh - 26px);overflow-y:auto}
 #inside,#inside *{touch-action:pan-y}
+@media(min-width:681px) and (min-height:741px){
+ #inside:has(#deck17){width:min(490px,50vw)}
+ #inside #deckswitch:has(#deck17){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #inside #deckswitch:has(#deck17) button{font-size:clamp(14px,1vw,17px);padding:7px;gap:8px}
+}
 @media(max-width:680px),(max-aspect-ratio:4/5){
  #inside #deckswitch:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  #inside #deckswitch button{min-width:0;overflow-wrap:anywhere}
@@ -3618,7 +3623,7 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #night25.bridge .n25Frame{--scene:url("./assets/drinkit-6d30f0c626a7c2.webp");--focus:68%}
 #night25.bridge [data-scene=studio] .n25Frame{--scene:url("./assets/studio-dff3fb866758a6.webp");--focus:80%}
 #night25.bridge .n25Pic{background-image:var(--scene);background-position:var(--focus) center}
-#night25.bridge .bridgeSlot:is(:focus-visible,:hover){background:#0356bc;outline:2px solid white;outline-offset:3px}
+#night25.bridge .bridgeSlot:is(:focus-visible,:hover){outline:2px solid white;outline-offset:3px}
 #night25.bridge .bridgePaper{position:absolute;inset:0 17% auto auto;height:auto;width:min(12vw,20vh);pointer-events:none;transform-origin:50% 0;filter:drop-shadow(0 6px 9px #3118019c)}
 @media(prefers-reduced-motion:no-preference){
  #night25.bridge .bridgePaper{animation:hangPaper 1.3s ease-in-out}
@@ -3654,14 +3659,40 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #night25 .bridgeSchedule li{flex:1;min-width:0;padding-top:.5em;border-top:3px solid #fff8}
 #night25 .bridgeSchedule li:first-child{color:var(--gold);border-color:currentColor}
 #night25 .bridgeSchedule b{display:block;margin-bottom:.14em;font-size:1.16em;white-space:nowrap}
-#night25.bridge .bridgeSlot{position:absolute;top:71%;left:71%;min-height:44px;cursor:pointer;touch-action:manipulation;transform:translate(-50%,-50%);padding:.3em 1.05em;border:2px solid #bce4ff;box-shadow:0 0 15px #1696ff,inset 0 0 12px #1678ff;background:#073779bd;border-radius:.42em;font-size:clamp(17px,1.6vw,26px);color:#fff;font-weight:700;letter-spacing:.1em}
+#night25.bridge .bridgeSlot{
+ position:absolute;top:clamp(73%,50% + 13vw,81%);left:71%;transform:translate(-50%,-50%) rotate(1.6deg);
+ height:clamp(13%,7.3vw,16%);min-height:44px;aspect-ratio:3;max-width:51vw;padding:0 0 0 .45em;
+ display:flex;align-items:center;justify-content:space-between;overflow:hidden;cursor:pointer;touch-action:manipulation;
+ border:2px solid #bce4ff;box-shadow:0 0 12px #1696ff,inset 0 0 8px #1678ff;
+ background:linear-gradient(112deg,#25395b,#0d1931 26%);border-radius:.32em;
+ font-size:clamp(16px,1.7vw,32px);color:white;font-weight:700;text-shadow:0 0 .5em #47abff
+}
+#night25 .cupTray{
+ width:75%;height:100%;display:flex;align-items:flex-end;justify-content:space-evenly;padding:0 2% 5%;
+ background:linear-gradient(#173c76,#0b152d 29%,#192e50 76%,#071228 79%,#5f8dd5 84%,#183978 92%,#090f23);
+ transform-origin:center 83%;box-shadow:inset 4px 2px 6px #03092180
+}
+#night25 .cupTray i,#floorReply.cupReady small:before{
+ content:"";display:block;width:21%;height:78%;border-radius:8% 8% 30% 30%;
+ clip-path:polygon(5% 0,95% 0,100% 12%,93% 15%,82% 100%,18% 100%,7% 15%,0 12%);
+ background:linear-gradient(#fffde6 4%,#e0dbd9 8%,#a3988e 13%,#0b1936 14%,transparent 23%),
+ radial-gradient(ellipse 21% 12% at 47% 54%,#fff5d5 80%,transparent 85%),
+ radial-gradient(ellipse 9% 7% at 65% 47%,#fff5d5 78%,transparent 85%),
+ linear-gradient(95deg,#071237,#365cd4 26%,#2444a8 62%,#091444);
+}
+#floorReply.cupReady small:before{display:inline-block;width:25px;height:36px;margin-right:.6em;vertical-align:middle}
+@media(prefers-reduced-motion:no-preference){
+ #night25 .fresh .cupTray i{animation:issueCups .84s cubic-bezier(.44,0,.24,1) both}
+ #floorReply.cupReady small:before{animation:issueCups .6s ease-out both}
+ @keyframes issueCups{from{transform:translateY(-13%) scale(.71);filter:brightness(.3)}to{transform:none;filter:none}}
+}
 @media(max-aspect-ratio:1/1){
  #night25.bridge .n25Frame{--focus:74%}
  #night25.bridge [data-scene=studio] .n25Frame{--focus:73%}
  #night25.bridge .n25Frame:before{content:"";position:absolute;inset:43% -8% -10%;background:var(--scene) var(--focus) bottom/auto 220%;filter:blur(18px)}
  #night25.bridge .n25Pic{height:min(75%,155vw);mask-image:linear-gradient(#000 78%,transparent)}
  #night25.bridge [data-scene=pickup] .n25Pic{height:min(65%,144vw)}
- #night25.bridge .bridgeSlot{top:70%;left:69%}
+ #night25.bridge .bridgeSlot{top:73%;left:68%}
  #night25.bridge .bridgePaper{right:12%;width:min(23vw,15vh)}
  #night25.bridge .sceneCaption{width:calc(100% - 2*var(--side));max-width:none}
  #night25.bridge .sceneCaption:before,#floors .sceneCaption:before{inset:-16vh 0 calc(-1 * var(--safeB)) calc(-1 * var(--side));width:100vw;--fade:linear-gradient(transparent,#000b 26%,#000 85%)}
@@ -3702,10 +3733,10 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <script defer src="./assets/sauna-172bf94bc62e30.js"></script>
 <script defer src="./assets/steam-pose-8cbd696758e39b.js"></script>
 <script src="./assets/training-a5510769674750.js"></script>
-<script src="./assets/sre-ea2bb21593019e.js"></script>
-<script src="./assets/lift-9118efa998a6cf.js"></script>
+<script src="./assets/sre-40f2193417d917.js"></script>
+<script src="./assets/lift-192ffa51da829f.js"></script>
 <script src="./assets/district-e3643be4f86902.js"></script>
-<script src="./assets/floors-7ee89d43db9e25.js"></script>
+<script src="./assets/floors-0a4648e50b71dd.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -3936,9 +3967,50 @@ function readOrder(value){
  const decoration=picked&&['star','plane'].includes(value.decoration)?value.decoration:'';
  return {drink:value.drink,payment:value.payment,picked,decoration};
 }
-window.iskraBridge={read:readOrder};
+window.iskraBridge={read:readOrder,unlock,effect};
 function unlock(){
  try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}
+}
+// Short, locally synthesised samples. Reuse the dialogue context even on direct floor visits.
+const samples={};
+let nextHoof=0;
+function effect(cue){
+ if(document.hidden)return;
+ if(!ac||ac.state==='suspended')unlock();
+ if(!ac||ac.state!=='running')return;
+ if(cue==='arrival'){play(784,.7,.066);play(587,.79,.055,.18);return}
+ const brew=cue==='brew';
+ if(!brew){
+  if(ac.currentTime<nextHoof)return;
+  nextHoof=ac.currentTime+.205;
+ }
+ if(!samples[cue]){
+  const rate=24000,len=brew?1.06:.18;
+  const buffer=ac.createBuffer(1,Math.round(len*rate),rate),out=buffer.getChannelData(0);
+  const pitch=cue==='wood'?286:cue==='steel'?782:485;
+  const {sin,exp,PI}=Math;
+  let low=0;
+  for(let i=0;i<out.length;i++){
+   const t=i/rate,w=t*2*PI,noise=Math.random()*2-1;
+   low+=.14*(noise-low);
+   if(brew){
+    // Pump spin-up, steam wand, then the short knock of the tray.
+    const pump=sin(93*w+.35*sin(12*w))*sin(PI*Math.min(1,t/.66));
+    const hiss=sin(PI*Math.max(0,Math.min(1,(t-.24)/.76)))**2;
+    const tap=Math.max(0,t-.84);
+    out[i]=.033*pump+hiss*(.054*noise+.15*low)+.09*sin(1760*tap)*exp(-45*tap);
+   }else{
+    const ring=cue==='steel'?24:cue==='wood'?52:38;
+    out[i]=Math.min(1,t*900)*(.094*sin(167*w)*exp(-33*t)+
+     .064*sin(pitch*w)*exp(-ring*t)+.087*noise*exp(-154*t));
+   }
+  }
+  samples[cue]=buffer;
+ }
+ const node=ac.createBufferSource();
+ node.buffer=samples[cue];
+ if(!brew)node.playbackRate.value=.95+Math.random()*.1;
+ node.connect(ac.destination);node.start();
 }
 function play(freq,secs=.42,vol=.07,when=0,vocal=false){
  if(!ac||document.hidden)return;
@@ -4101,9 +4173,11 @@ function open(opts={}){
   function pay(drink,payment){
    if(order)return;
    remember({drink,payment,picked:false,decoration:''});
-   tone(660,.3);tone(880,.4,.05,.16);pickup();
+   tone(660,.3);tone(880,.4,.05,.16);
+   if(sound)effect('brew');
+   pickup(true);
   }
-  function pickup(){
+  function pickup(fresh=false){
    const drink=drinks[order.drink],split=order.payment==='split';
    const paid=split?drink.price:4*drink.price;
    const panel=show('pickup',place,'Дринкит','Все четыре стаканчика готовы. Видишь синюю подсветку?');
@@ -4115,6 +4189,10 @@ function open(opts={}){
    });
    const slot=document.createElement('button');
    slot.type='button';slot.className='bridgeSlot';slot.textContent='04';
+   const tray=document.createElement('span');
+   tray.className='cupTray';tray.setAttribute('aria-hidden','true');
+   for(let i=0;i<4;i++)tray.append(document.createElement('i'));
+   slot.append(tray);slot.classList.toggle('fresh',fresh);
    slot.setAttribute('aria-label','Ячейка 4 · забрать заказ');
    slot.onclick=()=>collect.click();
    panel.frame.querySelector('.n25Pic').append(slot);
@@ -5197,6 +5275,10 @@ window.iskraLena={open,get won(){return info.won},get active(){return !!session}
  #title #buttons.shiftStart,#lightShift.liteTitle #lightActions{width:clamp(256px,45vw,314px)}
  #title #buttons.shiftStart :is(#duelHome,#homeMore),#lightShift.liteTitle #lightActions :is(#duelLite,#liteMore){font-size:14px}
 }
+#outingLoad{background:#101b32;color:#fff4db;border:1px solid #fff3;border-radius:20px;padding:24px;font:550 18px Onest,sans-serif}
+#outingLoad::backdrop{background:#020718be}
+#outingLoad span{display:block;margin-bottom:14px}
+#outingLoad button{background:transparent;color:#ffdb70;min-height:44px;border:0;padding:0 12px 0 0;font:inherit;cursor:pointer}
 dialog.modeLibrary{
  --edge:max(6vw,env(safe-area-inset-left),22px);width:100%;height:100%;
  position:fixed;inset:0;border:0;max-height:none;max-width:none;margin:0;
@@ -5225,7 +5307,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 }
 #homeLibrary section button span{display:inline}
 #homeLibrary section button svg{display:block;color:#ffdf8d;width:1.25em;height:1.25em}
-#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart,#driftStart,#gardenStart,#incidentStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 #homeLibrary #snowplay svg{stroke-width:1.4}
 #liteLibrary section button:before{content:"";display:block;width:6px;height:6px;border:solid #ffe39d;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:3px}
 #homeLibrary section button:is(:hover,:focus-visible),#liteLibrary section button:is(:hover,:focus-visible){color:#ffe086}
@@ -5426,8 +5508,9 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
   visibility();
 })();
 
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
-  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))return false;
+  if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
   try {return !!document.querySelector('#office').getContext('webgl2',
     {alpha:true,antialias:false,depth:true,stencil:false,powerPreference:'high-performance'});}
@@ -5436,7 +5519,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-4a9a399f24df54.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-ea617983690633.js';
  document.head.append(startLink);
 }
 
@@ -5489,8 +5572,11 @@ if(window.canPlay3D()){
     <button id="trip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.95 2.05c-1.04-1.04-2.63-.18-3.68.83L13.23 7.9 3.8 5.56 2 7.36l7.46 4.34-4.19 4.82-3.12-.26-1.27 1.27 4.56 2.04 2.03 4.47 1.27-1.27-.24-3.11 4.8-4.21L17.64 23l1.8-1.8-2.33-9.43 5-5.04c1.01-1.05.86-3.68-.16-4.68Z" fill="currentColor" stroke="none"/></svg>Свободный рейс</button>
     <button id="dutyStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>ИТ-дежурство</button>
     <button id="race"><svg><use href="#ram"/></svg>Турбо</button>
+    <button id="driftStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11q9-4 18 0M12 14v7M4 13l6 1m4 0 6-1"/></svg>Дрифт с Никитой</button>
+    <button id="gardenStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22l6-6C3 9 10 2 15 2c9 0 9 12 0 15q-4 1-7-1M12 7l5 5M10 11l3 3m2-9 4 4"/><circle cx="18" cy="20" r="2"/></svg>Падел в зимнем саду</button>
    </section>
    <section><h3>В офисе</h3>
+    <button id="incidentStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zm13 1h2a3 3 0 0 1 0 6h-2M7 5l1-3m3 3 1-3"/></svg>Инцидент перед полуночью</button>
     <button id="snowplay"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="8"/><path d="M6 17h12l2 4H4zM12 5v10M7.7 7.5l8.6 5M7.7 12.5l8.6-5"/></svg>Снежный шар</button>
     <button type="button" id="mirrorStart" aria-pressed="false" title="Включить диско · B"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#danceNote"/></svg>Диско</button>
    </section>
@@ -5744,10 +5830,13 @@ window.iskraMenu = function(library){
       <button id="goEat0" data-level="03" aria-haspopup="dialog"><span>Столовая<small>Дринкит · Теннис</small></span></button>
       <button id="gymMoscow" data-level="02" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button>
       <button id="lobbyBtn" data-level="01"><span>Лобби<small>Кофейня и такси</small></span></button>
+      <button id="driftMap" data-level="−2" aria-haspopup="dialog"><span>Парковка<small>Дрифт с Никитой · −2, −3, −4</small></span></button>
       <button id="clubDoor" data-level="−1" hidden><span>Баттл с Павлом</span></button>
      </section>
      <section class="routeExtras"><h3>По желанию</h3>
       <button id="mashaMap" aria-haspopup="dialog">Дежурство с Машей</button>
+      <button id="incidentMap" aria-haspopup="dialog">Инцидент перед полуночью</button>
+      <button id="gardenMap" aria-haspopup="dialog">Зимний сад · Падел</button>
       <button id="lenaMap" title="Лена · 17 этаж · Новогодняя открытка">Релиз с Леной</button>
       <button id="bridgeMap" aria-haspopup="dialog">Заказ в Дринкит</button>
       <button id="roofBtn">Веранда</button>
@@ -7498,7 +7587,7 @@ window.iskraLiteTraining=function({main,ring,partyView}){
         x, Bi, N0, zi, oa, Yt, Vr, pe, be, Xi, de, f0, makeTrainingRoom,
         get mode(){return p}, get from(){return Y4}, get floor(){return kt},
         get contact(){return is}, resetClock(){Ie=performance.now()},
-        inMoscow:()=>true
+        inMoscow:()=>true,canTrain:()=>false // The short shift has no office to return to by lift.
       });
 
   return gymQuest;
@@ -9932,6 +10021,7 @@ window.iskraStartLite = function(){
       state={step:last.step,answer:last.answer,table:last.table,points:valid?pair:null,
         bridge:window.iskraBridge.read(last.bridge),
         sre:Number.isInteger(last.sre)&&last.sre>=0&&last.sre<=6?last.sre:0,
+        incident:window.iskraSRE.readIncident(last.incident),
         night:window.night25?.info(last.night)?last.night:'',pendingNight:last.pendingNight===true&&last.step===5&&!last.night,
         gifts:[1,2,3].includes(last.gifts)?last.gifts:0,
         notes:[1,2,3,4].includes(last.notes)?last.notes:0,
@@ -10169,6 +10259,9 @@ window.iskraStartLite = function(){
   if(window.night25)button('Ночная смена',()=>window.night25.open({sound:audio}),'',stories);
   if(window.iskraLena)button('Релиз с Леной',lenaLite,'',stories);
   if(window.iskraSRE)button('Дежурство с Машей',()=>visitMasha(false),'',stories);
+  button('Инцидент перед полуночью',()=>visitIncident(false),'',stories);
+  button('Дрифт с Никитой',()=>window.iskraFloors.activity('drift',audio),'',extras);
+  button('Падел в зимнем саду',()=>window.iskraFloors.activity('garden',audio),'',extras);
   if(liteGym)button('В зал с Павлом',()=>{
     show('desk','ИСКРА    /    СПОРТ','В зал с Павлом','В каком городе тренируемся? Прогресс общий для двух залов.','liteHome');
     button('Москва · 17 → 2 этаж',()=>liteGym.open(true));
@@ -10179,7 +10272,7 @@ window.iskraStartLite = function(){
   const resetShift=button('С начала',()=>{
     if(state.step===8||confirm('Начать короткую смену заново?'))startShort();
   },'',settings);
-  if(location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
+  if(window.iskraLiteRoute)button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
   function startShort(){
     window.iskraFilm.reset();state=empty();state.step=1;persist();playTune();movie('arrival','intro',render);
   }
@@ -10197,6 +10290,13 @@ window.iskraStartLite = function(){
     settings.hidden=!settings.querySelector('button:not([hidden])');
     sub.textContent='Короткая смена · Без 3D';
     partyView();
+  }
+  function visitIncident(campaign){
+    window.iskraSRE.incident({
+      sound:audio,stage:campaign?state.incident:0,
+      save:campaign?step=>{state.incident=step;persist()}:undefined,
+      close(){if(campaign&&state.incident===6)line.textContent=window.iskraSRE.toast}
+    });
   }
   function visitMasha(campaign){
     window.iskraSRE.open({
@@ -10408,11 +10508,13 @@ window.iskraStartLite = function(){
         show('roof','МОСКВА   /   23:59','Все на веранде','Павел · «Петербург на связи. Искра, включай открытку!»');
         button('Включить открытку',premiere);
         button('Зайти в Дринкит',()=>visitBridge(true),'outline');
-      button('К лифту',()=>visitFloor(3,true),'outline');break;
+        button('К лифту',()=>visitFloor(3,true),'outline');
+        button('Инцидент перед полуночью',()=>visitIncident(true),'quiet',sub);break;
       case 8:{
         show('star','МОСКВА   /   00:00','С Новым годом!','Искра · «А на фото для пропуска можно с рогами?»','lightFinish');
         const memory=window.night25?.info(state.night);
         if(memory)line.textContent=memory.name+' · «'+memory.line+'»';
+        if(state.incident===6)line.textContent=(memory?line.textContent+' ':'')+window.iskraSRE.toast;
         const pass=document.createElement('div');pass.className='passKeeper';actions.append(pass);
         releasePass=window.iskraSouvenir(pass,state);
         if(window.night25)button('Салют на крыше',()=>window.night25.open({sound:audio,roof:true}),'quiet',sub);
@@ -10457,6 +10559,8 @@ window.iskraStartLite = function(){
   if(location.hash==='#night'&&window.night25){intro();window.night25.open({sound:audio});return;}
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
+  if(location.hash==='#incident'){intro();visitIncident(false);return;}
+  if(['#drift','#garden'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
   if(floorLink){intro();visitFloor(floorLink,false);return;}
@@ -10475,8 +10579,10 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-4a9a399f24df54.js',bytes:4850787};
+ const engine={url:'./assets/iskra-ea617983690633.js',bytes:4854998};
+ window.iskraNikitaPortrait='./assets/nikita-799b1e886fc5d2.webp';
  window.iskraFloorFiles={
+   drift:['./assets/nikita-794ecc04388840.js','./assets/drift-4005ec2fede54a.js'],garden:['./assets/garden-9503b26ef92aa3.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',
@@ -10540,8 +10646,8 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-3748b515b28223.webp',
      studio:'./assets/view-studio-portrait-037e5de10a0dc2.webp'
    },
-   view:'./assets/floor-view-b44268ac2ec1bd.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
-   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-768dc12271310f.js','./assets/corridor-cfcc98a123dda4.js','./assets/dolyame-e9a71d5ed48399.js','./assets/crew-7e1992d39d63de.js','./assets/arcades-8fca0dc0494f79.js']
+   view:'./assets/floor-view-18c7ed027a1c36.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
+   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-768dc12271310f.js','./assets/corridor-a77381694b8968.js','./assets/dolyame-e9a71d5ed48399.js','./assets/crew-7e1992d39d63de.js','./assets/arcades-8fca0dc0494f79.js']
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();
@@ -10675,7 +10781,7 @@ window.iskraStartLite = function(){
   return result;
  }
  window.iskraTicketPhoto=manifest.find(item=>item.id==='portrait')?.url;
- if (location.hash==='#short'||location.hash==='#smash'||location.hash==='#sre'||location.hash==='#night'||location.hash==='#drinkit'||location.hash==='#floor3'||location.hash==='#dolyame'||location.hash==='#tpay'||location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash)||!window.canPlay3D()) {window.iskraStartLite();return}
+ if (!window.canPlay3D()) {window.iskraStartLite();return}
  // A mode change reloads the page after changing the hash. Ignore late
  // completions from the old page, even if the 3D startup was already queued.
  window.addEventListener('hashchange',()=>{

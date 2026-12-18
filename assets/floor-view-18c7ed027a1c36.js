@@ -10,7 +10,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   const city=new Image(), logo=new Image();
   city.src=files.sky;
   logo.src=files.logo;
-  let board, meal, kiosks, cabin;
+  let board, meal, kiosks, cabin, cup;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
   // over furniture, so turning at a wall never puts the lens in Iskra's head.
@@ -144,8 +144,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   function illuminate(floor){
     scene.background=new T.Color(0x15213c);
     scene.fog=new T.Fog(0x796e77,12,56);
-    scene.add(new T.HemisphereLight(0xe6edff,0xe8c4a6,1.27));
-    const key=new T.DirectionalLight(0xffedce,1.91);
+    scene.add(new T.HemisphereLight(0xd5e4ff,0xe4b899,1.09));
+    const key=new T.DirectionalLight(0xffebcc,1.84);
     key.position.set(3.6,16,4.4);
     key.shadow.camera.up.set(0,0,-1);
     key.castShadow=true;
@@ -158,24 +158,24 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     key.shadow.normalBias=.012;
     renderer.shadowMap.needsUpdate=true;
     scene.add(key);
-    const rim=new T.DirectionalLight(0xa2c6ff,.98);
+    const rim=new T.DirectionalLight(0xa2c6ff,1.15);
     rim.position.set(-7,4,-3);scene.add(rim);
     function light(x,y,z,color,intensity,radius){
       const o=new T.PointLight(color,intensity,radius);
       o.position.set(x,y,z);scene.add(o);
     }
     if(floor===3){
-      light(1.1,3.18,10,0xb6ceff,11,8);
+      light(1.67,2.88,9.76,0xffdeba,11,6);
       light(-2,3.6,-7.5,0xffd095,13,9);
       light(1,3.5,-14,0xffddaa,11,9);
     }else{
-      light(0,3,-4.5,0xbddfff,12,8);
+      light(0,3,-4.5,0xa8d4ff,13,8);
       light(-4,3.6,1,0xffcf87,10,7);
       light(4,3.6,1,0xffdfaa,11,7);
     }
   }
   function make(floor){
-    release();board=meal=kiosks=null;
+    release();board=meal=kiosks=cup=null;
     const id=version, materials=new Map(), geometries=new Map(), batches=new Map();
     scene=new T.Scene();
     if(floor==='cabin'){
@@ -345,7 +345,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
             vec3 skylineHit = vGround + reflected * ((sqrt(b*b-a*c)-b)/a);
             vec2 coords = vec2((.62-atan(skylineHit.x,skylineHit.z))*.6366198,.5+skylineHit.y/68.);
             vec3 gleam = texture2D(skyline, coords, 2.3).rgb;
-            outgoingLight += gleam * glass.w * fade;
+            // Grazing reflections brighten along the window, fading underfoot.
+            float glancing = 1. - abs(normalize(ray).y);
+            outgoingLight += gleam * glass.w * fade * (.48 + glancing * glancing);
           }
           #include <opaque_fragment>
         `);
@@ -361,7 +363,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         if(typeof animate==='function')callbacks.push(animate);
       };
       if(floor===3){
-        window.iskraCorridor(a);
+        cup=window.iskraCorridor(a);
         meal=window.iskraCanteen(a);
         crew('barista',2.65,9.4,-1.34);
         crew('cashier',2.69,-8.55,1.43);
@@ -441,6 +443,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   function render(p,t){
     if(!scene)return;
     follow(p,t);
+    cup?.(p.cup);
     for(const animate of callbacks)animate(t,p.tumble);
     renderer.render(scene,camera);
   }

@@ -25251,6 +25251,14 @@ normal *= faceDirection;`,
           .invert().multiply(invTorso).multiply(sole);
       }
     }
+    // Let the lids meet for a full frame at 24 Hz, then lift more slowly.
+    function blinkAt(delta) {
+      return n0(1 + Math.min(delta / .078, (.044 - delta) / .144));
+    }
+    function idleBlink(clock) {
+      const t=clock%12.77;
+      return blinkAt(t-(t<3?1.47:t<6?4.56:t<9?7.04:11.09));
+    }
     function Dl(i, e, t, l, n) {
       // Clear out-of-plane offsets before calculating fresh walking/browsing poses.
       if(i.userData.iskraDancePosed) {
@@ -25282,8 +25290,7 @@ normal *= faceDirection;`,
           0.052 * c * Ki(e * 1.95) + 0.019 * s * Ki(a),
           "YXZ",
         );
-      let f = e % 5.77,
-        Z = ur(0, 1 - 13 * pa(f - 1.47), 1 - 14 * pa(f - 4.56));
+      const Z = idleBlink(e);
       for (let $ = 0; $ < 2; $++) {
         r.eyes[$].scale.y = 1 - 0.932 * Z;
         r.eyes[$].rotation.y = ($ ? 1 : -1) * 0.799 + 0.034 * Ki(e * 1.46) + 0.024 * Ki(e * 3.91);
@@ -32199,8 +32206,9 @@ varying vec3 softUV;
               }
             }
             wire(rim,2.25,0x211b1f);
-            wire([[77*sign,117,47],[85*sign,104,36],[93*sign,83,17],[98*sign,60,-4],[98*sign,37,-22]],2.2,0x201920);
-            wire([[79*sign,113,44],[81*sign,110,41]],2.4,0xc19f6f);
+            // Tuck the ends inside the bob, behind the temples.
+            wire([[76*sign,117,47],[83*sign,104,36],[92*sign,83,17],[95*sign,60,-4],[88*sign,37,-22]],2,0x201920);
+            wire([[78*sign,113,44],[80*sign,110,41]],2.4,0xc19f6f);
           }
           q=7;
         }
@@ -33597,7 +33605,7 @@ void main(){
               headBeat += N0(1 - pl(since - 0.055) / 0.224) - 0.48 * N0(1 - pl(since + 0.182) / 0.197);
               handBeat += N0(1 - pl(since + 0.235) / 0.561);
               listen += N0(1 - pl(since - 0.216) / 0.534);
-              if (cue.blink) resetLids = An(resetLids, N0(1 - pl(since) / (since > 0 ? 0.126 : 0.074)));
+              if (cue.blink) resetLids = An(resetLids, blinkAt(since));
             }
           }
           if (R || $e || settle+Math.abs(nod)+Math.abs(glance)>.0001) {
@@ -33640,8 +33648,8 @@ void main(){
             we =
               (1 - Ie) * (qe * vi(0.78 * L) + 0.032 * vi(L * 2.14)) +
               (G - Je) * Ie +
-              (R ? 0.025 * ne - 0.024 * C - 0.057 * Me * N0(1 - pl(T - 2.34) / 0.62) + 0.025 * glance : 0),
-            xe = (1 - Ie) * 0.75 * vi(1.91 * L) + 0.29 * vi(6.6 * L) + js(4 * (we - F), -1, 1);
+              (R ? 0.025 * ne - 0.024 * C - 0.057 * Me * N0(1 - pl(T - 2.34) / 0.62) : 0) + .025 * glance,
+            xe = (1 - Ie) * 0.75 * vi(1.91 * L) + (1 - ce) * 0.29 * vi(6.6 * L) + js(4 * (we - F), -1, 1);
           if (airportWalk) {
             // The upper body leads the change of heading while the pelvis tracks the path.
             Ae = 0.057 + 0.009 * vi(2 * b);
@@ -33658,7 +33666,7 @@ void main(){
               : 0.042 * te * vi(L * 4.6);
           (_ += ((1 - Ie) * (Fe - 0.32 * me + 0.022 * ne) + Ie * js(rt, -0.26, 0.56) + mt - _) * W),
             (p +=
-              ((R ? -0.23 * Ie + 0.081 * vi(L * 3.27) - 0.149 * pl(glance) : -0.41 * Ie + 0.24 * vi(L * 3.27)) + 0.37 * K - p) * W),
+              ((R ? -.23 : -.41) * Ie + (R ? .081 : .24) * (1 - .8 * ce) * vi(L * 3.27) - .149 * pl(glance) + .37 * K - p) * W),
             c.position.set(mark.x, 0, mark.z),
             (c.rotation.y = mark.yaw),
             (j.position.x = mark.x),
@@ -33692,7 +33700,7 @@ void main(){
                   ? 0.318
                   : 0.136
               : $e
-                ? 0.26 + 0.53 * N0(1 - pl(T - 1.54) / 1.29) + 0.27 * ge
+                ? 0.26 + 0.42 * N0(1 - pl(T - 1.54) / 1.29) + 0.19 * ge + .29 * settle
                 : e.look
                   ? 0.305
                   : 0.06;
@@ -33822,16 +33830,14 @@ void main(){
               curl.rotation.z+response*(goalTilt-curl.rotation.z),"YXZ");
           }
 
-          let li = L % (6.24 + 0.29 * ($ % 7)),
-            Pt = pl(li - 0.51) < pl(li - 3.948) ? li - 0.51 : li - 3.948,
-            Et = 1 - 0.978 * N0(1 - pl(Pt) / (Pt > 0 ? 0.126 : 0.071));
+          let closure = idleBlink(L);
           if ($e && e.line?.phrasing) {
-            // No competing idle blink mid-sentence. Fall back to idle timing
-            // once the text is exhausted, leaving a beat before the next blink.
+            // Restart the resting rhythm after the last phrase, never halfway through a blink.
             const last = e.line.phrasing[e.line.phrasing.length - 1];
-            if (T <= (last?.at || 0) + 1.82) Et = 1 - 0.974 * resetLids;
-            Et *= 1 - 0.031 * affect.x;
+            const rest = T - (last?.at ?? e.duration);
+            closure = rest < 1 ? resetLids : idleBlink(rest - 1);
           }
+          let Et = (1 - .978 * closure) * (1 - .064 * ce * affect.x);
           if(fall)Et*=1-.92*fall.brace;
           J.quaternion.copy(I.quaternion),
             (J.scale.y = Et),
@@ -39949,13 +39955,16 @@ vCabin=position;`,
     const moscowOfficeFloor = 17;
     // Visits in Moscow return to the same office or lobby. Floor 5 in
     // Petersburg still loads the hub and advances the journey.
-    const moscowSideStops = [5, 4, 3, 2];
-    const liftStops = [[moscowOfficeFloor, ...moscowSideStops, 1], [5, 2, 1]];
-    const liftKeys = [1, 2, 3, 4, 5, moscowOfficeFloor];
+    const garage = [-2,-3,-4];
+    const moscowSideStops = [5, 4, 3, 2, ...garage];
+    const liftStops = [[moscowOfficeFloor, 5, 4, 3, 2, 1, ...garage], [5, 2, 1]];
+    const liftKeys = liftStops[0];
     const liftKeyWidth = Math.floor(1024 / liftKeys.length);
     // Two rows in the atlas hold every number shown during travel, then ↑ and ↓.
-    const liftColumns = Math.ceil((moscowOfficeFloor + 3) / 2);
+    const lowestFloor = Math.min(...garage);
+    const liftColumns = Math.ceil((moscowOfficeFloor - lowestFloor + 3) / 2);
     function liftTile(slot) {
+      slot-=lowestFloor;
       const w = Math.floor(1024 / liftColumns);
       return [(slot % liftColumns) * w, 644 + Math.floor(slot / liftColumns) * 144, w, 144];
     }
@@ -39998,7 +40007,7 @@ vCabin=position;`,
           t(a[c], o, 455, 37, 225, "#ffdc8b");
       }
       liftKeys.forEach((key, slot) => t(key, (slot + .5) * liftKeyWidth, 573, 117, liftKeyWidth - 14, "#fff2cf", 690));
-      for (let c = 0; c <= moscowOfficeFloor + 2; c++) {
+      for (let c = lowestFloor; c <= moscowOfficeFloor + 2; c++) {
         const [o, f, width, height] = liftTile(c);
         (e.fillStyle = "#080809"),
           e.fillRect(o, f, width, height),
@@ -40719,8 +40728,8 @@ void main(){
       }
       t(1.294, 1.42, 0.841, 0.068, 1.568, 0.53, gs, er, 0.013), t(1.254, 1.42, 0.841, 0.027, 1.528, 0.491, a1, B2, 0.008);
       const c = liftStops[e ? 1 : 0], o = [];
-      // Leave space between the display and speaker grille for all six keys.
-      const spacing = (e ? .584 : .82) / (c.length - 1), radius = e ? .111 : .067;
+      // Leave space between the display and speaker grille.
+      const spacing = (e ? .584 : .82) / (c.length - 1), radius = e ? .111 : .041;
       for (let Z = 0; Z < c.length; Z++) {
         const $ = c[Z], m = (e ? 1.651 : 1.764) - Z * spacing;
         l(1.217, m, 0.836, radius + .008, .054, gs, 1),
@@ -47712,6 +47721,7 @@ vMapUv+=tileOffset;`,
       // Keep Pavel on an open patch of floor for one phrase. The other
       // people keep moving, and an interaction always takes precedence.
       const lead=i.mskCrew&&i.id===23&&!i.passing;
+      const deskCoffee=i.passing && i.kind==="coffee";
       let soloStart=-1, soloAt=4, lastBeat=-1, soloClock=0, release=0, exitStep=0;
       function cueBreak(dt,other,speaking) {
         const music=window.iskraDisco, beat=music?.beat||0;
@@ -47762,12 +47772,14 @@ vMapUv+=tileOffset;`,
         if ((a && i.resetRoute && v(), !h)) return;
         if(i.passing){
           const live=!!window.iskraDisco?.active;
-          if(live!==!!i.roaming){
+          // Finish the handoff and put the cup down before joining the dance.
+          if(live!==!!i.roaming && !i.lift && !i.carry && !i.brewing){
             i.roaming=live;
             Z();
-            Q=live?1:0;j=a[Q];u=g=0;S();
+            Q=live?1:0;j=a[Q];u=g=0;
+            U6(i.x-j.x,i.z-j.z)<.09 ? D() : S();
           }
-          if(!live && j===t && u>0)u=2;
+          if(!live && j===t && u>0 && (!deskCoffee || (yT && !i.carry)))u=2;
         }
         if(lead && (soloStart>=0||lastBeat!==0||window.iskraDisco?.level>0)){
           if(soloStart<0)Z();
@@ -47781,18 +47793,22 @@ vMapUv+=tileOffset;`,
           k = i.x,
           A = i.z;
         J = f1(0, J - h);
-        let p = a && U6(F.x - i.x, F.z - i.z) < (i.passing ? .96 : i.id === 6 || (Q === 2 && u > 0) ? 2.18 : 1.73);
-        if (a && (p || i.freeze)) (I = 0), (i.teaching = !1), p && (M = k2(F.x - i.x, F.z - i.z));
-        else if (a && u > 0) (u = f1(0, u - h)), (i.teaching = i.id === 23 && Q === 1 && u > 1), (M = j.yaw), u === 0 && N();
+        const patrol=a && (!deskCoffee || i.roaming);
+        let p = patrol && U6(F.x - i.x, F.z - i.z) < (i.passing ? .96 : i.id === 6 || (Q === 2 && u > 0) ? 2.18 : 1.73);
+        if (patrol && (p || i.freeze)) (I = 0), (i.teaching = !1), p && (M = k2(F.x - i.x, F.z - i.z));
+        else if (patrol && u > 0) (u = f1(0, u - h)), (i.teaching = i.id === 23 && Q === 1 && u > 1), (M = j.yaw), u === 0 && N();
         else if (u > 0) {
           if (((u = f1(0, u - h)), j === t)) {
             let re = 6.6 - u;
-            (i.drink = vs((re - 0.85) / 0.83) * vs((3.7 - re) / 0.86)),
-              (i.carry = vs(u / 0.25)),
-              (i.lift = vs(u / 0.72)),
-              (M = k2(l.x - t.x, l.z - t.z) + 0.31);
+            if(!deskCoffee || i.carry){
+              i.drink = vs((re - 0.85) / 0.83) * vs((3.7 - re) / 0.86);
+              i.carry = vs(u / 0.25);
+              i.lift = vs(u / 0.72);
+            }
+            M = deskCoffee ? t.yaw : k2(l.x - t.x, l.z - t.z) + 0.31;
           } else {
             let re = 3.45 - u;
+            if(deskCoffee)i.brewing=re<1.6 ? vs(re/1.35) : 0;
             (i.lift = vs((re - 0.64) / 0.74)),
               (i.reach = i.lift * vs((2.66 - re) / 0.71)),
               (i.carry = vs((re - 1.28) / 0.32)),
@@ -47800,6 +47816,9 @@ vMapUv+=tileOffset;`,
           }
           let ce = j === l ? t : l;
           u < 0.99 && (M = k2(ce.x - i.x, ce.z - i.z)), u === 0 && ((j = ce), S());
+        } else if (deskCoffee && j===l && U6(F.x-l.x,F.z-l.z)<1.55 && U6(i.x-l.x,i.z-l.z)>1.65) {
+          // Give Iskra first use of the machine. Keep the centre of the aisle open.
+          I=0;
         } else if ((!m && J === 0 && S(), m)) {
           let ce = m[R],
             re = ce[0] - i.x,
@@ -47809,7 +47828,7 @@ vMapUv+=tileOffset;`,
             let O = m[R + 1];
             $.visible(i.x, i.z, O[0], O[1]) && (R++, (ce = O), (re = O[0] - i.x), (le = O[1] - i.z), ($e = U6(re, le)));
           }
-          if ($e < 0.016) R === m.length - 1 && a ? D() : R === m.length - 1 ? ((u = j === t ? 6.6 : 3.45), (I = 0), (g = 0)) : R++;
+          if ($e < 0.016) R === m.length - 1 && patrol ? D() : R === m.length - 1 ? ((u = j === t ? 6.6 : 3.45), (I = 0), (g = 0)) : R++;
           else {
             let O = re / $e,
               ie = le / $e,
@@ -47965,16 +47984,19 @@ vMapUv+=tileOffset;`,
           });
       }
       const visitors=[];
+      let coffeeRunner;
       if(e==="msk"){
-        function roamer(id,female,points){
+        function roamer(id,female,points,coffee){
           const route=points.map(([x,z,yaw,wait])=>({...MJ(t,x,z,.59),yaw,wait}));
-          const actor=A5(i,{id,female,mskCrew:true,passing:true,kind:"stand",
+          const actor=A5(i,{id,female,mskCrew:true,passing:true,kind:coffee?"coffee":"stand",
             offset:id*2.538,motion:0,last:-100,...route[0]},l);
-          actor.move=Rv(actor,t,route[0],route[1],r,a,route);
+          actor.move=Rv(actor,t,route[0],coffee||route[1],r,a,route);
           visitors.push(actor);
+          return actor;
         }
         roamer(18,true,[[-1.28,2.76,.7,.1],[-1.14,6.23,.58,2.15],[-2.15,-2.76,1.51,1.2],[-6.28,-2.68,.54,1.76],[-2.16,-2.3,.24,.1]]);
-        roamer(19,false,[[3.01,1.69,-.55,.1],[1.46,-1.23,-.75,2.38],[7.38,-2.93,2.5,1.45],[8.06,1.52,-1.2,1.25],[8.36,-2.72,-.36,1.6],[2.28,-2.86,-.36,.63]]);
+        coffeeRunner=roamer(19,false,[[4.94,-2.42,0,2.5],[1.46,-1.23,-.75,2.38],[7.38,-2.93,2.5,1.45],[8.06,1.52,-1.2,1.25],[8.36,-2.72,-.36,1.6],[2.28,-2.86,-.36,.63]],
+          {x:.16,z:-.78,yaw:0});
       }
       const cast=visitors.length?s.concat(visitors):s;
       if (typeof requestIdleCallback == "function") {
@@ -48139,7 +48161,7 @@ vMapUv+=tileOffset;`,
           (u.vx -= 1.12 * H * N), (u.vz -= 1.12 * H * v);
         }
       }
-      return { members: s, advance: m, draw: R, bump: $, shieldSeat: j, contacts: cast };
+      return { members: s, advance: m, draw: R, bump: $, shieldSeat: j, contacts: cast, coffeeRunner };
     }
     var { sin: uv, cos: xF, max: Iv, min: Jv, abs: Dd, floor: E3, sqrt: XF } = Math,
       WF = (i) => Math.max(0, Math.min(1, i)),
@@ -63192,13 +63214,15 @@ pierPos=position;`,
         dR && Math.abs(fD - i) > 0.01 && ((fD = i), $$(dR, S0.currentTime, 0.28 * i, i > 0 ? 0.32 : 0.065)),
         RR && Math.abs($D - e) > 0.01 && (($D = e), $$(RR, S0.currentTime, 0.56 * e, 0.11)));
     }
-    function uR(i, e) {
+    function uR(i, hard) {
       if (!S0 || !b4 || !G2 || i < 0.42 || S0.currentTime < ZD) return;
       let t = G2,
         l = S0.currentTime + 0.004;
-      (ZD = l + 0.185 / Math.max(0.65, i)),
-        ti(Ni, t.thump, 64 + Math.random() * 2, l, e ? 4 : 2),
-        ti(Ni, t.brush, 64, l + 0.024, e ? 2 : 1);
+      ZD = l + 0.21 / Math.max(0.65, i);
+      const pitch=Math.random()*2;
+      ti(Ni, t.thump, (hard?64:58)+pitch, l, hard?4:3);
+      if(hard)ti(Ni,t.belt,73+pitch,l+.018,3);
+      else ti(Ni,t.brush,57,l+.024,2);
     }
     var RD = [
       [43, 50, 54, 59, 62, 67, 71, 69, 74, 0, 0],
@@ -63529,6 +63553,7 @@ const journey = (() => {
     let old;
     try{old=JSON.parse(localStorage.getItem(De));}catch{}
     we.sre=Number.isInteger(old?.sre)&&old.sre>=0&&old.sre<=6?old.sre:0;
+    we.incident=window.iskraSRE.readIncident(old?.incident);
     const saved=old?.journey;
     if(saved && phases.includes(saved.phase)){
       phase=saved.phase;
@@ -63599,7 +63624,7 @@ const journey = (() => {
     if(reset){
       window.iskraFilm?.reset();
       legacy=false;answer=table=-1;points=null;night=extra='';pendingNight=false;bridge=null;
-      we.at=-1;we.parcels=0;we.sre=0;commit("desk");
+      we.at=-1;we.parcels=0;we.sre=0;we.incident=0;commit("desk");
     }
     Ne=true;Qe=reset?0:count;
     for(const gift of j)gift.base.visible=false;
@@ -63638,7 +63663,7 @@ const journey = (() => {
   }
   function land(){
     commit("home");atOffice();jZ(1);ln(0,9.72,Di);Ln();f0(0);
-    de("Павел · Я на 17-й, увидимся наверху!",4);
+    de(we.incident===6?"Павел · Я на 17-й, увидимся наверху!":"Павел · Я на 17-й! У Маши пропал заказ. Если хочешь помочь, загляни на карту.",5);
   }
   function arriveFloor(){
     if(!playing())return;
@@ -63826,7 +63851,8 @@ const journey = (() => {
   }
   function map(){
     const story=playing();
-    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap"];
+    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap","incidentMap","driftMap","gardenMap"];
+    x("incidentMap").hidden=story&&phase!=="home"&&phase!=="roof";
     for(const el of x("routeStops").querySelectorAll("button")){
       el.disabled=story&&!local.includes(el.id);
       el.classList.toggle("nextStop",story && el.id===({1:z1()?"pierBtn":"lobbyBtn",2:"sportBtn",5:"hubBtn",[moscowOfficeFloor]:"deskBtn"})[suggestedFloor()]);
@@ -63861,6 +63887,7 @@ const journey = (() => {
     get bridge(){return bridge},
     saveBridge(order){bridge=window.iskraBridge.read(order);persist()},
     saveDuty(stage){we.sre=stage;persist()},
+    saveIncident(step){we.incident=step;persist()},
     get midnight(){return phase==="done" && Ae===4 && !z1() && !Z0},get active(){return active},get phase(){return phase},get time(){return clocks[phase]},get won(){return answer===1},get table(){return table},get points(){return points},get night(){return night||extra},rememberEmber,get embers(){return embers}};
 })();
 
@@ -64599,6 +64626,19 @@ const journey = (() => {
       });
     }
     x("mashaMap").onclick=()=>{if(p==="lift")openDuty()};
+    function openIncident(){
+      const story=journey.playing();
+      pe();
+      window.iskraSRE.incident({
+        sound:tl,skin:Sl,stage:story?we.incident:0,
+        save:story?journey.saveIncident:undefined,
+        close(){Ie=performance.now()}
+      });
+    }
+    x("incidentStart").onclick=x("incidentMap").onclick=openIncident;
+    for(const place of ["drift","garden"]){
+      x(place+"Start").onclick=x(place+"Map").onclick=()=>window.iskraFloors.activity(place,tl,Sl);
+    }
 
     const updateLenaPendant=lenaPendant(e);
     function openLena(){
@@ -64706,7 +64746,7 @@ const journey = (() => {
           (x("guestPass").hidden = z !== "lift"),
           (x("actor").textContent = ve),
           (x("words").textContent = z === "team"
-            ? "Помнишь свой пропуск до полуночи? Новый — без срока действия. С Новым годом, Искра!"
+            ? (we.incident===6?"Маша с какао, а ты с новым пропуском! Срок действия — навсегда. С Новым годом, Искра!":"Помнишь свой пропуск до полуночи? Новый — без срока действия. С Новым годом, Искра!")
             : z==="spark" && journey.table>=0 ? "А вот и наш привет из Петербурга! Теннис, " + nm[journey.table].toLowerCase() + " и четыре знакомые ноты…" : Ve),
           (zm.hidden = Ae !== 0 || z !== "monitor"),
           (x("goOn").textContent =
@@ -70074,7 +70114,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           jt.phase ? gD() : p === "play" && !bi && (Wi ? gg() : JD()),
           !jt.phase && p === "play" && (vg(), yg(), yD(), rk()),
           Z(le, jt.phase === 3 ? 0 : jt.phase || (!N1.open && Mi === "laptop" ? 1 : 0)),
-          $.update(le, null, 0, 0),
+          $.update(le, null, cZ?.coffeeRunner?.brewing || 0, 0),
           p === "screens" && pg(B),
           he(le, p, h, re, o.on),
           zg(B),
@@ -70989,7 +71029,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       function teamButtons() {
         const duty=dutyProgress();
-        const status=duty===6?"Оба инцидента закрыты":duty?"Дежурство · "+duty+" из 6":"SRE · у рабочих столов";
+        const status=journey.playing()&&journey.phase==="roof"?(we.incident===6?"Какао доставлено":"Пропал заказ № 317"):
+          duty===6?"Оба инцидента закрыты":duty?"Дежурство · "+duty+" из 6":"SRE · у рабочих столов";
         return '<button class="goLift second" id="findMasha">Маша · Показать путь<small style="display:block">'+status+'</small></button>'+
           '<button class="goLift second" id="findLena">Лена · Показать путь<small style="display:block">Релиз · Переговорная «Север»</small></button>';
       }
@@ -71195,6 +71236,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             if (Sm >= ve + 1.4) return e6(), !0;
           }
           m.visible = R.visible = !1;
+          if(cZ?.coffeeRunner)cZ.coffeeRunner.body.visible=cZ.coffeeRunner.shadow.visible=false;
           let Ke = Lr < 0 ? 0 : E0(Sm / 0.61),
             Le = Lr === 2;
           return (
@@ -72136,7 +72178,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         si("leave", () => window.endRound(0, null)),
         window.addEventListener("keydown", (B) => {
           if((window.iskraDuel?.active||window.night25?.active)||p==="lena")return;
-          if (B.target?.closest?.("#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
+          if (B.target?.closest?.("#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#incidentMap,#driftMap,#gardenMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
           if (B.target?.closest?.("#result button,#result a") && ["Enter","Space"].includes(B.code)) return;
           if (p === "pause" && !x("collection").open && !B.ctrlKey && !B.altKey && !B.metaKey && pauseKey(B)) return;
           if (x("collection").open || B.ctrlKey || B.metaKey || B.altKey || p === "arcade" || p === "puzzle" || B.code === "Tab")
@@ -74783,7 +74825,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       let Vg = null,
         is = null,
         vr = null,
-        cZ = null;
+        cZ = null,
+        earTurn = 0, headTurn = 0, headLift = 0;
       function zg(B) {
         let z = Rn();
         if (
@@ -74805,6 +74848,21 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (Vg = Re),
           (vr = cZ.draw(t, p, h, is || Re, vr, Mi, mZ)),
           Yp();
+        // Iskra pricks up her ears first, then looks up at the person in reach.
+        if (p === "play" && !fr && !bi && !Y && !o.on && !window.iskraDisco?.active) {
+          const angle = ha.hidden ? 0 : Kl(vr.x-h.x, vr.z-h.z) - h.yaw;
+          const turn = Kl(ei(angle), F0(angle));
+          const listen = ha.hidden ? 0 : (1 - re) * N0((1.57 - Lt(turn)) / .69);
+          const {head, ears}=m.userData;
+          const follow = 1 - lc(-8 * B);
+          earTurn += (listen - earTurn) * (1 - lc(-17 * B));
+          headTurn += (.39 * turn * listen - headTurn) * follow;
+          headLift += ((listen ? .32 * (vr.face.y - 1) * listen : 0) - headLift) * follow;
+          head.rotation.y += headTurn;
+          head.rotation.x -= headLift;
+          ears[0].rotation.z -= .13 * earTurn;
+          ears[1].rotation.z += .13 * earTurn;
+        }
       }
       let oZ = x("talkBox"),
         ha = x("meet"),
@@ -75039,6 +75097,12 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           tt="А воспитательная работа?";
           vt=()=>ls("Я ещё и и. о. по воспитательной работе. Сегодня воспитываем алерты. Коллегам дадим выспаться.",
             Ke,Le,"До встречи",()=>Vl());
+          if(journey.playing()&&journey.phase==="roof"){
+            Ht=we.incident===6?"Спасибо за какао! На веранде оно очень кстати.":we.incident===5?"Бариста увидел мой заказ. Какао уже на стойке!":
+              "У меня в чеке какао, у бариста пусто. До салюта успеем разобраться?";
+            tt=we.incident===6?"Вспомнить заказ № 317":we.incident?"Продолжить поиск № 317":"Инцидент перед полуночью";
+            vt=()=>Vl(openIncident);
+          }
         } else if (B.id === 23 && Qm())
           (Ht = "Покажи, что у тебя получилось. Тесты прошли?"),
             (Ke = "Согласовать релиз"),
@@ -75308,6 +75372,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         const nx=$i(passenger.x+dx*step,-span,span);
         const nz=$i(passenger.z+dz*step,1.13,2.32);
         const stride=Math.hypot(nx-passenger.x,nz-passenger.z)/step;
+        uR(stride,true);
         if(speed>.04)passenger.yaw=WS(passenger.yaw,Math.atan2(dx,dz),1-Math.exp(-14*dt));
         passenger.stride+=(stride-passenger.stride)*(1-Math.exp(-17*dt));
         passenger.x=nx; passenger.z=nz;
@@ -75319,6 +75384,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         return bt ? (kt === 2 ? 2 : kt ? 1 : 5) : moscowOfficeFloor;
       }
       function iB(B) {
+        if(B<0)return ["Дрифт · Подкова","Дрифт · Змейка","Дрифт · Шпильки"][-B-2];
         if (!no && B === 5) return "T-Pay";
         return B === 2 && !no ? "Тренажёрный зал" : B === 1 && no ? "Вестибюль" : Xp[B];
       }
@@ -75473,7 +75539,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Z3(Rn());Al=false;x("elevate").classList.remove("held");
           ln(0,bt?9.72:7.1,bt?Di:0);if(!bt)se=Di;
           ie=false;be("play");Xi(0,true);f0(0);
-          if (Nr === 2) gymQuest.open(true);
+          if (Nr < 0) window.iskraFloors.activity("drift",tl,Sl,Nr);
+          else if (Nr === 2) gymQuest.open(true);
           else openMoscowFloor(Nr,"arrival");
           return;
         }

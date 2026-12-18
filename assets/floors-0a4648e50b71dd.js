@@ -71,6 +71,43 @@ function path(f,start,end){
 }
 let active=false;
 const scripts=new Map();
+async function activity(name,sound,skin=0,floor=-2){
+  if(active||window.night25.active||window.iskraDuel?.active)return;
+  const files=window.iskraFloorFiles,origin=document.activeElement;
+  const loading=document.createElement('dialog');
+  loading.id='outingLoad';
+  loading.innerHTML='<span role="status"></span> <button type="button">Отмена</button>';
+  loading.firstChild.textContent=name==='drift'?'Спускаемся на парковку…':'Идём в зимний сад…';
+  document.body.append(loading);
+  loading.showModal();active=true;
+  window.dispatchEvent(new Event('iskra:duelopen'));
+  let closed=false;
+  function close(){
+    if(closed)return;
+    closed=true;active=false;
+    loading.close();loading.remove();
+    window.dispatchEvent(new Event('iskra:duelclose'));
+    if(origin?.isConnected)origin.focus({preventScroll:true});
+  }
+  loading.oncancel=loading.lastChild.onclick=close;
+  try{
+    const sources=files[name].slice();
+    if(name==='drift'&&!window.iskraInteriorKit)sources.push(files.engine);
+    await Promise.all(sources.map(load));
+    if(closed)return;
+    if(name==='drift'&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
+    loading.close();
+    (name==='drift'?window.iskraDrift:window.iskraGarden).open({sound,skin,floor,close});
+  }catch(error){
+    if(closed)return;
+    console.warn('Загрузка площадки',error);
+    loading.firstChild.textContent='Не удалось открыть площадку.';
+    const retry=document.createElement('button');retry.textContent='Повторить';
+    retry.onclick=()=>{close();activity(name,sound,skin,floor)};
+    loading.append(retry);
+    if(!loading.open)loading.showModal();
+  }
+}
 function load(src){
   if(!scripts.has(src))scripts.set(src,new Promise((resolve,reject)=>{
     const el=document.createElement('script');el.src=src;el.onload=resolve;
@@ -130,6 +167,7 @@ function open(opts={}){
   const el=id=>dlg.querySelector('#floor'+id);
   const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sound=cue=>{if(opts.sound!==false)window.iskraBridge.effect(cue)};
   const keys=new Set();
   // Orbit yaw and character heading are independent. At a stop, focus
   // blends to a shoulder view; a free look keeps the player in place.
@@ -209,12 +247,56 @@ function open(opts={}){
     reply.scrollTop=0;choices[0]?.focus({preventScroll:true});
   }
   function resume(){
-    p.speaking=false;choices=[];reply.hidden=true;dlg.dataset.mode='walk';
+    p.speaking=false;p.cup=null;choices=[];reply.hidden=true;dlg.dataset.mode='walk';
     dirty=true;if(ready)update(true);
   }
   function cancel(){if(ready&&choices.length)resume();else close()}
   const back=['Назад',()=>{}];
+  const incident=opts.incident;
+  const stops={
+    1:[3,'drinkit','К выдаче','Сверить № 317'],
+    2:[5,'vera','К Вере','Открыть выписку'],
+    3:[4,'lev','К Льву','Проверить очередь'],
+    4:[17,'','К Маше',''],
+    5:[3,'drinkit','К выдаче','Забрать № 317'],
+    6:[17,'','К Маше','']
+  };
+  function followIncident(){
+    const [to,key]=stops[incident.step];
+    if(to===17)travel(17,null,()=>{close();incident.report()});
+    else travel(to,key);
+  }
+  function investigate(){
+    const talk=(who,line,items)=>say(who+'   /   № 317',line,items,'sfTalk');
+    function found(who,text,label){
+      incident.advance();update(true);
+      talk(who,text,[[label,followIncident],['Осмотреть этаж',()=>{}]]);
+    }
+    if(incident.step===1){
+      talk('Бариста','Вижу № 316 и № 318. Между ними пусто. Может, пробить какао ещё раз?',[
+        ['Сначала найти платёж',()=>found('Бариста','В чеке Маши 160 ₽, время 23:17. Загляни к Вере на пятый, она проверит платёж.','К Вере на 5-й')],
+        ['Пробить заново',()=>talk('Бариста','А если спишется дважды? Лучше сверим чек Маши.',[['Посмотреть выдачу',investigate]])]
+      ]);
+    }else if(incident.step===2){
+      talk('Вера','Два чека на 160 ₽. Какой из них Машин?',[
+        ['23:16 · № 316',()=>talk('Вера','Это чай. У Маши в чеке другая минута.',[['Сверить ещё раз',investigate]])],
+        ['23:17 · № 317',()=>found('Вера','Деньги у кофейни. Лев на четвёртом проверит, дошло ли подтверждение до кассы.','К Льву на 4-й')]
+      ]);
+    }else if(incident.step===3){
+      talk('Лев','Связь с кассой пропала на секунду. Подтверждение № 317 всё ещё в очереди. Соседние заказы уже дошли.',[
+        ['Передать Маше номер заказа',()=>found('Лев','Отметил № 317 в журнале. На семнадцатом решите с Машей, что отправить на кассу.','К Маше на 17-й')],
+        ['Посмотреть журнал',()=>talk('Лев','№ 316 и № 318 доставлены. № 317 ждёт отправки. Два стакана вместо одного нам точно не нужны.',[['Передать Маше номер заказа',()=>{incident.advance();update(true);followIncident()}],back])]
+      ]);
+    }else if(incident.step===5){
+      found('Бариста','Какао с двойным маршмеллоу для Маши! Чек один, как и договаривались.','Отнести Маше на 17-й');
+      showCup();
+    }
+  }
   function lift(){
+    if(incident){
+      const [to,,label]=stops[incident.step];
+      return say('Москва   /   Лифт','Заказ № 317',[[label+' · '+to+' этаж',followIncident],['Вернуться к смене',close],back]);
+    }
     const leaveAt=to=>()=>travel(to,null,()=>{
       close();
       opts.onStop(to);
@@ -226,7 +308,8 @@ function open(opts={}){
       ...(opts.onStop ? [
         ['17   Рабочий этаж',leaveAt(17)],
         ['2   Тренажёрный зал',leaveAt(2)],
-        ['1   Лобби',leaveAt(1)]
+        ['1   Лобби',leaveAt(1)],
+        ['−2   Парковка · Дрифт',()=>{close();activity('drift',opts.sound,opts.skin)}]
       ] : [['В меню',close]])
     ]);
   }
@@ -234,6 +317,7 @@ function open(opts={}){
   function canteenGoal(){return paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'}
   function toCanteen(){travel(3,canteenGoal())}
   function navigation(){
+    if(incident)return lift();
     const to=(label,k)=>[label,()=>walk(k)];
     if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
       to('Дринкит','drinkit'),['Столовая',toCanteen],
@@ -257,6 +341,12 @@ function open(opts={}){
   }
   // The team has one sponsored order per shift. A personal cup is a separate
   // purchase, including when a saved souvenir is already on the postcard.
+  function showCup(){
+    sound('brew');
+    p.cup=reduced?1:0;
+    if(!view||!p.framed)reply.classList.add('cupReady');
+    refresh();
+  }
   function drinkMenu(){
     const tell=(text,list)=>say('Бариста   /   Дринкит',text,list,'sfTalk');
     const change=['Выбрать другой напиток',drinkMenu];
@@ -273,6 +363,7 @@ function open(opts={}){
           tell(drink.name+' готов! Чек № '+receipt.number+' на '+price(receipt.total)+'. '+perk,[
             ['Забрать с собой',()=>{}],['В столовую',toCanteen]
           ]);
+          showCup();
         }],change,back
       ]);
     };
@@ -490,6 +581,7 @@ function open(opts={}){
   }
   function run(){
     if(!here||route||choices.length||nested||!ready)return;
+    if(incident)return investigate();
     const k=here;
     if(k.startsWith('lift'))return lift();
     if(k==='drinkit')return coffee();
@@ -567,7 +659,7 @@ function open(opts={}){
     asya:'К Асе',studio:'В мастерскую',lift4:'К лифту'};
   const bump=el('Bump');
   function canBump(){
-    return !route&&!p.tumble&&view?.colleague&&dist(p,view.colleague)<1.4;
+    return !incident&&!route&&!p.tumble&&view?.colleague&&dist(p,view.colleague)<1.4;
   }
   bump.onclick=()=>{
     if(!ready||ride||nested||choices.length||!canBump())return;
@@ -592,6 +684,15 @@ function open(opts={}){
     if(!game.hidden)game.textContent=floor===4?'Игра · Ровный счёт':'Игра · Пульс касс';
     if(route){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
+    }
+    if(incident){
+      const [to,key,where,action]=stops[incident.step];
+      game.hidden=true;
+      const reached=!!key&&k===key;
+      cue.textContent=reached?stations[k][0]+' · № 317':'Заказ № 317 · '+to+' этаж';
+      act.hidden=!reached;act.textContent=action;
+      go.hidden=reached;go.textContent=where;
+      return;
     }
     const suggested=floor===5?payGoal():floor===4?projectGoal():!tray&&p.z>12?'drinkit':canteenGoal();
     const [label,next]=k?options(k):['',suggested];
@@ -635,7 +736,7 @@ function open(opts={}){
     stop();
     try{
       view.make('cabin');
-      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close),arriveAt};
+      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close,sound),arriveAt};
       ready=false;loading.hidden=true;dlg.dataset.mode='ride';
       last=performance.now();
       return true;
@@ -660,7 +761,10 @@ function open(opts={}){
       if(floor!==to)enter(to);
       if(next)walk(next);
     };
-    if(floor===to||!view||reduced||!beginTrip(floor,to,arriveAt))arriveAt();
+    if(floor===to||!view||reduced||!beginTrip(floor,to,arriveAt)){
+      if(floor!==to)sound('arrival');
+      arriveAt();
+    }
   }
   function lostContext(){
     if(closed||!view)return;
@@ -710,6 +814,7 @@ function open(opts={}){
   }
   function down(e){
     if(nested||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
+    if(!e.repeat&&opts.sound!==false)window.iskraBridge.unlock();
     const code=e.code;
     if(ride){
       if((code==='Enter'||code==='Space')&&cabin.contains(e.target)&&e.target.closest('button'))return;
@@ -820,6 +925,7 @@ function open(opts={}){
       p.focus=Math.max(0,p.focus-dt*3);
     }
     if(moved>1e-5){
+      sound(floor===4?'wood':'stone');
       const desired=route&&p.focus>.65?stations[goal][3]:Math.atan2(dx,-dz);
       const diff=desired-p.facing;
       p.facing+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-18*dt));
@@ -840,6 +946,9 @@ function open(opts={}){
       return;
     }
     if(!ready)return;
+    if(p.cup!=null&&p.cup<1){
+      p.cup=Math.min(1,p.cup+dt/.84);refresh();
+    }
     if(p.tumble){
       p.tumble.age+=dt;
       if(p.tumble.age>=1.2)p.tumble=null;
@@ -851,13 +960,16 @@ function open(opts={}){
     }
   }
   let pressed=false;
-  dlg.addEventListener('pointerdown',()=>{pressed=true},{once:true,capture:true});
+  dlg.addEventListener('pointerdown',()=>{
+    pressed=true;
+    if(opts.sound!==false)window.iskraBridge.unlock();
+  },{once:true,capture:true});
   dlg.addEventListener('click',e=>{if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}},true);
   el('Cancel').onclick=close;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready)navigation()};
   el('Lift').onclick=()=>{if(ready)lift()};
   el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
-  go.onclick=()=>{if(route){stop();update(true)}else walk(goal)};
+  go.onclick=()=>{if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
   act.onclick=run;
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};
   window.addEventListener('keydown',down,true);
@@ -895,5 +1007,5 @@ function open(opts={}){
     ]);
   });
 }
-window.iskraFloors={open,prepare,get preparing(){return !!warming},get active(){return active}};
+window.iskraFloors={open,prepare,activity,get preparing(){return !!warming},get active(){return active}};
 })();

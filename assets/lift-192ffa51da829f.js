@@ -55,10 +55,10 @@ function axis(){
 
 // One trip owns the controls until the destination is ready. The original
 // campaign uses its own doors, floor geometry and animation timeline.
-function journey(root,view,from,to,skin,cancel){
+function journey(root,view,from,to,skin,cancel,sound){
   const direction=Math.sign(to-from),duration=2.55+.12*Math.abs(to-from);
   const actor={x:0,z:.24,angle:Math.PI,stride:0,skin};
-  let time=0,paused=false,skipped=false,clock=0,first=true;
+  let time=0,paused=false,skipped=false,clock=0,first=true,announced=false;
   const notice=root.querySelector('strong'),pause=root.querySelector('#floorPause');
   const skip=root.querySelector('#floorSkip');
   Object.assign(root.dataset,{from,to,direction:direction>0?'up':'down'});
@@ -84,6 +84,9 @@ function journey(root,view,from,to,skin,cancel){
   const ease=f=>f*f*(3-2*f);
   function tick(dt,loaded){
     if(paused)return false;
+    if(!announced&&(skipped||time+dt>=duration+.55)){
+      announced=true;sound('arrival');
+    }
     if(skipped){
       if(loaded)return true;
       if(skip.textContent!=='Вернуться')skip.textContent='Вернуться';
@@ -102,6 +105,7 @@ function journey(root,view,from,to,skin,cancel){
     const {x,y}=axis(),distance=dt*1.72;
     const nx=clamp(actor.x+x*distance,-1.16,1.16),nz=clamp(actor.z-y*distance,-1.10,1.14);
     const stride=distance?Math.hypot(nx-actor.x,nz-actor.z)/distance:0;
+    if(stride>.08)sound('steel');
     actor.stride+=(stride-actor.stride)*(1-Math.exp(-dt*17));
     if(x||y){
       const angle=Math.atan2(x,-y)-actor.angle;

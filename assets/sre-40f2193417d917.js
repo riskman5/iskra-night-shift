@@ -278,7 +278,61 @@
       ${rows.map(([k,v])=>`<div class="sreRow">${k}<b>${v}</b></div>`).join('')}</div>`);
   }
 
-  function open({stage=0, save, close, portrait}={}){
+  // The missing order is independent of the two training incidents and of the player's wallet.
+  const readIncident = n => Number.isInteger(n) && n>=0 && n<=6 ? n : 0;
+  const toast = 'Маша · «Заказ № 317 у меня! Первый глоток за тебя, Искра!»';
+  function incident({stage, save, sound, skin, close}={}){
+    if(active || window.iskraFloors.active)return;
+    let step = readIncident(stage);
+    function advance(){
+      step++;
+      save?.(step);
+    }
+    function visit(){
+      if(!step)advance();
+      window.iskraFloors.open({
+        floor:step===2?5:step===3?4:3, fromFloor:17, sound, skin, onClose:close,
+        incident:{get step(){return step}, advance, report}
+      });
+    }
+    function report(){
+      open({portrait:window.iskraDutyPortrait,close,briefing({board,line,choose,leave}){
+        const done = step===6, decision = step===4;
+        const rows = [['Дринкит · 23:17','Какао № 317']];
+        if(step>=2)rows.push(['Выдача',done?'Какао выдано':step===5?'Заказ принят':'Нет заказа']);
+        if(step>=3)rows.push(['Платёж','160 ₽ · один раз']);
+        if(step>=4)rows.push(['Подтверждение',step>=5?'Доставлено':'В очереди']);
+        board.innerHTML = '<div class="sreService"><h2>'+(done?'Какао у Маши':'Инцидент перед полуночью')+'</h2></div>';
+        summary(board,rows);
+        if(step<5){
+          const fields=board.querySelectorAll('.sreRow b');
+          if(step>=2)fields[1].style.color='var(--accent)';
+          if(decision)fields[3].style.color='var(--gold)';
+        }
+        line.textContent = [
+          'Я заказала какао. Деньги списали, а бариста разводит руками. Искра, заглянешь на третий?',
+          'Начни со стойки выдачи. Есть ли там мой номер?',
+          'У бариста пусто. Что у Веры на пятом этаже?',
+          'Деньги дошли. Лев на четвёртом покажет, где застряло подтверждение.',
+          'Бариста всё ещё ждёт. Как вернём заказ на стойку?',
+          'Бариста увидел мой заказ! Проверь, что какао действительно на стойке.',
+          'Успели! Одно списание, один стакан. И маршмеллоу ровно столько, сколько я просила.'
+        ][step];
+        if(decision){
+          choose('Повторить оплату',()=>{
+            line.textContent='Деньги уже у кофейни. Если повторить платёж, я заплачу дважды. Что потерялось по дороге?';
+          });
+          choose('Дослать подтверждение № 317',()=>{advance();leave();visit()});
+        }else if(!done){
+          choose(['К выдаче на 3-й','К выдаче на 3-й','К Вере на 5-й','К Льву на 4-й','','За какао на 3-й'][step],()=>{leave();visit()});
+        }
+        if(!decision)choose(done?'Вернуться к смене':'Позже',leave);
+      }});
+    }
+    report();
+  }
+
+  function open({stage=0, save, close, portrait, briefing}={}){
     if (active) return;
     let progress = Number.isInteger(stage) && stage>=0 && stage<=6 ? stage : 0;
     let step = progress;
@@ -411,7 +465,11 @@
     active=true;
     window.addEventListener('keydown',keys,true);
     window.dispatchEvent(new Event('iskra:duelopen'));
-    show();
+    if(briefing){
+      dlg.setAttribute('aria-label','Инцидент перед полуночью');
+      briefing({board,line,choose,leave});
+      choices.firstElementChild.focus({preventScroll:true});
+    }else show();
   }
-  window.iskraSRE = {open,get active(){return active}};
+  window.iskraSRE = {open,incident,readIncident,toast,get active(){return active}};
 })();
