@@ -33,7 +33,7 @@ window.iskraNikita = (() => {
         "diffuseColor.rgb*=.934+.132*pore;");
     };
     const lids=[], jaw=[];
-    const skin=matte(0xffffff,.88);
+    const skin=matte(0xffffff,.79);
     // WebGL allocates immutable texture storage on first use. Never upload
     // a one-pixel stand-in and then change the size of that texture.
     function attachTone(){
@@ -54,18 +54,24 @@ window.iskraNikita = (() => {
         "transformed.y+=liftBrow*(1.-smoothstep(.15,1.3,brow))*smoothstep(20.,51.,local.z);");
       shader.fragmentShader="varying vec3 local;\n"+shader.fragmentShader.replace(
         "#include <map_fragment>","#include <map_fragment>\n"+
-        "float a=abs(local.x),edge=1.-smoothstep(46.,72.,a),facing=smoothstep(8.,48.,local.z);"+
-        "float beard=smoothstep(22.,59.,a)*(1.-smoothstep(-69.,-21.,local.y));"+
-        "vec3 base=mix(vec3(.695,.303,.211),vec3(.436,.254,.205),beard);"+
+        "float a=abs(local.x),edge=1.-smoothstep(52.,72.,a),facing=smoothstep(10.,56.,local.z);"+
+        "float beard=smoothstep(30.,65.,a)*(1.-smoothstep(-61.,-20.,local.y));"+
+        "vec3 base=mix(vec3(.689,.322,.265),vec3(.371,.21,.172),beard);"+
         "float nape=1.-smoothstep(-2.,8.,local.y+52.+.004*local.z*local.z);"+
         "float fade=(1.-smoothstep(-78.,-29.,local.z))*(1.-nape);"+
         "base=mix(base,vec3(.047,.031,.028),fade*smoothstep(-76.,-31.,local.y));"+
-        "diffuseColor.rgb=mix(base,diffuseColor.rgb*vec3(.958,.942,.959),edge*facing);"+
+        "diffuseColor.rgb=mix(base,diffuseColor.rgb*vec3(.955,.96,1.05),edge*facing);"+
         "float blush=length((vec2(a,local.y)-vec2(36.,-24.))*vec2(.045,.065));"+
         "float warmth=(1.-smoothstep(.2,1.4,blush))+.63*smoothstep(93.,108.,local.z);"+
-        "diffuseColor.rgb*=1.-vec3(.012,.153,.102)*warmth;"+
-        "float lip=abs(local.y+61.-.003*local.x*local.x);"+
-        "diffuseColor.rgb*=1.-.33*(1.-smoothstep(.3,2.4,lip))*(1.-smoothstep(20.,29.,a));"+
+        "diffuseColor.rgb*=1.-vec3(.012,.124,.087)*warmth;"+
+        "float temple=length((vec2(a,local.y)-vec2(57.,-11.))*vec2(.068,.048));"+
+        "float flush=(1.-smoothstep(.15,1.25,temple))*facing;"+
+        "diffuseColor.rgb*=1.-vec3(.085,.245,.178)*flush;"+
+        "float orbit=length(vec2((a-30.)*.049,local.y*.078));"+
+        "diffuseColor.rgb*=1.-vec3(.244,.325,.28)*(1.-smoothstep(.24,1.34,orbit))*facing;"+
+        "float jaw=1.-smoothstep(-96.,-59.,local.y+.008*a*a);"+
+        "diffuseColor.rgb*=1.-vec3(.135,.107,.068)*jaw;"+
+        "diffuseColor.rgb*=1.-.32*(1.-smoothstep(-96.,-41.,local.y))*(1.-smoothstep(-28.,65.,local.z));"+
         "diffuseColor.rgb*=1.-.38*smoothstep(41.,71.,local.y);");
     };
     function mesh(parent,g,m){
@@ -77,7 +83,7 @@ window.iskraNikita = (() => {
       o.position.set(...p);o.scale.set(...axes);return o;
     }
     function surface(parent,mat,w,h,point,motion){
-      const pos=[],uv=[],col=[],indices=[],target=[],stride=w+1;
+      const pos=[],uv=[],col=[],indices=[],target=[],relaxed=[],stride=w+1;
       const color=new T.Color();
       for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
         const u=i/w,v=j/h,p=point(u,v,0);
@@ -85,6 +91,7 @@ window.iskraNikita = (() => {
         if(motion){
           const next=point(u,v,1);
           target.push(next[0],next[1],next[2]);
+          if(motion===jaw)relaxed.push(...atRest(p));
         }
         if(mat.vertexColors){
           color.setHex(p[3]).multiplyScalar(p[4]??1);
@@ -94,12 +101,14 @@ window.iskraNikita = (() => {
           const x=p[0],y=p[1],a=abs(x);
           // Anatomical landmarks measured in head space. In particular the
           // nose, lip seam and chin must not slide when fitting the jaw.
-          const brow=bell(y-17,9),lip=bell(y+62,9);
-          const px=627+x*(6.03+.36*bell(y+37,12)*bell(a,23)-.26*lip*bell(a,41)
-            +.41*brow*bell(a-14,11)-.18*brow*bell(a-55,9));
-          const py=479-6.18*y+24*smooth(-y/36)-13*smooth((-y-66)/32)
-            +brow*(8*bell(a-30,15)-18*bell(a-57,10))
-            +lip*(4-4*bell(a-25,5))+(p[3]||0);
+          const brow=bell(y-18,9),lip=bell(y+65,8);
+          const px=627+x*(5.96-.24*bell(y+37,12)*bell(a,23)-.14*lip*bell(a,40)
+            +.36*brow*bell(a-14,11)+.13*brow*bell(a-56,11));
+          // Keep the eye and lip creases on the articulated surfaces only.
+          const orbit=bell(a-30,16)*bell(y,6.6);
+          const py=479-6.07*y+18*smooth(-y/36)-26*smooth((-y-68)/36)
+            +brow*(7*bell(a-30,15)-15*bell(a-50,9)+2*Math.sign(x))
+            +lip*(1.4-11*bell(a-31,10))+(p[3]??(y>0?-36:39)*orbit);
           uv.push(px/1254,1-(p[4]??py)/1254);
         }else if(mat.map)uv.push(p[3],p[4]);
         const a=j*stride+i;
@@ -110,6 +119,7 @@ window.iskraNikita = (() => {
       if(col.length)g.setAttribute("color",attribute(col));
       if(uv.length)g.setAttribute("uv",attribute(uv,2));
       if(motion)g.morphAttributes.position=[attribute(target)];
+      if(relaxed.length)g.morphAttributes.position.push(attribute(relaxed));
       g.computeVertexNormals();
       const o=mesh(parent,g,mat);
       if(motion)motion.push(o);
@@ -126,10 +136,10 @@ window.iskraNikita = (() => {
     }
 
     // Skull sections: height, half breadth, plane of face, occiput.
-    const skull=[[-105,.1,65,64],[-103,16,75,47],[-98,26,81,27],[-91,35,83,4],
-      [-81,48,82,-20],[-68,58,84,-44],[-52,64,88,-73],[-33,68,86,-93],[-13,69,82,-101],
-      [4,69,81,-104],[20,70,85,-104],[43,69,84,-100],[63,65,80,-92],
-      [80,56,68,-80],[98,39,45,-59],[110,7,9,-14],[111,.1,-2,-2.1]];
+    const skull=[[-111,.1,60,59],[-109,15,73,42],[-103,26,78,17],[-93,39,80,-7],
+      [-83,50,82,-25],[-68,59,86,-47],[-52,65,88,-71],[-33,69,86,-89],[-13,70,82,-95],
+      [4,70,81,-95],[20,71,85,-96],[43,71,85,-93],[63,68,81,-86],
+      [80,59,69,-76],[98,39,44,-58],[110,7,9,-14],[111,.1,-2,-2.1]];
     function section(y){
       let n=1;
       while(n<skull.length-1 && skull[n][0]<y)n++;
@@ -140,43 +150,53 @@ window.iskraNikita = (() => {
       const a=abs(x),side=Math.sign(x);
       const socket=bell(a-31,18)*bell(y,10);
       const fold=bell(a-(21-.44*(y+41)),4.2)*bell(y+53,15);
-      return -7.3*socket + 3.8*bell(a-32,21)*bell(y-13,8)
-        + 7.3*bell(a-41,19)*bell(y+25,17) + 4.7*bell(a-46,17)*bell(y+46,19)
-        + 14.6*bell(x,10.8)*bell(y+19,24) + 16.3*bell(x+.6,11.1)*bell(y+36,12)
-        - 1.8*bell(x,9.3)*bell(y+35,5.9)+3.7*bell(x,8.3)*bell(y+43,5.2)
-        + 10*bell(a-14.9,5.9)*bell(y+38,7.4) - 3*bell(a-10,4.7)*bell(y+42,2.9)
-        - 2.4*fold - (3.4+side*.45)*bell(a-31,4)*bell(y+58-side,6)
-        + 1.3*bell(a-4,2.8)*bell(y+54,6) - 2.1*bell(x,15)*bell(y+76,5.5)
-        + 3.5*bell(x,16)*bell(y+62,9) - 1.5*bell(a-26,6)*bell(y+61,9)
-        + 3.2*bell(x,22)*bell(y+89,12);
+      return -8.4*socket + 4.7*bell(a-32,21)*bell(y-13,8)
+        + 9.6*bell(a-41,20)*bell(y+23,17) + 5.7*bell(a-46,17)*bell(y+44,18)
+        + 12.6*bell(x,12.5)*bell(y+20,25) + 15.6*bell(x+.6,13.7)*bell(y+37,11.8)
+        + 3.2*bell(x,9)*bell(y+44,5.1)
+        + 9.6*bell(a-16,5.8)*bell(y+39,7.2) - 1.75*bell(a-10,5.5)*bell(y+43,2.6)
+        - 2.65*fold - (2.7+side*.65)*bell(a-32,4)*bell(y+58-side,7)
+        + 1.2*bell(a-4,2.8)*bell(y+54,6) - 2.1*bell(x,15)*bell(y+79,5.5)
+        + 4.3*bell(x,16)*bell(y+65,10) - .8*bell(a-26,6)*bell(y+62,9)
+        + 3*bell(x,22)*bell(y+92,11);
     }
     function front(x,y,ring=section(y)){
       const [,r,f,b]=ring,c=sqrt(max(0,1-(x/r)**2));
-      return f-.5*(f-b)*(1-c)*(1-.44*c)+smooth(c*2)*cheek(x,y);
+      return f-.5*(f-b)*(1-c)*(1-.48*c)+smooth(c*2)*cheek(x,y);
     }
     function beard(x,y){
       const a=abs(x);
       return max(.94*bell(a-12,14)*bell(y+54+.12*a,5.6),
         bell(x,8)*bell(y+75,4),smooth((-y-75+.017*a*a)/15)*smooth((-y-5)/32));
     }
-    function drop(x,y){return 4.7*smooth((-57-y)/18)*bell(x,39)}
+    function drop(x,y){return 4.7*smooth((-60-y)/17)*bell(x,39)}
+    // At rest the cheek descends and releases the corner of the mouth.
+    function atRest([x,y,z]){
+      const a=abs(x),side=Math.sign(x),k=smooth((z-34)/37);
+      const edge=bell(a-29,16)*bell(y+62,13),cheek=bell(a-40,19)*bell(y+38,20);
+      return [x-side*k*edge*3.6,y-k*(edge*3.5+cheek*1.8-1.6*bell(x,29)*bell(y+68,15)),
+        z+k*(3.6*edge-2.8*cheek+3.1*bell(x,19)*bell(y+64,10))];
+    }
     const face=surface(head,skin,186,145,(u,v,s)=>{
-      const angle=tau*(u-.5),y=mix(-105,111,v),ring=section(y);
+      const angle=tau*(u-.5),y=mix(-110,111,v),ring=section(y);
       const [,r,f,b]=ring,c=cos(angle),x=r*sin(angle),a=abs(x);
       const z=c>0?front(x,y,ring):.5*(f+b+c*(f-b));
-      return [x,y-s*drop(x,y)*smooth(c),z];
+      const lower=smooth((-y-52)/56)*(1-smooth((z+2)/69));
+      return [x,y-s*drop(x,y)*smooth(c)-lower*10,z];
     },jaw);
     face.name="Никита · лицо";
     // A continuous rolled helix surrounds the darker bowl of each ear.
     for(const side of [-1,1]){
-      const ear=group(head);ear.position.set(side*72,-13,-9);ear.rotation.y=side*.99;
+      const ear=group(head);ear.position.set(side*73,-16,-5);ear.rotation.y=side*.94;
       surface(ear,shade,48,42,(u,v)=>{
         const a=tau*u,r=sin(PI*v),s=sin(a)*r,c=cos(a)*r;
-        const x=17*c*(1+.29*s)+4*s,y=28.7*s;
+        const x=16*c*(1+.36*s)+6*s,y=28.7*s;
         const rim=bell(r-.873,.116),fold=bell(r-.54-.075*sin(3*a),.114)*smooth(c+.56);
         const tragus=bell(c+.45,.247)*bell(s+.16,.263),canal=bell(c+.14,.26)*bell(s+.06,.34);
-        const z=cos(PI*v)*6+(rim*5.2+fold*4.4+tragus*6.3-2.1-2*canal)*smooth((.53-v)*8);
-        return [x*side,y,z,0xe1876e,.68+.27*rim+.27*fold+.22*tragus-.52*canal+.24*smooth(-s*2)];
+        const bowl=bell(c-.05,.39)*bell(s-.32,.38);
+        const arch=bell(c-.24+.42*s,.13)*bell(s-.04,.51);
+        const z=cos(PI*v)*6+(rim*4+fold*3.7+tragus*6.8+arch*4.2-2.1-2*canal-2*bowl)*smooth((.53-v)*8);
+        return [x*side,y,z,0xdc8b75,.62+.29*rim+.26*fold+.31*tragus-.43*canal-.29*bowl+.38*arch+.24*smooth(-s*2)];
       });
     }
     // Both lids ride on the same curved cornea. Its texture stays put as the
@@ -185,7 +205,7 @@ window.iskraNikita = (() => {
     iris.width=iris.height=192;
     const ctx=iris.getContext("2d"), tint=ctx.createRadialGradient(96,96,0,96,96,79);
     for(const [t,col] of [[0,"#110d14"],[.219,"#130d10"],[.23,"#40231a"],[.31,"#553628"],
-      [.385,"#34221e"],[.414,"#251b1c"],[.445,"#99847c"],[.55,"#b7a59f"],[1,"#a5766e"]])tint.addColorStop(t,col);
+      [.361,"#412e26"],[.389,"#292029"],[.414,"#958993"],[.51,"#dad5d4"],[1,"#c49d94"]])tint.addColorStop(t,col);
     ctx.fillStyle=tint;ctx.fillRect(0,0,192,192);
     for(let i=0;i<130;i++){
       const a=random()*tau;
@@ -198,26 +218,27 @@ window.iskraNikita = (() => {
     ctx.fillStyle="#fff4e9";ctx.beginPath();ctx.ellipse(84,84,5.1,3.3,-.48,0,tau);ctx.fill();
     ctx.fillStyle="#a5a9ae";ctx.beginPath();ctx.arc(107,88,2.9,0,tau);ctx.fill();
     const eyeMap=new T.CanvasTexture(iris);eyeMap.colorSpace=T.SRGBColorSpace;
-    const white=matte(0xffffff,.53);white.map=eyeMap;
+    const white=matte(0xf1edee,.43);white.map=eyeMap;
     white.onBeforeCompile=shader=>{
       shader.vertexShader="varying float rim;\n"+shader.vertexShader.replace(
-        "#include <begin_vertex>","#include <begin_vertex>\n rim=abs(abs(position.x)-29.9);");
+        "#include <morphtarget_vertex>","#include <morphtarget_vertex>\n"+
+        "rim=abs(abs(position.x)-29.9);vMapUv.y+=(transformed.y-position.y)/36.5;");
       shader.fragmentShader="varying float rim;\n"+shader.fragmentShader.replace(
         "#include <map_fragment>","#include <map_fragment>\n"+
-        "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.129,.114),.87*smoothstep(8.,15.4,rim));");
+        "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.147,.124),.92*smoothstep(7.,15.1,rim));");
     };
     for(const side of [-1,1]){
       const x0=side*30.9,y0=side*.21;
       function eye(u,v,blink){
-        const d=2*u-1,x=x0+side*(d*15.54-.88);
-        const arc=(1-d*d)**.83;
-        const y=y0-1.95+1.02*d+arc*mix(-1.48+.38*d,mix(5.41-.94*d-.14*side,-1.47+.38*d,blink),v);
-        const z=front(x,y)+.42+arc*(5.2-.064*(y-y0)**2);
+        const d=2*u-1,x=x0+side*(d*15.09-.68);
+        const arc=(1-d*d)**.85;
+        const y=y0-2.03+.63*d+arc*mix(-2.36+.32*d,mix(8.19-.45*d-.29*side,-2.36+.32*d,blink),v);
+        const z=front(x,y)+.3+arc*(4.84-.068*(y-y0)**2);
         return [x,y,z];
       }
       const cornea=surface(head,white,36,9,(u,v,s)=>{
         const [x,y,z]=eye(u,v,s);
-        return [x,y,z,.5+(x-x0+side*.63)/36.5,.5+(y-y0-.36)/36.5];
+        return [x,y,z,.5+(x-x0+side*.39)/36.5,.5+(y-y0+.31)/36.5];
       },lids);
       cornea.name="Никита · глаз";
       for(const lid of [-1,1]){
@@ -226,39 +247,41 @@ window.iskraNikita = (() => {
           const taper=.34+.66*sin(PI*u);
           const y=h+lid*v*(lid===1?10+8*s:6.5)*taper;
           const d=front(x,y);
-          const depth=mix(z+.32,d-.4,smooth(v))+.87*sin(v*PI)*taper
-            -(lid>0?.68:0)*bell(v-.34,.11)*taper;
-          return [x,y,depth,-lid*(1-v)*(8.3+8*(1-2*u)**2)];
+          const depth=mix(z+.11,d-.28,smooth(v))+.81*sin(v*PI)*taper
+            -(lid>0?.79:0)*bell(v-.37,.094)*taper;
+          return [x,y,depth,-lid*(1-v)*(12+8*(1-2*u)**2)];
         },lids);
       }
-      surface(head,shade,36,2,(u,v,s)=>{
-        const [x,y,z]=eye(u,1,s);
-        return [x,y+v*1.03*sin(PI*u),z+.54,0x4c2b26];
+      for(const lid of [0,1])surface(head,shade,36,2,(u,v,s)=>{
+        const [x,y,z]=eye(u,lid,s);
+        const rim=sin(PI*u)**.52;
+        return [x,y+(lid?v*1.38-.12:-v*.51)*rim,z+.47+v*.21,
+          lid?0x512c26:0x9d6257,.74+v*.43];
       },lids);
     }
 
     // The lip line rises unevenly towards the dimples.
-    function smile(t){return -62.65+1.94*t*t-.07*t+.21*cos(t*PI*2)+1.17*t**6}
+    function smile(t){return -64.55+1.13*t*t+.71*t+.14*cos(t*PI*2)+.9*t**6}
     for(const side of [-1,0,1]){
       surface(head,side?skin:shade,60,8,(u,v,s)=>{
-        const t=u*2-1,x=t*28.2,fade=max(0,1-t*t)**1.17;
-        const top=smile(t),base=top-fade*(.47+s*4.7);
-        const bow=3.1+.94*bell(abs(t)-.27,.17)-.41*bell(t,.11);
-        const y=side===1?top+bow*v*fade:side===-1?base-5.8*v*fade:mix(base,top,v);
-        const z=front(x,y)+fade*(side?(1-v)*1.15+(side===1?.24:.68)*sin(v*PI)-.12*v:.91)+.09;
+        const t=u*2-1,x=t*29.9,fade=max(0,1-t*t)**.89;
+        const top=smile(t),base=top-fade*(.48+s*4.7);
+        const bow=3.1+.77*bell(abs(t)-.3,.19)-.41*bell(t,.12);
+        const y=side===1?top+bow*v*fade:side===-1?base-6.35*v*fade:mix(base,top,v);
+        const z=front(x,y)+fade*(side?(1-v)*.91+(side===1?.54:.86)*sin(v*PI)-.15*v:.89)+.09;
         if(side){
-          const seam=889-(27+6*t)*t*t;
-          return [x,y,z,0,seam-side*(3+v*fade*(side===1?23:43))];
+          const seam=889-(26+7*t)*t*t;
+          return [x,y,z,0,seam-side*(1+v*fade*(side===1?22:38))];
         }
-        return [x,y,z,0x712e2a,.76+.29*sin(v*PI)+.24*v-.13*t*t];
+        return [x,y,z,0x84382e,.78+.29*sin(v*PI)+.24*v-.13*t*t];
       },jaw);
     }
     // Short, sparse stubble on the chin, philtrum and sides of the jaw.
     const hairs=[],ends=[];
-    for(let n=0;n<16700;n++){
+    for(let n=0;n<21200;n++){
       const x=random()*136-68,y=-102+97*random();
       if(abs(x)>section(y)[1]-1 || random()>beard(x,y)*(.16+.27*smooth((abs(x)-45)/18)))continue;
-      const z=front(x,y)+.37,d=.46+random()*.68;
+      const z=front(x,y)+.37,d=.29+random()*.69;
       for(const [dx,dy] of [[-.107,0],[.107,0],[x*.011,-d-.52]]){
         hairs.push(x+dx,y+dy,z);
         ends.push(x+dx,y+dy-drop(x,y),z);
@@ -266,22 +289,24 @@ window.iskraNikita = (() => {
     }
     const stubble=new T.BufferGeometry();
     stubble.setAttribute("position",new T.Float32BufferAttribute(hairs,3));
-    stubble.morphAttributes.position=[new T.Float32BufferAttribute(ends,3)];
+    const idle=[];
+    for(let i=0;i<hairs.length;i+=3)idle.push(...atRest(hairs.slice(i,i+3)));
+    stubble.morphAttributes.position=[new T.Float32BufferAttribute(ends,3),new T.Float32BufferAttribute(idle,3)];
     jaw.push(mesh(head,stubble,new T.MeshBasicMaterial({color:0x77514a,side:T.DoubleSide})));
 
     // The part sits on the temple. The hairline follows the forehead,
     // drops into narrow sideburns, then tapers into the nape below the ear.
     function hairline(a){
       const c=cos(a);
-      return 14+55*smooth((c-.27)/.6)-21*bell(c-.205,.097)
-        -64*smooth(-c/.84)+2.4*sin(5*a)+1.4*sin(12*a)+.9*sin(51*a);
+      return 10+59*smooth((c-.37)/.43)-11*bell(c-.24,.103)
+        -52*smooth(-c/.84)+2.2*sin(5*a)+1.7*sin(12*a)+.78*sin(51*a);
     }
     function scalp(a,v){
       const edge=hairline(a);
       const theta=mix(Math.asin((edge-6)/104),PI*.5,v);
       const y=6+104*sin(theta),ring=section(y),[,r,f,b]=ring,c=cos(a);
       const x=r*sin(a),z=c>0?front(x,y,ring):.5*(f+b+c*(f-b));
-      const width=cos(theta)*(.65+4.4*smooth(v*2)+5*smooth((y-1)/60)*smooth(v*4));
+      const width=cos(theta)*(.65+4.1*smooth(v*2)+7*smooth((y-1)/59)*smooth(v*4));
       return [x+width*sin(a),y+9*smooth((y-31)/76),z+c*width];
     }
     surface(head,shade,128,34,(u,v)=>{
@@ -316,7 +341,7 @@ window.iskraNikita = (() => {
     }
     for(let i=0;i<465;i++){
       const s=i%2?1:-1,a=s*(.57+random()*2.58),height=random()**1.5;
-      const path=[],part=(.14+.4*random())*s,amp=.8+3.1*random();
+      const path=[],part=(.16+.42*random())*s,amp=.8+6.6*random();
       for(let j=0;j<=6;j++){
         const t=j/6,angle=a+part*t+.04*sin(t*7+a*13);
         const [x,y,z]=scalp(angle,max(0,height*.72+.16*t+.043*sin(t*PI)));
@@ -333,7 +358,7 @@ window.iskraNikita = (() => {
       const strong=1-smooth((abs(a)-.58)/.52);
       const w=strong*(.75+random()*.31);
       const reach=w*(14+5*bend+5*wave+random()*7);
-      const lift=w*(10+5*sweep+3*wave+8*random())-4*smooth(-a/.57);
+      const lift=w*(6+4*sweep+4*wave+7*random())-4*smooth(-a/.57);
       const turn=-24*w-8*sin(2.4*a)+5*bend;
       const root=random()*4-2;
       const path=[[x,y+root-3,z-3],
@@ -385,6 +410,41 @@ window.iskraNikita = (() => {
         [x-28,y+4+j*4,z-13],[x-30,y-4,z-26],[x-26,y-11,z-38]],
         .12+random()**2*1.43,.44+random()*.88,19);
     }
+    // Break the part into curls with their own roots, crests and loose tips.
+    for(let i=0;i<32;i++){
+      const side=i%2?1:-1,a=side*(.35+random()*1.23);
+      const [x,y,z]=scalp(a,.24+random()*.31);
+      const d=7+random()*9,tip=i<8?24:7;
+      const path=[[x*.86,y,z-7],[x+side*2,y+6,z+4],
+        [x+side*3,y+5,z+8],[x+side*d*.31,y-2,z+10],
+        [x+side*2,y-d*.8,z+12],[x-side*2,y-d,z+10],
+        [x-side*5,y-d-tip,z+9],[x-side*12,y-d-tip-3,z+12]];
+      for(let j=0;j<7;j++){
+        const s=j*.87-3;
+        lock(path.map(([u,v,w])=>[u+s,v+s+random(),w+random()*2]),.41+random()*1.55,.65+random()*.86,20);
+      }
+    }
+    for(let i=0;i<8;i++){
+      const x=-39+random()*80,y=103+random()*14,z=29+random()*36;
+      for(let j=0;j<12;j++){
+        const k=x+j*.54,d=y-j*.48;
+        lock([[k+11,80,z-10],[k+8,d-16,z+3],[k+6,d,z+9],
+          [k-1,d+6,z+6],[k-11,d+9,z-2],[k-19,d+5,z+2]],
+          .12+random()*.83,.69+random()*.7,15);
+      }
+    }
+    // A loose wave at the part and fine tapered sideburns in profile.
+    for(let i=0;i<37;i++){
+      const t=random(),x=-56+11*t,y=33+13*t+random()*10;
+      const path=[[x-2,73,28],[x-3,68,49],[x-3,62,59],[x-3,55,64],
+        [x-1,y+8,66],[x+4,y,69],[x+11+random()*6,y-2-random()*6,70+5*t]];
+      lock(path,.08+random()*.46,.75+random()*.92,20);
+    }
+    for(const s of [-1,1])for(let i=0;i<62;i++){
+      const k=random(),z=15+17*k,h=10*k-14+random()*4;
+      lock([[s*68,31,z+3],[s*71,20,z+2],[s*71.8,7,z],
+        [s*71,h+4,z+1],[s*70,h,z+3]],.19+.44*random(),.58+.51*random(),10);
+    }
     const hair=new T.BufferGeometry();
     hair.setAttribute("position",new T.Float32BufferAttribute(locks,3));
     hair.setAttribute("color",new T.Float32BufferAttribute(tones,3));
@@ -405,7 +465,7 @@ window.iskraNikita = (() => {
 
     // Neck, dropped shoulder seams, folded hood and drawcords.
     const edge=matte(0x454451),cords=matte(0x17171e),tips=matte(0xf5bd45,.34);
-    const neck=[[46,-40,50,-22],[49,-108,53,-21],[57,-141,60,-22],[83,-174,70,-24]];
+    const neck=[[48,-40,50,-22],[54,-108,56,-17],[60,-141,64,-22],[83,-174,70,-24]];
     const chest=[[45,-127,42,-17],[108,-154,89,-18],[171,-181,105,-19],[199,-223,114,-17],
       [185,-296,122,-11],[169,-380,119,-12],[158,-486,111,-11],[161,-583,112,-8],
       [174,-649,122,-7],[171,-678,122,-9],[168,-683,118,-8],[168,-725,117,-8],
@@ -568,8 +628,13 @@ window.iskraNikita = (() => {
         (portrait?.111:mix(-.053,.076,focus))+.027*cos(1.11*t),"YXZ");
       body.position.y=(portrait?-16:1658)+1.6*sin(t*1.77);
       const blink=smooth(1+min(b/.078,(.044-b)/.144));
-      for(const part of lids)part.morphTargetInfluences[0]=blink;
-      for(const part of jaw)part.morphTargetInfluences[0]=mouth;
+      const alert=max(pulse(.5,.3),.75*pulse(2,.31),attention*(1-focus)*.45);
+      for(const part of lids)part.morphTargetInfluences[0]=mix(.206*(1-alert),1,blink);
+      const relaxed=(portrait?.08:.87-.73*focus)+.095*mouth;
+      for(const part of jaw){
+        part.morphTargetInfluences[0]=mouth;
+        part.morphTargetInfluences[1]=relaxed;
+      }
       expression.value=1.7*pulse(.5,.3)+1.2*pulse(2,.31)-.6*nod;
       eyeMap.offset.x=(portrait?-.059:mix(-.026*turn,-.053,focus))-.042*glance+.014*Math.tanh(5*sin(t*2.35));
       eyeMap.offset.y=.012*nod+.009*sin(t*2.28)+.033*attention*(1-focus);
@@ -589,8 +654,8 @@ window.iskraNikita = (() => {
       const light=new T.DirectionalLight(color,power);
       light.position.set(x,y,z);scene.add(light);
     };
-    scene.add(new T.HemisphereLight(0xfffaf7,0xf2d5c9,1.49));
-    key(0xfff1e9,2.05,-4,4,5);key(0xa6cbff,2.57,5,2,-3);key(0xffdda1,1.32,-3,4,-4);
+    scene.add(new T.HemisphereLight(0xfffaf7,0xf1dbd6,1.61));
+    key(0xfff4f3,2.45,-4,3,5);key(0x99bffa,1.73,5,2,-3);key(0xffdda1,1.46,-3,4,-4);
     const pose=build(T,scene,true);
     const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
     let start=performance.now(),frame,last=-100;

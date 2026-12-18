@@ -5386,6 +5386,151 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 }
 @media(prefers-reduced-motion:no-preference){.modeLibrary[open] .libraryBody{animation:menuIn .24s ease-out}}
 @keyframes menuIn{from{opacity:0;transform:translateY(7px)}}
+/* Menu and office. Keep scene-space controls in their game positions,
+   using a shared edge fade instead of a separate panel around every label. */
+:root{
+ --uiGold:#ffdf80;
+ --uiShadow:0 1px 3px #010615,0 1px 8px #020714b8;
+ --uiGlow:drop-shadow(0 1px 3px #010614d9);
+}
+#firstLight .openingTools button,#lightShift.liteTitle #lightAudio,#dock :is(button.icon,#floorMap),.modeLibrary .libraryClose{
+ background:none;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;
+ color:#f7f9ff;text-shadow:var(--uiShadow);font-weight:550
+}
+#firstLight .openingTools svg,#dock button svg,#lightShift.liteTitle #lightAudio svg{filter:var(--uiGlow)}
+#title #buttons.shiftStart #play,#lightShift.liteTitle #lightActions .primary,#firstLight #beginShift{
+ position:relative;background:none;color:var(--uiGold);border:0;border-radius:0;box-shadow:none;
+ padding:.45em .1em;font-size:clamp(22px,1.96vw,32px);font-weight:590;text-shadow:var(--uiShadow)
+}
+#title #buttons.shiftStart #play::after,#lightShift.liteTitle #lightActions .primary::after,#firstLight #beginShift::after{
+ content:"";position:absolute;inset:auto 0 0;height:1px;
+ background:linear-gradient(90deg,currentColor 0 18%,#ffdf804a 18% 100%);box-shadow:0 1px 5px #01061388
+}
+#title #playText{font-weight:610}
+#firstLight #beginShift{min-width:0;width:min(100%,14em)}
+#title #buttons.shiftStart #play svg,#lightShift.liteTitle #lightActions .primary svg,#firstLight #beginShift svg{
+ width:.88em;height:.88em;filter:var(--uiGlow);transition:translate .18s ease-out
+}
+#title #buttons.shiftStart button:focus-visible,#lightShift.liteTitle #lightActions button:focus-visible,#firstLight button:focus-visible{
+ outline:1px solid #fff9;outline-offset:3px
+}
+#firstLight #beginShift:focus-visible{outline:none;color:#ffe993}
+#firstLight #beginShift:focus-visible::after{background:currentColor}
+#title #buttons.shiftStart :is(#duelHome,#homeMore),#lightShift.liteTitle #lightActions :is(#duelLite,#liteMore){
+ padding-inline:.12em;font-weight:510
+}
+@media(max-width:450px),(max-height:500px){
+ #title #buttons.shiftStart #play,#lightShift.liteTitle #lightActions .primary,#firstLight #beginShift{font-size:20px}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ #title #play:hover svg,#firstLight #beginShift:hover svg,#lightShift.liteTitle #lightActions .primary:hover svg{translate:4px 0}
+}
+
+/* Help opened from the title keeps the scene visible on the right. */
+#overlay:not([data-view]){
+ place-items:center start;
+ padding:max(14px,env(safe-area-inset-top)) max(6.6vw,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(6.6vw,env(safe-area-inset-left));
+ background:linear-gradient(90deg,#050c18f5,#061022d6 38%,#0a14284d 73%,#09142619);backdrop-filter:none
+}
+#overlay:not([data-view]) #sheet{
+ background:none;border:0;box-shadow:none;border-radius:0;max-height:100%;width:min(510px,100%);text-align:left;
+ padding:8px 8px 12px;color:#f6f8ff;text-shadow:var(--uiShadow);overscroll-behavior:contain
+}
+#overlay:not([data-view]) #heading{font:580 clamp(30px,3.8vw,52px)/1.08 Onest,sans-serif;letter-spacing:-.04em;margin:0 0 .45em}
+#overlay:not([data-view]) #sheet p{color:#e1e6f0;line-height:1.43;font-weight:460}
+#overlay:not([data-view]) #rules div{gap:12px}
+#overlay:not([data-view]) #rules kbd{background:none;color:var(--uiGold);padding:0;font:530 .96em/1.26 Onest,sans-serif;text-align:right}
+#overlay:not([data-view]) #sheet :is(button,#presetRow>div){
+ background:none;border:0;box-shadow:none;border-radius:0;text-shadow:var(--uiShadow)
+}
+#overlay:not([data-view]) #sheet #presetRow button[aria-pressed=true]{color:var(--uiGold);box-shadow:inset 0 -2px var(--uiGold)}
+#overlay:not([data-view]) #sheet button:not([data-quality]){
+ width:fit-content;max-width:100%;justify-content:flex-start;align-items:flex-start;padding:10px 0;
+ min-height:44px;margin:0;font-weight:530;line-height:1.25
+}
+#overlay:not([data-view]) #sheet #resume{font-size:clamp(21px,1.8vw,28px);color:var(--uiGold);padding-block:14px}
+#overlay:not([data-view]) #sheet .two{gap:2em}
+#overlay:not([data-view]) #sheet .two button{flex:none;align-items:center}
+#overlay:not([data-view]) #sheet #shortChoice{text-align:left}
+#overlay:not([data-view]) #sheet button:focus-visible,#dock button:focus-visible{
+ outline:1px solid var(--uiGold);outline-offset:2px
+}
+@media(max-width:800px){
+ #overlay:not([data-view]){place-items:center;padding-inline:max(4vw,env(safe-area-inset-left)) max(4vw,env(safe-area-inset-right));background:#060d20d9}
+ #overlay:not([data-view]) #sheet #presetRow button{padding-inline:3px}
+}
+#hud:has(:is(#goal,#day,#tally,#hint,#idea):not([hidden]))::before{
+ content:"";position:absolute;inset:0 0 auto;height:calc(var(--top) + 154px);pointer-events:none;
+ background:linear-gradient(180deg,#040a18d9,#06102291 42%,#0811254d 65%,transparent);
+}
+#hud:has(:is(#guide,#touch,#near,#watch,#ride.mounted):not([hidden]))::after{
+ content:"";position:absolute;inset:auto 0 0;z-index:-1;height:calc(var(--low) + 116px);pointer-events:none;
+ background:linear-gradient(0deg,#020918af,transparent);
+}
+#hud :is(#day,#goal,#guide,#tally,#hint,#idea,#shiftGuide),body #hud.focusShift #goal:not([hidden]),
+#hud :is(#watch,#near,#ride),#hud.focusShift #ride:not(.mounted),body #meet,body #mirrorGate,#hud #officeMoves button{
+ background:none;color:#f6f9ff;text-shadow:var(--uiShadow);box-shadow:none;
+ border:0;border-radius:0;backdrop-filter:none;font-weight:510;letter-spacing:-.01em
+}
+#hud :is(#tally,#day){padding-inline:0;gap:.55em;font-weight:540}
+#hud :is(#tally,#goal,#idea) svg,#meet svg,#mirrorGate svg,#hud #officeMoves svg{filter:var(--uiGlow)}
+#hud #goal,#hud.focusShift #goal:not([hidden]){font-weight:600}
+#hud #shiftGuide{color:#e6ebf7}
+#hud #shiftGuide .planTitle{border-color:#ffdf807d;color:var(--uiGold);font-weight:540}
+#hud #shiftGuide b{color:var(--uiGold);font-weight:680}
+#hud :is(#watch,#near,#ride,#idea,#hint),#hud.focusShift #ride:not(.mounted),body #meet,body #mirrorGate,#hud #officeMoves button{
+ background:radial-gradient(ellipse 66% 64% at center,#040b20a8,#0510255c 46%,transparent 79%);
+ color:#fff;font-weight:580;text-shadow:0 1px 3px #010615,0 1px 7px #020613,0 0 13px #040916
+}
+#hud :is(#near,#watch){font-size:clamp(17px,1.52vw,25px)}
+#hud :is(#near,#watch,#ride:not(.mounted))::after,body #mirrorGate.atLever::after{
+ content:"";position:absolute;bottom:2px;left:50%;width:30px;height:2px;transform:translateX(-50%);
+ border:0;background:var(--uiGold);box-shadow:0 1px 4px #01071288
+}
+#hud :is(#guide,#near,#watch) kbd,body #meet kbd,body #mirrorGate kbd{
+ min-width:1.55em;height:1.55em;padding:0 .28em;line-height:1.47;
+ border:1px solid #ffdf80b3;border-radius:3px;background:#060c2154;
+ color:var(--uiGold);font-weight:650;box-shadow:0 1px 6px #0003
+}
+body #mirrorGate svg{stroke:var(--uiGold)}
+#hud #touch button,#hud #pad{
+ background:#07101e3b;box-shadow:inset 0 0 16px #08133138,0 1px 8px #0002;border:1px solid #ffffff99;
+ color:white;text-shadow:var(--uiShadow)
+}
+#hud #touch #jump{border-color:#ffdf80c7}
+#hud #touch button svg{filter:var(--uiGlow)}
+#hud #touch #jump svg{color:var(--uiGold)}
+#hud #stick{background:#ffffff87;border:1px solid #fff9}
+#hud #touch button:active{background:#07101e96;border-color:var(--uiGold)}
+#hud button:focus-visible,body :is(#meet,#mirrorGate):focus-visible{outline:2px solid var(--uiGold);outline-offset:1px}
+@media(min-height:586px){
+ #hud #shiftGuide{margin-top:-4px}
+}
+@media(min-height:586px) and (min-width:1061px){
+ #hud #shiftGuide{margin-top:-9px}
+}
+@media(max-width:360px){
+ body.storyRoute #hud #day{padding-inline:0;font-size:12px;gap:.45em}
+ #dock:has(#phone:not([hidden])){gap:2px}
+}
+@media(max-height:585px) and (orientation:portrait){
+ body.storyRoute #hud #shiftGuide{top:calc(var(--top) + 96px);bottom:auto;max-width:92vw}
+ #overlay:not([data-view]) #sheet p,#overlay:not([data-view]) #rules{font-size:14px;line-height:1.26;margin-block:.6em}
+ #overlay:not([data-view]) #rules div{padding-block:.24em}
+ #overlay:not([data-view]) #heading{font-size:26px}
+ #overlay:not([data-view]) #sheet #visualPresets{margin-top:5px;padding-top:5px}
+ #overlay:not([data-view]) #sheet #resume{padding-block:8px}
+}
+@media(max-width:520px) and (min-height:640px){
+ #mirrorGate:not(.atLever),#officeMoves{margin-top:-10px}
+}
+@media(max-width:1060px) and (min-height:586px){
+ #hud:has(#goal:not([hidden]))::before{height:calc(var(--top) + 205px);background:linear-gradient(180deg,#040a18d6,#06102290 53%,transparent)}
+}
+@media(hover:hover){
+ #overlay:not([data-view]) #sheet button:hover,#firstLight .openingTools button:hover,#dock button:hover,#hud button:hover,
+ body #meet:hover,body #mirrorGate:hover,#hud #officeMoves button:hover,#hud #goal:hover{color:#ffe598}
+}
 </style>
 <section id="loading" class="screen" data-phase="connect" aria-label="Загрузка игры">
   <div class="il-art" aria-hidden="true">
@@ -10623,11 +10768,11 @@ window.iskraStartLite = function(){
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
  const engine={url:'./assets/iskra-bc0554d5bb4bda.js',bytes:4853971};
- window.iskraNikitaPortrait='./assets/nikita-a80465246a0be4.webp';
- window.iskraNikitaTone='./assets/nikita-tone-402b523aea9f46.webp';
+ window.iskraNikitaPortrait='./assets/nikita-68aab8e687a73f.webp';
+ window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
-   promenade:'./assets/promenade-13822f18e1b55c.js',winter:'./assets/winter-068fdc5c1b563d.js',
-   drift:['./assets/nikita-3d21ba4c44242e.js','./assets/drift-98bb4797458d3b.js'],garden:['./assets/garden-55a28f8783a348.js'],
+   promenade:'./assets/promenade-8355638fb1aaa8.js',winter:'./assets/winter-068fdc5c1b563d.js',
+   drift:['./assets/nikita-bfcddceeae53b5.js','./assets/drift-f056cabdec525b.js'],garden:['./assets/garden-cd67c0bc27eec2.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',

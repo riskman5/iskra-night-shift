@@ -129,28 +129,98 @@ window.iskraGarden={court,open(opts={}){
   if(document.querySelector('#garden'))return;
   const root=document.createElement('dialog');
   root.id='garden';root.setAttribute('aria-label','Падел в зимнем саду');
-  root.innerHTML='<style>'+
-    '#garden[open]{--side:max(2.6vw,14px,env(safe-area-inset-left));--gold:#ffdf6e;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;margin:0;border:0;background:#101630;color:white;font:600 clamp(15px,2.1vh,21px)/1.25 Onest,Arial,sans-serif;touch-action:none;user-select:none}'+
-    '#garden canvas{display:block;position:static;width:100%;height:100%;touch-action:none}'+
-    '#garden[data-render=webgl]::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#060d2dda,transparent 16%,transparent 80%,#060d2def)}'+
-    '#garden .cue{position:absolute;top:49%;width:100%;text-align:center;pointer-events:none;color:#ffdf6e;font:800 clamp(16px,min(5vw,3.3vh),32px)/1.1 Onest,Arial,sans-serif;text-shadow:0 2px 6px #000,0 0 20px #000}'+
-    '@media(max-aspect-ratio:3/4){#garden .cue{top:58%}}@media(max-height:490px){#garden .cue{top:45%}}'+
-    '#garden :is(header,footer){position:absolute;left:var(--side);right:max(var(--side),env(safe-area-inset-right));display:flex;align-items:center;gap:8px;pointer-events:none;text-shadow:0 2px 6px #000}'+
-    '#garden header{top:max(12px,env(safe-area-inset-top))}#garden footer{bottom:max(15px,env(safe-area-inset-bottom))}'+
-    '#garden :is(button,b,strong){font:inherit}#garden button{cursor:pointer;pointer-events:auto;color:#fff;border:1px solid #eef5ff55;background:#112444d9;border-radius:12px;min-width:44px;min-height:44px;padding:0 .9em;touch-action:none;box-shadow:0 3px 8px #0003}'+
-    '#garden header button{display:grid;place-items:center;padding:0;font-size:21px}#garden button svg{width:24px;height:24px;fill:currentColor}'+
-    '#garden button.primary{background:#ffdf67;color:#211623;border-color:#ffe8a6;font-weight:780}#garden button:active{transform:translateY(2px)}#garden button:focus-visible{outline:3px solid white;outline-offset:3px}'+
-    '#garden output{display:flex;align-items:center;gap:.48em;margin-right:auto;font-size:1.04em}#garden output b{font-size:1.62em;font-weight:800;font-variant-numeric:tabular-nums}#garden output :first-child,#garden output :nth-child(2){color:var(--gold)}'+
-    '#garden[data-render=webgl] output{background:#0b1c3999;box-shadow:0 1px 14px 5px #0b1c3999;border-radius:12px;padding:3px 6px}'+
-    '#garden footer b{margin-right:auto;max-width:60%;text-wrap:balance}#garden footer button{font-size:1.1em;min-width:6em;min-height:clamp(46px,7vh,65px)}'+
-    '#garden aside{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:18px;background:#050a1cd9;overflow:auto;touch-action:pan-y}#garden section{width:min(27em,100%);text-shadow:0 2px 8px #000}'+
-    '#garden h2{color:#ffe285;margin:0 0 .45em;font:800 2em/1.1 Onest,Arial,sans-serif;letter-spacing:-.03em}#garden p{font-weight:500;line-height:1.4;margin:.8em 0;white-space:pre-line}#garden section button{display:inline-block;margin:8px 8px 0 0}#garden [inert]{visibility:hidden}'+
-    '#garden [hidden]{display:none!important}@media(max-width:580px){#garden header{gap:5px}#garden output{gap:.32em;font-size:14px}#garden footer button{min-width:5em;padding:0 .54em;font-size:15px}#garden footer b{font-size:13px}}'+
-    '@media(max-height:490px){#garden footer{bottom:max(6px,env(safe-area-inset-bottom))}#garden header{top:max(4px,env(safe-area-inset-top))}#garden h2{font-size:1.55em}#garden aside{padding:10px}#garden section{width:min(36em,100%)}#garden p{font-size:14px;line-height:1.3}}'+
-    '</style><canvas aria-label="Искра внизу, Павел на дальней половине корта"></canvas>'+
-    '<header><output aria-label="Счёт"><span>Искра</span><b>0</b> : <b>0</b><span>Павел</span></output>'+
-    '<button aria-label="Как играть">?</button><button aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zM14 4h5v16h-5z"/></svg></button>'+
-    '<button aria-label="Выйти из сада"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg></button></header>'+
+  root.innerHTML=`<style>
+#garden[open]{
+  --side:max(2.8vw,16px,env(safe-area-inset-left));--gold:#ffe16a;
+  --shade:0 1px 3px #050917,0 1px 9px #060e22be;
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+  padding:0;margin:0;border:0;background:#101630;color:white;
+  font:500 clamp(15px,2.1vh,21px)/1.28 Onest,Arial,sans-serif;text-shadow:var(--shade);
+  touch-action:none;user-select:none
+}
+#garden [hidden]{display:none!important}
+#garden [inert]{visibility:hidden}
+#garden canvas{display:block;position:static;width:100%;height:100%;touch-action:none}
+#garden[data-render=webgl]::before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#050c2096,transparent 17%,transparent 80%,#050c2096)
+}
+#garden .cue{
+  position:absolute;top:49%;width:100%;text-align:center;pointer-events:none;
+  color:var(--gold);font:580 clamp(17px,min(5vw,3.3vh),32px)/1.1 Onest,Arial,sans-serif;
+  text-shadow:var(--shade),0 0 3px #010817
+}
+#garden :is(header,footer){
+  position:absolute;left:var(--side);right:max(var(--side),env(safe-area-inset-right));
+  display:flex;align-items:center;gap:12px;pointer-events:none
+}
+#garden header{top:max(14px,2.4vh,env(safe-area-inset-top));gap:4px}
+#garden footer{bottom:max(18px,3.8vh,env(safe-area-inset-bottom))}
+#garden :is(button,b,strong){font:inherit}
+#garden button{
+  position:relative;cursor:pointer;pointer-events:auto;color:#fff;text-shadow:inherit;
+  border:none;background:none;border-radius:0;min-width:44px;min-height:44px;padding:0 .65em;
+  touch-action:none;box-shadow:none;transition:color .16s
+}
+#garden header button{display:grid;place-items:center;padding:0;font-size:23px;font-weight:420}
+#garden button svg{width:24px;height:24px;fill:currentColor;filter:drop-shadow(0 1px 4px #030816)}
+#garden button.primary{color:var(--gold);font-weight:620}
+#garden button:is(:hover,:focus-visible){color:var(--gold);filter:none}
+#garden button:active{color:white}
+#garden button:focus-visible{outline:1px solid currentColor;outline-offset:3px}
+#garden output{
+  display:flex;align-items:center;gap:.56em;margin-right:auto;font-size:1.04em;
+  letter-spacing:.016em;line-height:1;font-variant-numeric:tabular-nums
+}
+#garden output b{font-size:1.75em;font-weight:530;letter-spacing:-.04em}
+#garden output :first-child,#garden output :nth-child(2){color:var(--gold)}
+#garden output i{width:1px;height:1.35em;background:#ffffffe3;box-shadow:0 1px 3px #11192d;transform:skewX(-11deg)}
+#garden footer b{margin-right:auto;max-width:60%;text-wrap:balance;font-size:.95em;line-height:1.4}
+#garden footer button{font-size:1.09em;min-width:6em;min-height:clamp(48px,7vh,65px)}
+#garden :is(section,footer) button:after{
+  position:absolute;content:"";inset:auto 0 0;height:1px;background:currentColor;opacity:.65;
+  box-shadow:0 1px 4px #07122199
+}
+#garden :is(section,footer) .primary:after{opacity:1}
+#garden :is(section,footer) button:focus-visible{outline:0}
+#garden :is(section,footer) button:focus-visible:after{height:2px;opacity:1}
+#garden aside{
+  position:absolute;inset:0;display:grid;align-items:center;padding:max(20px,4vh) max(6vw,var(--side));
+  background:linear-gradient(90deg,#050c20ca,#050c2087 41%,#050c2021 81%);
+  overflow:auto;touch-action:pan-y
+}
+#garden aside *{touch-action:pan-y}
+#garden section{width:min(28em,100%);line-height:1.45}
+#garden h2{
+  color:white;margin:0 0 .45em;font:520 clamp(28px,min(4.5vw,6.3vh),58px)/1.1 Onest,Arial,sans-serif;
+  letter-spacing:-.035em
+}
+#garden h2:before{content:"";display:block;width:1.12em;height:2px;background:var(--gold);margin-bottom:.49em}
+#garden p{font-weight:450;line-height:1.37;margin:.86em 0;white-space:pre-line;text-wrap:pretty}
+#garden section button{display:inline-flex;padding:0 .27em;margin:.55em 1.15em 0 0}
+@media(max-aspect-ratio:3/4){#garden .cue{top:58%}}
+@media(max-width:580px){
+  #garden header{gap:0}
+  #garden output{gap:.44em;font-size:14px}
+  #garden footer{gap:9px}
+  #garden footer button{min-width:5.25em;padding:0 .22em;font-size:15px}
+  #garden footer b{font-size:13px}
+  #garden aside{background:linear-gradient(90deg,#050c20b8,#050c208f)}
+  #garden section button{margin-right:.67em}
+}
+@media(max-height:490px){
+  #garden footer{bottom:max(10px,env(safe-area-inset-bottom))}
+  #garden header{top:max(5px,env(safe-area-inset-top))}
+  #garden h2{font-size:1.62em}
+  #garden aside{padding:18px var(--side)}
+  #garden section{width:min(37em,100%)}
+  #garden p{font-size:14px;line-height:1.27}
+  #garden .cue{top:45%}
+}
+</style>`+'<canvas aria-label="Искра внизу, Павел на дальней половине корта"></canvas>'+
+    '<header><output aria-label="Счёт"><span>Искра</span><b>0</b><i aria-hidden="true"></i><b>0</b><span>Павел</span></output>'+
+    '<button aria-label="Как играть">?</button><button aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M7 4h2v16H7zM15 4h2v16h-2z"/></svg></button>'+
+    '<button aria-label="Выйти из сада"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></header>'+
     '<footer><b></b><button hidden>Свеча</button><button class="primary">Подать</button></footer>'+
     '<aside hidden><section><h2></h2><p></p><button class="primary"></button><button>Выйти</button></section></aside>';
   document.body.append(root);root.showModal();

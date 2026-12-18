@@ -13,34 +13,128 @@ window.iskraPromenade=function(opts){
   panel.setAttribute('aria-label',garage?'Подземная парковка':'Зимний сад');
   panel.innerHTML=`
 <style>
-#promenade[open]{--edge:max(16px,env(safe-area-inset-left));--top:max(14px,env(safe-area-inset-top));--foot:max(20px,env(safe-area-inset-bottom));display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;margin:0;border:0;background:#101726;color:white;font:600 16px/1.26 Onest,Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#promenade[open]{
+  --edge:max(clamp(18px,3vw,54px),env(safe-area-inset-left));
+  --end:max(var(--edge),env(safe-area-inset-right));
+  --top:max(clamp(14px,2.4vh,32px),env(safe-area-inset-top));
+  --foot:max(clamp(18px,3.8vh,44px),env(safe-area-inset-bottom));
+  --gold:#ffe16a;--shade:0 1px 3px #050917,0 1px 9px #060e22be;
+  display:block;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+  padding:0;margin:0;border:0;overflow:hidden;background:#101726;color:white;
+  font:500 clamp(15px,1.3vw,20px)/1.28 Onest,Arial,sans-serif;
+  text-shadow:var(--shade);touch-action:none;user-select:none
+}
 #promenade [hidden]{display:none!important}
-#promenade canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#promenade[open]:focus{outline:none}
+#promenade canvas{width:100%;height:100%;position:static;display:block;touch-action:none;cursor:grab}
 #promenade canvas:active{cursor:grabbing}
-#promenade button{color:white;background:#101729da;border:1px solid #ffffff40;font:inherit;cursor:pointer;min-height:44px;padding:10px 15px;border-radius:14px;box-shadow:0 4px 16px #02061b33}
-#promenade button:focus-visible{outline:3px solid white;outline-offset:3px}
-#promenade button:hover{border-color:white}
-#promenade .pNav,#promenade .pExit{position:absolute;top:var(--top)}
-#promenade .pNav{left:var(--edge);max-width:calc(100% - 96px)}
-#promenade .pNav:after{content:"";border:solid #ffd854;border-width:0 2px 2px 0;display:inline-block;width:7px;height:7px;transform:translateY(-3px) rotate(45deg);margin-left:14px}
-#promenade .pExit{width:45px;padding:0;right:max(15px,env(safe-area-inset-right));font-size:23px}
-#promenade .pPin{position:absolute;transform:translate(-50%,-100%);background:#151720ed;white-space:nowrap;border-radius:24px;font-size:15px;pointer-events:auto}
-#promenade .pPin:after{content:"";position:absolute;bottom:-8px;left:calc(50% - 7px);width:0;height:0;border:7px solid transparent;border-top:8px solid #ffdc52;border-bottom:0}
-#promenade .pAction,#promenade .pPrimary{background:#ffda50;color:#241907;border-color:#ffe586}
-#promenade .pAction{position:absolute;right:max(18px,env(safe-area-inset-right));bottom:var(--foot);min-height:53px;max-width:56vw}
-#promenade .pHelp{position:absolute;text-shadow:0 1px 5px #010924,0 1px 2px #010924;left:var(--edge);bottom:var(--foot);font-size:14px;pointer-events:none}
-#promenade .pStick{position:absolute;left:calc(var(--edge) + 10px);bottom:var(--foot);height:108px;width:108px;border:2px solid #ffffff69;background:#0d162d5e;border-radius:50%;box-shadow:inset 0 2px 12px #0809152e}
-#promenade .pStick b{pointer-events:none;position:absolute;left:calc(50% - 22px);top:calc(50% - 22px);width:44px;height:44px;border-radius:50%;background:#ffffffe0;box-shadow:0 3px 12px #0005}
-#promenade .pChoices{position:absolute;top:calc(var(--top) + 52px);left:var(--edge);max-width:calc(100% - 36px);max-height:calc(100% - 95px);overflow:auto;display:grid;gap:7px;background:#0f1729ed;border-radius:17px;padding:9px}
-#promenade .pChoices button{text-align:left;min-width:215px}
-#promenade .pTalk{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#071127eb 38%);padding:75px var(--edge) var(--foot);text-align:center}
-#promenade .pTalk b{color:#ffdc67}
-#promenade .pTalk p{margin:8px auto 16px;max-width:550px;text-wrap:balance;font-size:clamp(16px,2.4vh,24px)}
-#promenade .pTalk button{display:inline-block;margin:3px}
-@media(max-width:680px),(max-height:510px){#promenade[open]{font-size:14px}#promenade .pPin{font-size:13px;padding:8px 11px}#promenade .pHelp{display:none}#promenade .pTalk{padding-top:40px}}
+#promenade nav:before{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#050c207d,transparent 17%,transparent 79%,#050c2087)
+}
+#promenade[data-mode=talk] nav:before{background:linear-gradient(#050c204d,transparent 16%)}
+#promenade[data-mode=menu] nav:before{
+  background:linear-gradient(90deg,#050c20c2,transparent min(630px,120vw)),linear-gradient(#050c2066,transparent 28%)
+}
+#promenade button{
+  position:relative;display:inline-flex;min-height:44px;min-width:44px;padding:.54em .4em;
+  cursor:pointer;color:inherit;text-shadow:inherit;font:inherit;letter-spacing:.012em;
+  border:0;border-radius:0;background:none;box-shadow:none;
+  transition:color .16s
+}
+#promenade button:focus-visible{outline:1px solid currentColor;outline-offset:3px}
+#promenade :is(.pNav,.pExit){position:absolute;top:var(--top)}
+#promenade .pNav{left:var(--edge);max-width:calc(100% - var(--edge) - var(--end) - 48px);padding-left:0;gap:.72em}
+#promenade .pNav:before,#promenade .pTalk b:before{
+  content:"";width:1.55em;height:2px;display:inline-block;background:var(--gold);box-shadow:0 1px 5px #090e1faa
+}
+#promenade .pNav:after{
+  content:"";border:solid var(--gold);border-width:0 1.5px 1.5px 0;width:.42em;height:.42em;
+  transform:translateY(-.1em) rotate(45deg);filter:drop-shadow(0 1px 3px #11192d)
+}
+#promenade .pNav[aria-expanded=true]:after{transform:translateY(.1em) rotate(225deg)}
+#promenade .pExit{padding:0;right:var(--end);font-size:26px;font-weight:360}
+#promenade .pPin{
+  position:absolute;transform:translate(-50%,-100%);white-space:nowrap;pointer-events:auto;
+  padding:0 .7em .5em;font-size:clamp(14px,1.15vw,19px);font-weight:560;
+  background:radial-gradient(ellipse,#09132a78,transparent 73%);text-shadow:var(--shade),0 0 2px #071221
+}
+#promenade .pPin:before{
+  position:absolute;content:"";bottom:4px;left:.7em;right:.7em;height:1px;
+  background:linear-gradient(90deg,transparent,#fff9 32%,#fff9 68%,transparent)
+}
+#promenade .pPin:after{
+  position:absolute;content:"";bottom:1px;left:calc(50% - 3.5px);width:7px;height:7px;
+  background:var(--gold);transform:rotate(45deg);box-shadow:0 1px 7px #141731
+}
+#promenade :is(.pAction,.pPrimary){color:var(--gold);font-weight:620}
+#promenade .pAction{
+  position:absolute;right:var(--end);bottom:var(--foot);min-height:52px;max-width:56vw;font-size:1.12em
+}
+#promenade :is(.pAction,.pPrimary,.pBack):after{
+  position:absolute;content:"";inset:auto 0 0;height:1px;background:currentColor;box-shadow:0 1px 4px #07122199
+}
+#promenade .pBack:after{opacity:.55}
+#promenade .pHelp{
+  position:absolute;left:var(--edge);bottom:var(--foot);display:flex;align-items:center;gap:1.45em;
+  font-size:clamp(14px,1.08vw,17px);pointer-events:none
+}
+#promenade .pHelp b{font-weight:600;color:var(--gold);padding-right:.4em;letter-spacing:.05em}
+#promenade .pStick{
+  position:absolute;left:var(--edge);bottom:var(--foot);height:108px;width:108px;
+  border:1px solid #fff9;border-radius:50%;box-shadow:0 1px 5px #0f172933,inset 0 0 24px #14223a3d
+}
+#promenade .pStick b{
+  position:absolute;pointer-events:none;left:calc(50% - 21px);top:calc(50% - 21px);width:42px;height:42px;
+  border:1.5px solid var(--gold);border-radius:50%;background:#ffe36629;box-shadow:0 1px 7px #0c193c55
+}
+#promenade .pStick b:after{position:absolute;content:"";inset:16px;background:var(--gold);border-radius:50%}
+#promenade .pChoices{
+  position:absolute;top:calc(var(--top) + 56px);left:var(--edge);display:grid;
+  max-width:calc(100% - var(--edge) - var(--end));max-height:calc(100% - var(--top) - var(--foot) - 64px);
+  overflow:auto;touch-action:pan-y;padding:3px 4px
+}
+#promenade .pChoices button{
+  justify-content:flex-start;padding:.8em .3em;min-width:min(16em,80vw);touch-action:pan-y;
+  border-top:1px solid #ffffff50;text-align:left
+}
+#promenade .pChoices button:last-child{color:#dbe5f1;font-size:.95em}
+#promenade .pChoices button:before{
+  content:"";width:.47em;height:.47em;border:solid var(--gold);border-width:1px 1px 0 0;
+  transform:rotate(45deg);margin:0 .45em 0 .1em
+}
+#promenade .pChoices button:last-child:before{transform:rotate(-135deg);border-color:inherit}
+#promenade .pTalk{
+  position:absolute;inset:auto 0 0;text-align:center;padding:11vh var(--end) var(--foot) var(--edge);
+  background:linear-gradient(transparent,#070f2166 46%,#050a19a1)
+}
+#promenade .pTalk b{
+  display:inline-flex;align-items:center;gap:.7em;font-weight:600;font-size:.91em;letter-spacing:.04em;color:var(--gold)
+}
+#promenade .pTalk p{
+  margin:.52em auto .75em;max-width:33em;text-wrap:balance;font-size:clamp(16px,2.4vh,25px);
+  line-height:1.4;font-weight:470
+}
+#promenade .pTalk button{margin:0 .65em;min-width:6.8em}
+#promenade button:is(:hover,:active,:focus-visible){color:var(--gold);filter:none}
+#promenade button:active{color:white}
+@media(max-width:680px),(max-height:510px){
+  #promenade[open]{font-size:14px}
+  #promenade .pHelp{display:none}
+  #promenade .pTalk{padding-top:7vh}
+  #promenade .pPin{font-size:14px}
+}
+@media(max-height:500px) and (min-aspect-ratio:3/2){
+  #promenade .pTalk{
+    inset:0 55% 0 0;text-align:left;display:flex;flex-flow:row wrap;align-content:center;
+    padding:0 0 0 var(--edge);background:linear-gradient(90deg,#060d20ab,#060d2057 76%,transparent)
+  }
+  #promenade .pTalk p{flex-basis:100%;margin:.65em 0;font-size:15px}
+  #promenade .pTalk button{margin:0 1em 0 0}
+}
 </style>
 <nav><button class="pNav" aria-expanded="false"></button><button class="pExit" aria-label="Вернуться">×</button></nav>
-<button class="pPin" hidden></button><span class="pHelp">WASD · Идти　 Мышь · Осмотреться　 E · Действие</span>
+<button class="pPin" hidden></button><span class="pHelp"><span><b>WASD</b> Идти</span><span><b>Мышь</b> Осмотреться</span><span><b>E</b> Действие</span></span>
 <div class="pStick"><b></b></div><button hidden class="pAction"></button>
 <div class="pChoices" hidden></div>
 <div class="pTalk" hidden><b>Никита · Дрифт-мастер</b><p></p><button class="pPrimary">К машине</button><button class="pBack">Погулять</button></div>`;

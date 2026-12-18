@@ -909,80 +909,161 @@
   }
   const markup=`
   <style>
-  #drift{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border:0;margin:0;color:#fffbf4;touch-action:none;background:#171e30;font:520 17px/1.26 Onest,Arial,sans-serif;--pad:clamp(16px,3vw,52px);--top:max(18px,env(safe-area-inset-top));--bot:max(17px,env(safe-area-inset-bottom))}
-  #drift [hidden]{display:none!important}
-  #drift button{font:650 16px/1.15 Onest,Arial,sans-serif;border:1px solid #fff3;border-radius:14px;min-height:46px;color:#fff;padding:.7em 1.15em;background:#151d2dcc;box-shadow:none;white-space:nowrap;touch-action:none}
-  #drift button:active,#drift button.down,#drift button.primary{background:#ffda42;color:#1c1926;border-color:transparent}
-  #drift .dWorld,#drift .dMenu,#drift .dHud{position:absolute;inset:0;width:100%;height:100%;display:block}
-  #drift .dMenu{background:linear-gradient(90deg,#090e1bed, #090e1b77 42%,transparent 69%),linear-gradient(0deg,#070d1add,transparent 35%)}
-  #drift .dSpeaker{position:absolute;inset:auto auto 12% 1%;height:min(75vh,58vw);width:min(54vh,37vw);pointer-events:none;mask-image:linear-gradient(black 63%,transparent 98%)}
-  #drift .dBrief{position:absolute;left:var(--pad);top:var(--top);max-width:54vw;text-shadow:0 2px 8px #000b}
-  #drift .dEyebrow{font-weight:620;font-size:clamp(13px,1.2vw,17px);color:#ffe27d;letter-spacing:.04em}
-  #drift h2{font:720 clamp(24px,4.2vw,68px)/1.07 Unbounded,Onest,sans-serif;letter-spacing:-.043em;margin:.23em 0;white-space:normal;color:inherit}
-  #drift .dSpeak{position:absolute;left:var(--pad);bottom:calc(18vh + 18px);width:min(380px,34vw);background:linear-gradient(0deg,#0b1222ed,#0b12227d);box-shadow:0 8px 55px #0b122279;padding:14px 18px;border-radius:15px;font-size:clamp(15px,1.4vw,20px)}
-  #drift .dSpeak b{display:block;color:#ffdc5a;font-size:.86em;margin-bottom:5px}
-  #drift .dActions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;align-items:center}
-  #drift .dActions button{font-size:clamp(15px,1.5vw,20px);min-height:54px}
-  #drift .dGarage{position:absolute;bottom:calc(var(--bot) + 1vh);right:var(--pad);left:var(--pad);display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
-  #drift .dLevels{display:flex;gap:8px;margin:9px 0 0}
-  #drift .dLevels button{padding:10px 19px;font-size:19px}
-  #drift button[aria-pressed=true]{background:#faf9f2;color:#1b2030}
-  #drift .dTrack{font-weight:650;font-size:18px}
-  #drift .dRecord{font-size:14px;color:#d9e3f2;padding-left:9px}
-  #drift .dClose,#drift .dPause{position:absolute;right:var(--pad);top:var(--top);width:46px;padding:0;font-size:24px;z-index:2}
-  #drift .dHud{pointer-events:none;background:linear-gradient(0deg,#101422ba,transparent 20%,transparent 77%,#101422b9);font-variant-numeric:tabular-nums;text-shadow:0 2px 8px #0b1021}
-  #drift .dHud button{pointer-events:auto}
-  #drift .dScore,#drift .dLap{position:absolute;top:var(--top);left:var(--pad);font-size:clamp(13px,1.5vw,18px)}
-  #drift .dScore strong{display:block;font:800 clamp(22px,3.8vw,52px)/1.2 Unbounded,sans-serif;color:#ffdc59}
-  #drift .dLap{left:auto;right:calc(var(--pad) + 65px);text-align:right}
-  #drift .dLap b{display:block;line-height:1.55}
-  #drift .dLine{position:absolute;top:calc(var(--top) + 74px);left:auto;right:var(--pad);width:min(14vw,165px);height:auto}
-  #drift .dHint{position:absolute;top:calc(var(--top) + 5px);left:50%;transform:translateX(-50%);text-align:center;min-width:170px;font-size:clamp(16px,1.5vw,23px)}
-  #drift .dHint b{display:block;font:650 clamp(20px,2.5vw,40px)/1.25 Unbounded,sans-serif;color:#fff9eb}
-  #drift .dHint span{font-size:.92em;display:inline-block;background:#0a1226ce;border-radius:9px;padding:5px 12px;margin-top:5px}
-  #drift .dGain{position:absolute;top:34%;left:50%;transform:translateX(-50%);font:730 clamp(19px,2.1vw,36px)/1 Unbounded,sans-serif;color:#ffdc59;white-space:nowrap}
-  #drift .dGear{position:absolute;left:50%;bottom:var(--bot);transform:translateX(-50%);text-align:center}
-  #drift .dGear strong{font:720 clamp(20px,2.7vw,38px)/1.2 Unbounded,sans-serif}
-  #drift .dGear small{display:block;font-size:13px}
-  #drift .dPad{position:absolute;left:var(--pad);right:var(--pad);bottom:var(--bot);display:flex;align-items:end;gap:9px}
-  #drift .dPad button{width:clamp(60px,8vw,100px);height:clamp(60px,8vw,100px);font-size:31px;padding:2px;border-radius:22px;border-width:2px}
-  #drift .dPad [data-input=drift]{margin-left:auto;background:#ffdc4a;color:#181928;font-size:clamp(15px,1.6vw,22px);width:clamp(103px,15vw,180px)}
-  #drift .dPad [data-input=drift].down{background:#ff982e}
-  #drift .dModal{position:absolute;inset:0;display:grid;place-content:center;background:#080e1dbd;text-align:center;padding:20px}
-  #drift .dModal .dActions{justify-content:center;margin-top:25px}
-  #drift .dModal p{margin:8px auto 0;max-width:510px}
-  @media(max-aspect-ratio: 82/100){
-    #drift .dMenu{background:linear-gradient(0deg,#0b1224 3%,#0b1224b9 42%,transparent 68%,#0b1224a8)}
-    #drift .dBrief{max-width:calc(100% - 85px)}
-    #drift h2{font-size:clamp(22px,6.6vw,40px)}
-    #drift .dSpeaker{left:-13%;height:49%;bottom:14%;width:73%}
-    #drift .dSpeak{left:auto;right:var(--pad);bottom:calc(33% - 2vh);width:47%;box-shadow:none;background:#0c1323bf;font-size:clamp(14px,1.9vh,18px);padding:11px 12px}
-    #drift .dGarage{flex-direction:column;align-items:stretch;gap:12px}
-    #drift .dLevels button{flex:1;min-height:42px}
-    #drift .dActions{flex-wrap:nowrap}
-    #drift .dActions button{flex:1;padding:9px 6px;font-size:15px;min-height:48px}
-    #drift .dHint{top:calc(var(--top) + 85px);width:72%}
-    #drift .dLine{top:calc(var(--top) + 65px);width:19vw}
-    #drift .dGear{bottom:calc(var(--bot) + 80px)}
-    #drift .dModal .dActions{flex-wrap:wrap}
-  }
-  @media(min-aspect-ratio:82/100) and (max-height:560px){
-    #drift .dBrief{display:none}
-    #drift .dGarage{bottom:var(--bot)}
-    #drift .dSpeak{font-size:13px;bottom:108px;padding:8px 10px;width:40vw}
-    #drift .dSpeaker{height:72vh;bottom:18%}
-    #drift .dGarage button{min-height:40px;padding:7px 12px}
-    #drift .dRecord{font-size:12px}
-    #drift .dTrack{font-size:15px}
-    #drift .dHint{top:var(--top);font-size:13px}
-    #drift .dHint b{font-size:17px}
-    #drift .dActions{gap:6px}
-  }
-  </style>
+#drift{
+  --gold:#ffe16a;--shade:0 1px 3px #050917,0 1px 9px #060e22be;
+  --pad:max(clamp(16px,3vw,52px),env(safe-area-inset-left));--end:max(var(--pad),env(safe-area-inset-right));
+  --top:max(clamp(14px,2.4vh,32px),env(safe-area-inset-top));--bot:max(clamp(18px,3.8vh,44px),env(safe-area-inset-bottom));
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;
+  padding:0;border:0;margin:0;color:white;touch-action:none;background:#171e30;
+  font:500 17px/1.3 Onest,Arial,sans-serif;text-shadow:var(--shade)
+}
+#drift [hidden]{display:none!important}
+#drift button{
+  position:relative;font:530 16px/1.2 Onest,Arial,sans-serif;letter-spacing:.01em;
+  min-height:46px;min-width:44px;padding:.62em .7em;border:0;border-radius:0;color:inherit;
+  text-shadow:inherit;background:none;box-shadow:none;white-space:nowrap;touch-action:none;
+  transition:color .16s
+}
+#drift :is(.dActions,.dLevels,.dPad) button:after{
+  position:absolute;content:"";inset:auto 0 0;height:1px;background:currentColor;
+  box-shadow:0 1px 4px #07122199;opacity:.5
+}
+#drift button:is(.primary,[aria-pressed=true],[data-input=drift]){color:var(--gold);font-weight:620}
+#drift button:is(:hover,:focus-visible){color:var(--gold);filter:none}
+#drift button:is(.primary,.down,:hover,[aria-pressed=true],[data-input=drift]):after{opacity:1}
+#drift button:focus-visible{outline:1px solid currentColor;outline-offset:3px}
+#drift :is(.dLevels,.dActions) button:focus-visible{outline:0}
+#drift :is(.dLevels,.dActions) button:focus-visible:after{height:3px}
+#drift button:is(:active,.down){color:white}
+#drift :is(.dWorld,.dMenu,.dHud){position:absolute;inset:0;width:100%;height:100%;display:block}
+#drift .dMenu{
+  background:linear-gradient(90deg,#090e1b88,transparent 58%),linear-gradient(0deg,#070d1abb,transparent 37%)
+}
+#drift .dSpeaker{
+  position:absolute;inset:auto auto 12% 1%;height:min(75vh,58vw);width:min(54vh,37vw);
+  pointer-events:none;
+  mask-image:linear-gradient(black 63%,transparent 96%),linear-gradient(90deg,transparent,black 10%,black 90%,transparent);
+  mask-composite:intersect
+}
+#drift .dBrief{position:absolute;left:var(--pad);top:calc(var(--top) + 10px);max-width:54vw}
+#drift .dEyebrow{
+  display:inline-flex;align-items:center;gap:.8em;font-size:clamp(13px,1.15vw,18px);
+  color:var(--gold);letter-spacing:.08em;font-weight:560
+}
+#drift .dEyebrow:before{
+  content:"";width:1.55em;height:2px;display:inline-block;background:var(--gold);box-shadow:0 1px 5px #090e1faa
+}
+#drift h2{font:520 clamp(30px,min(5vw,7.3vh),68px)/1.08 Onest,Arial,sans-serif;letter-spacing:-.034em;margin:.42em 0 .26em}
+#drift .dSpeak{
+  position:absolute;left:var(--pad);bottom:calc(18vh + 22px);width:min(420px,34vw);
+  font-size:clamp(15px,1.38vw,21px);line-height:1.36;text-wrap:pretty
+}
+#drift .dSpeak b{display:block;color:var(--gold);font-size:.87em;font-weight:580;letter-spacing:.032em;margin-bottom:.3em}
+#drift .dGarage{
+  position:absolute;bottom:var(--bot);right:var(--end);left:var(--pad);display:flex;
+  align-items:flex-end;justify-content:space-between;gap:16px
+}
+#drift .dActions{display:flex;flex-wrap:wrap;gap:1.1em;justify-content:flex-end;align-items:center}
+#drift .dActions button{font-size:clamp(15px,1.5vw,21px);min-height:50px}
+#drift .dActions .primary:before{
+  content:"";width:.47em;height:.47em;border:solid currentColor;border-width:1.5px 1.5px 0 0;
+  transform:rotate(45deg);margin-right:.16em;filter:drop-shadow(0 1px 3px #091126)
+}
+#drift .dLevels{display:flex;gap:8px;margin:.45em 0 0}
+#drift .dLevels button{padding:9px 16px;font-size:19px}
+#drift .dLevels button[aria-pressed=true]:after{height:2px}
+#drift .dTrack{font-weight:580;font-size:clamp(16px,1.5vw,23px)}
+#drift .dRecord{font-size:clamp(14px,1.1vw,17px);color:#e2ebfb;margin-left:.85em}
+#drift :is(.dClose,.dPause){
+  position:absolute;right:var(--end);top:var(--top);width:46px;padding:0;
+  font-size:26px;font-weight:360;z-index:2
+}
+#drift .dPause svg{width:24px;height:24px;filter:drop-shadow(0 1px 4px #030816)}
+#drift .dHud{
+  pointer-events:none;font-variant-numeric:tabular-nums;
+  background:linear-gradient(0deg,#050c2096,transparent 20%,transparent 77%,#050c2087)
+}
+#drift .dHud button{pointer-events:auto}
+#drift :is(.dScore,.dLap){position:absolute;top:var(--top);left:var(--pad);font-size:clamp(14px,1.38vw,19px)}
+#drift .dScore strong{
+  display:block;font-size:clamp(28px,4vw,55px);font-weight:560;letter-spacing:-.035em;color:var(--gold)
+}
+#drift .dLap{left:auto;right:calc(var(--end) + 60px);text-align:right}
+#drift .dLap b{display:block;line-height:1.55;font-weight:600}
+#drift .dLine{
+  position:absolute;top:calc(var(--top) + 68px);left:auto;right:var(--end);
+  width:min(13vw,164px);height:auto;filter:drop-shadow(0 1px 3px #070d1a)
+}
+#drift .dHint{
+  position:absolute;top:var(--top);left:50%;transform:translateX(-50%);text-align:center;
+  min-width:170px;font-size:clamp(16px,1.45vw,22px)
+}
+#drift .dHint b{display:block;font:570 clamp(22px,2.5vw,41px)/1.2 Onest,Arial,sans-serif;letter-spacing:-.021em}
+#drift .dHint span{font-size:.89em;display:inline-block;color:var(--gold);margin-top:.4em;text-shadow:var(--shade),0 0 3px #010817}
+#drift .dGain{
+  position:absolute;top:34%;left:50%;transform:translateX(-50%);font:580 clamp(20px,2.15vw,36px)/1.12 Onest,Arial,sans-serif;
+  color:var(--gold);white-space:nowrap;text-shadow:var(--shade),0 0 3px #010817
+}
+#drift .dGear{position:absolute;left:50%;bottom:var(--bot);transform:translateX(-50%);text-align:center}
+#drift .dGear strong{font:540 clamp(25px,2.9vw,42px)/1.08 Onest,Arial,sans-serif;letter-spacing:-.035em}
+#drift .dGear small{display:block;font-size:13px;letter-spacing:.08em}
+#drift .dPad{
+  position:absolute;left:var(--pad);right:var(--end);bottom:var(--bot);
+  display:flex;align-items:end;gap:14px
+}
+#drift .dPad button{width:clamp(60px,8vw,100px);height:clamp(60px,8vw,96px);font-weight:420;font-size:33px;padding:2px}
+#drift .dPad [data-input=drift]{margin-left:auto;font-size:clamp(17px,1.6vw,23px);width:clamp(104px,15vw,175px)}
+#drift .dPad button.down{color:var(--gold);text-shadow:var(--shade),0 0 14px #ffe16aaa}
+#drift .dPad button.down:after{height:3px;box-shadow:0 0 12px #ffe16a9c}
+#drift .dModal{
+  position:absolute;inset:0;display:grid;align-content:center;justify-items:start;
+  padding:max(20px,4vh) max(6vw,var(--pad));overflow:auto;
+  background:linear-gradient(90deg,#050c20ca,#050c2087 41%,#050c2021 81%);touch-action:pan-y
+}
+#drift .dModal .dActions{justify-content:flex-start;margin-top:1.35em}
+#drift .dModal p{margin:8px 0 0;max-width:23em;font-size:clamp(16px,1.4vw,21px);text-wrap:pretty;line-height:1.45}
+@media(max-aspect-ratio:82/100){
+  #drift .dMenu{background:linear-gradient(0deg,#080e1fd6,#0b122482 37%,transparent 61%,#0b122469)}
+  #drift .dBrief{max-width:calc(100% - 85px)}
+  #drift .dSpeaker{left:-13%;height:49%;bottom:14%;width:73%}
+  #drift .dSpeak{left:auto;right:var(--end);bottom:31%;width:47%;font-size:clamp(14px,1.9vh,18px)}
+  #drift .dGarage{flex-direction:column;align-items:stretch;gap:9px}
+  #drift .dLevels button{flex:1}
+  #drift .dActions{flex-wrap:nowrap;gap:14px}
+  #drift .dActions button{flex:1;padding:9px 4px;font-size:15px;min-height:48px}
+  #drift .dActions .primary{flex:1.26}
+  #drift .dHint{top:calc(var(--top) + 85px);width:70%}
+  #drift .dLine{top:calc(var(--top) + 65px);width:19vw}
+  #drift .dGear{bottom:calc(var(--bot) + 74px)}
+  #drift .dModal{background:linear-gradient(90deg,#050c20b8,#050c208f)}
+  #drift .dModal .dActions{display:grid;grid-template-columns:1fr;gap:3px}
+  #drift .dModal .dActions button{justify-content:flex-start;min-width:11em}
+}
+@media(min-aspect-ratio:82/100) and (max-height:560px){
+  #drift .dBrief{display:none}
+  #drift .dSpeak{font-size:14px;bottom:106px;width:40vw}
+  #drift .dSpeaker{height:72vh;bottom:18%}
+  #drift .dGarage button{min-height:44px;padding:7px 12px}
+  #drift .dRecord{font-size:13px}
+  #drift .dTrack{font-size:15px}
+  #drift .dHint{font-size:14px}
+  #drift .dHint b{font-size:20px}
+  #drift .dActions{gap:6px}
+}
+@media(max-height:450px){
+  #drift{--top:max(5px,env(safe-area-inset-top));--bot:max(10px,env(safe-area-inset-bottom))}
+  #drift .dMenu{background:linear-gradient(90deg,#090e1baf,transparent 56%),linear-gradient(0deg,#070d1a96,transparent 42%)}
+  #drift .dSpeaker{height:68vh;bottom:24%}
+  #drift .dSpeak{bottom:89px;font-size:13px}
+  #drift .dSpeaker{left:0}
+  #drift .dModal .dActions{margin-top:9px}
+  #drift .dPad button{height:50px}
+}
+</style>
   <canvas class="dWorld" aria-label="Закрытая подземная парковка"></canvas>
   <div class="dMenu">
     <canvas class="dSpeaker" aria-label="Никита"></canvas>
-    <div class="dBrief"><div class="dEyebrow">ПОДЗЕМНАЯ ПАРКОВКА</div></div>
+    <div class="dBrief"><div class="dEyebrow">Подземная парковка</div></div>
     <div class="dSpeak"><b>Никита · дрифт-мастер</b><span></span></div>
     <div class="dGarage">
       <div><span class="dTrack"></span><span class="dRecord"></span><div class="dLevels" aria-label="Этаж парковки">
@@ -997,7 +1078,7 @@
     <canvas class="dLine" width="300" height="300" aria-label="Схема трассы"></canvas>
     <div class="dHint"><b></b><span></span></div>
     <div class="dGain"></div>
-    <button class="dPause" aria-label="Пауза">Ⅱ</button>
+    <button class="dPause" aria-label="Пауза"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4h2v16H7zM15 4h2v16h-2z"/></svg></button>
     <div class="dGear"><strong></strong><small>км/ч</small></div>
     <div class="dPad"><button data-input="left" aria-label="Руль влево">←</button><button data-input="right" aria-label="Руль вправо">→</button><button data-input="drift">Занос</button></div>
   </div>
