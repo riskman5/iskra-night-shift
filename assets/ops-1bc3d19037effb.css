@@ -1,0 +1,147 @@
+/* The laptop exercise runs inside the existing, pausable duty panel. */
+#dutyConsole[data-console-step]:not([data-console-step=metrics]){
+  --dc-hair:#36465d;--dc-ink:#edf5ff;--dc-dim:#adbed6;--dc-link:#90caff;
+  --mono:Consolas,"Liberation Mono",monospace;
+  background:#101927;font-size:clamp(14px,1.14vw,18px)
+}
+#dutyConsole:not([data-console-step=metrics]) .dc-main{
+  max-width:1370px;gap:clamp(12px,2.4vh,24px);padding:clamp(14px,3.8vh,38px) clamp(18px,4vw,62px)
+}
+#dutyConsole:not([data-console-step=metrics]) .dc-top{
+  padding-bottom:.95em;border-bottom:1px solid var(--dc-hair)
+}
+#dutyConsole:not([data-console-step=metrics]) .dc-top>b,
+#dutyConsole:not([data-console-step=metrics]) .dc-top>svg:first-child{color:var(--dc-link)}
+#dutyConsole:not([data-console-step=metrics]) .dc-prompt h2{
+  font:620 clamp(21px,2.32vw,36px)/1.13 Onest,Arial,sans-serif;letter-spacing:-.02em
+}
+#dutyConsole .opTrail,#dutyConsole .opExpr,#dutyConsole .opShell{
+  display:flex;align-items:center;gap:.66em;color:var(--dc-dim)
+}
+#dutyConsole .opQuery{color:var(--dc-dim);font-size:.94em}
+#dutyConsole .opTrail time,#dutyConsole .opAlias{margin-left:auto;color:var(--dc-link)}
+#dutyConsole .opExpr{
+  border:1px solid #485b77;border-left:3px solid #6ea8f7;flex-wrap:wrap;
+  background:#0b1321;padding:.72em .92em;margin:.55em 0;
+  font:1em/1.45 var(--mono);letter-spacing:0
+}
+#dutyConsole .opExpr span{margin-left:1em;color:#e2c29e}
+#dutyConsole .opExpr code{color:#a7c7ff}
+#dutyConsole .opExpr b{color:#ffdd91;font-weight:500}
+#dutyConsole .dc-table{position:relative;gap:0;min-width:0}
+#dutyConsole .dc-table .dc-fields{padding:.68em .88em;background:#1a293c;font-size:1em}
+#dutyConsole .dc-table .dc-fields.dc-span>span:last-child{text-align:right}
+#dutyConsole .dc-table>.dc-select{
+  background:none;border:none;border-top:1px solid var(--dc-hair);
+  border-radius:0;padding:1.05em .88em;gap:1em
+}
+#dutyConsole .dc-table>.dc-select:last-child{border-bottom:1px solid var(--dc-hair)}
+#dutyConsole .dc-table>.dc-select:enabled:is(:hover,:focus,:active){
+  background:#203959;box-shadow:inset 3px 0 #7abeff
+}
+#dutyConsole .dc-table .dc-key{
+  border:none;background:none;color:var(--dc-link);font:500 1em var(--mono);justify-content:start
+}
+#dutyConsole .dc-table .dc-log{grid-template-columns:1.5em 5.7em 12em 1fr 5.8em 1em;gap:.75em}
+#dutyConsole .dc-table .dc-log .dc-time{display:block}
+#dutyConsole .dc-table :is(.dc-id,.dc-time,.dc-duration,.dc-event code){font-family:var(--mono)}
+#dutyConsole .dc-table .dc-id{color:var(--dc-link)}
+#dutyConsole .dc-table .dc-event code{display:block;color:var(--dc-dim);font-size:.85em;font-weight:400}
+#dutyConsole .dc-table .dc-status{padding:0;background:transparent;color:#ff9b90}
+#dutyConsole .dc-table .dc-ok{color:#8ecaff}
+#dutyConsole .dc-status small{
+  display:inline-block;min-width:5.25em;padding-right:.45em;font:600 .94em var(--mono);letter-spacing:.03em
+}
+#dutyConsole .dc-table .dc-span{grid-template-columns:1.5em 11em 1fr 5.5em 1em;gap:.75em}
+#dutyConsole .dc-table .dc-track{background:repeating-linear-gradient(to right,#384960 0 1px,transparent 1px 25%);border-color:#384960}
+#dutyConsole .dc-table .dc-track>span{border-radius:1px;background:#67b8fa}
+#dutyConsole .dc-table .dc-span:nth-of-type(2) .dc-track>span{background:#b4a1ff}
+#dutyConsole .dc-table .dc-span:nth-of-type(3) .dc-track>span{background:#ffc474}
+/* A fictional, read-only context. The same three row buttons handle every input. */
+#dutyConsole[data-console-step]:is([data-console-step=pods],[data-console-step=recover]){
+  --dc-link:#7fe4ff;--dc-hair:#5674a2;background:#090e1b
+}
+#dutyConsole .opShell,#dutyConsole .dc-table:has(.dc-pod),#dutyConsole .dc-boot{
+  font:500 clamp(13px,1.11vw,17px)/1.52 var(--mono);letter-spacing:0
+}
+#dutyConsole .opShell{gap:4em;color:#f6cb86;margin-bottom:.62em}
+#dutyConsole .opShell b,#dutyConsole .dc-table .opRunning{color:var(--dc-link);font-weight:500}
+#dutyConsole .opAlias{align-self:end;color:#ded9ff}
+#dutyConsole .dc-table:has(.dc-pod),#dutyConsole .dc-boot{
+  position:relative;border:1px solid var(--dc-hair);background:#090e1b;color:#b1ccf6;
+  border-radius:0;padding:1em .45em .5em
+}
+#dutyConsole .opTitle{
+  display:block;position:absolute;top:-.83em;left:50%;transform:translateX(-50%);
+  color:#edafff;background:#090e1b;white-space:pre
+}
+#dutyConsole .dc-table .dc-pod{
+  grid-template-columns:1.5em 1fr 4em 6.3em 4.2em 5.5em 4em 9.5em 1em;
+  gap:.47em;font:inherit;min-height:46px;padding:.7em .5em;border:0
+}
+#dutyConsole .dc-table .dc-fields.dc-pod{min-height:28px;padding-block:.28em;color:#ffdb87;background:#161c30}
+#dutyConsole .dc-table .dc-fields.dc-pod>span{font-size:.94em}
+#dutyConsole .dc-table .dc-pod .dc-event{font-weight:600;color:white}
+#dutyConsole .dc-table .dc-pod .dc-cpu span{display:none}
+#dutyConsole .dc-table .dc-restart{color:#f5dc8c;padding:0;justify-content:start;background:none;font:inherit}
+#dutyConsole .dc-boot{display:grid;align-content:center;justify-items:stretch;gap:.32em;padding:1.6em 1.4em;height:auto}
+#dutyConsole .dc-boot code{font:inherit}
+#dutyConsole .dc-boot .opTitle{width:auto;height:auto;background:#090e1b;overflow:visible}
+#dutyConsole .dc-boot .opLoad{width:100%;margin-top:.7em;height:3px;border-radius:0}
+#dutyConsole .dc-boot .opLoad i{background:var(--dc-link)}
+#dutyConsole .dc-boot .opLive{color:var(--dc-link);display:none}
+#dutyConsole:has(.dc-foot [role=status]:not(:empty)) .opWait{display:none}
+#dutyConsole:has(.dc-foot [role=status]:not(:empty)) .opLive{display:block}
+@media(max-width:850px){
+  #dutyConsole .dc-pod :is(.opAge,.opReady),#dutyConsole .dc-pod.dc-fields span:is(:nth-child(2),:nth-child(6)){display:none}
+  #dutyConsole .dc-table .dc-pod{grid-template-columns:1.5em 1fr 6em 4em 5em 9em 1em}
+  #dutyConsole .dc-table .dc-log{grid-template-columns:1.5em 5em 8em 1fr 5em 1em}
+  #dutyConsole .dc-status small{display:none}
+}
+@media(max-width:700px){
+  #dutyConsole:not([data-console-step=metrics]) .dc-main{padding:16px 14px;gap:14px}
+  #dutyConsole .opExpr{gap:.15em .38em;padding:.6em;font-size:clamp(11px,3.45vw,14px)}
+  #dutyConsole .opExpr span{margin:0;width:100%}
+  #dutyConsole .dc-table .dc-fields{display:none}
+  #dutyConsole .dc-table>.dc-select{padding:.8em .48em;gap:.31em .46em}
+  #dutyConsole .dc-table .dc-log{grid-template-columns:1.25em 1fr auto 1em}
+  #dutyConsole .dc-table .dc-log .dc-event{grid-area:1/2/2/4}
+  #dutyConsole .dc-table .dc-log .dc-time{grid-area:2/2;font-size:.88em}
+  #dutyConsole .dc-table .dc-log .dc-event code{display:none}
+  #dutyConsole .dc-table .dc-log .dc-status{grid-area:2/2/3/4;margin-left:5.65em;font-size:.84em}
+  #dutyConsole .dc-table .dc-log .dc-id{grid-area:2/3;font-size:.88em}
+  #dutyConsole .dc-table .dc-span{grid-template-columns:1.25em 1fr 5em 1em}
+  #dutyConsole .dc-table .dc-span .dc-track{grid-area:2/2/3/4;height:1.32em}
+  #dutyConsole .dc-table .dc-span .dc-duration{font-size:.89em}
+  #dutyConsole .dc-table .dc-pod{grid-template-columns:1.3em 1fr auto 1em;min-height:66px}
+  #dutyConsole .dc-table .dc-pod .opRunning{grid-area:2/2;font-size:.92em}
+  #dutyConsole .dc-table .dc-pod .dc-restart{grid-area:1/3;font-size:.94em}
+  #dutyConsole .dc-table .dc-pod .dc-queue{display:block;grid-area:2/3;font-size:.9em}
+  #dutyConsole .dc-table .dc-pod .dc-queue:before{content:"Очередь ";}
+  #dutyConsole .dc-table .dc-pod .dc-cpu,#dutyConsole .opShell .opKeys{display:none}
+  #dutyConsole .opShell{gap:.5em}
+  #dutyConsole .dc-boot{padding:1.45em .72em;font-size:clamp(11px,3.5vw,14px)}
+}
+@media(max-width:620px) and (max-height:665px){
+  #dutyConsole:not([data-console-step=metrics]) .dc-main{padding:10px 12px;gap:10px}
+  #dutyConsole .dc-table>.dc-select{padding-block:.6em}
+}
+@media(max-height:530px){
+  #dutyConsole:not([data-console-step=metrics]) .dc-main{padding:8px 12px;gap:8px}
+  #dutyConsole .opTrail,#dutyConsole .opResult,#dutyConsole .opShell .opKeys{display:none}
+  #dutyConsole .opExpr{margin:0;padding:.23em .66em}
+  #dutyConsole .opShell{line-height:1.22}
+  #dutyConsole .dc-table>.dc-select{padding-block:.4em}
+}
+@media(max-height:530px) and (min-width:540px) and (max-width:700px){
+  #dutyConsole:not([data-console-step=metrics]) .dc-main{padding:5px 12px;gap:6px}
+  #dutyConsole .opExpr span{margin-left:1em;width:auto}
+  #dutyConsole .dc-table .dc-log{grid-template-columns:1.25em 4.5em 7.25em 1fr 4em 1em}
+  #dutyConsole .dc-table .dc-span{grid-template-columns:1.25em 10em 1fr 4em 1em}
+  #dutyConsole .dc-table .dc-pod{grid-template-columns:1.25em 1fr 5.2em 8em 9em 1em}
+  #dutyConsole .dc-table .dc-log :is(.dc-time,.dc-event,.dc-id,.dc-status),
+  #dutyConsole .dc-table .dc-pod :is(.opRunning,.dc-queue,.dc-restart),
+  #dutyConsole .dc-table .dc-span .dc-track{grid-area:auto;margin:0}
+  #dutyConsole .dc-table>.dc-select{padding-block:.16em;min-height:44px}
+  #dutyConsole .dc-boot,#dutyConsole .dc-table:has(.dc-pod){padding-block:.75em .16em}
+}

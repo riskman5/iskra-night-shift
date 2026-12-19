@@ -845,7 +845,10 @@ body.acting #watch{display:none}
 #newTask small{font-size:clamp(10px,3.44cqw,13px);font-weight:440}
 #newTask b{font-weight:580;font-size:clamp(12px,4cqw,14px);color:#ffdc55}
 #newTask strong{font-weight:560;font-size:clamp(14px,4.9cqw,18px)}
-#phoneRow{gap:4px;width:100%;margin-top:6cqw}
+#phoneRow{gap:4px;width:100%;margin-top:5cqw}
+#handset #phoneRow i{width:13.6cqw}
+#phoneRow #appKadr i{background:linear-gradient(145deg,#8b6aff,#4239bb 57%,#222071);color:#fff}
+#handset #phoneRow button{min-width:0;padding-inline:0;white-space:nowrap}
 #handset #phoneRow button{font-size:clamp(11px,3.6cqw,14px);font-weight:500;flex:1;flex-direction:column;gap:6px;display:flex}
 #phoneRow i{width:16cqw;aspect-ratio:1;background:linear-gradient(140deg,#838a99,#292e3b);border-radius:27%;box-shadow:0 5px 10px #0807124d,inset 0 1px 2px #fffc;display:grid;place-items:center}
 #phoneRow i svg{width:63%;height:63%;stroke-width:2.5}
@@ -3651,9 +3654,9 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #night25 .sky25Shelf button:hover{color:#ffdf75}
 #night25 .sky25Shelf input{font-size:16px;max-width:100%;width:510px;padding:.65rem}
 #night25opt{grid-column:1/-1}
-#chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-df47f0b971e09d.webp");background-position:center,right 11%;min-height:44px}
-#chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-ee4c896d65c7ed.webp");background-position:center,right 56%;min-height:44px}
-#chooser .officeMap #tpayMap{--shot:url("./assets/view-pay-lift5-5c074d6cca6fed.webp");background-position:center,right 47%;min-height:44px}
+#chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-fa0c6bae949f28.webp");background-position:center,right 11%;min-height:44px}
+#chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-8a34b41d0e0ace.webp");background-position:center,right 56%;min-height:44px}
+#chooser .officeMap #tpayMap{--shot:url("./assets/view-pay-lift5-230cf3bc9eae20.webp");background-position:center,right 47%;min-height:44px}
 #inside{max-height:calc(100dvh - 26px);overflow-y:auto}
 #inside,#inside *{touch-action:pan-y}
 @media(min-width:681px) and (min-height:741px){
@@ -3789,10 +3792,16 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <script defer src="./assets/shaker-c941136d053dfd.js"></script>
 <script defer src="./assets/sauna-172bf94bc62e30.js"></script>
 <script defer src="./assets/steam-pose-8cbd696758e39b.js"></script>
-<script src="./assets/training-a5510769674750.js"></script>
-<script src="./assets/sre-40f2193417d917.js"></script>
+<script src="./assets/training-299850c398df21.js"></script>
+<style>
+#gym[data-phase=balance] #workChoices{flex-direction:row;gap:12px}
+#gym[data-phase=balance] #workChoices button{justify-content:center;min-height:48px;min-width:102px;padding:8px 0;border-bottom:1px solid currentColor}
+#gym[data-phase=balance] #workChoices button:before{display:none}
+</style>
+<link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
+<script src="./assets/sre-a445b22ce42fe8.js"></script>
 <script src="./assets/lift-192ffa51da829f.js"></script>
-<script src="./assets/district-98e65b22d8b07e.js"></script>
+<script src="./assets/district-e18ca922fa399d.js"></script>
 <script>
 // Projecting light boxes at the doors and enamel floor markers on the columns.
 window.iskraWayfinding=function(ctx,w,h,caption){
@@ -3836,7 +3845,8 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/floors-1bcce6bdd2fd57.js"></script>
+<script src="./assets/life-2d8f99c4fd0067.js"></script>
+<script src="./assets/floors-de42b0c2a621fc.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5753,7 +5763,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|liminal)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -5764,7 +5774,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-ad3c87b3e94266.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-fb2ad9d0fec287.js';
  document.head.append(startLink);
 }
 
@@ -6057,6 +6067,7 @@ window.iskraMenu = function(library){
  <div id="routePanel">
   <header id="routeHeader">
    <div><small id="youAre"></small><h2 id="liftHead">Карта</h2></div>
+   <button id="openAtlas" aria-label="Карта событий и прохождение">События</button>
    <span id="mapCash"></span>
    <button id="shutLift" aria-label="Закрыть карту"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
   </header>
@@ -6075,6 +6086,7 @@ window.iskraMenu = function(library){
       <button id="dolyameMap" data-level="04" aria-haspopup="dialog"><span>Долями<small>Мастерская · Ровный счёт</small></span></button>
       <button id="goEat0" data-level="03" aria-haspopup="dialog"><span>Столовая<small>Дринкит · Теннис</small></span></button>
       <button id="gymMoscow" data-level="02" title="Москва · 2 этаж · В зал с Павлом">Тренажёрный зал</button>
+      <button id="poolMap" data-level="02" aria-haspopup="dialog"><span>Бассейн<small>Заплыв через четыре кольца</small></span></button>
       <button id="lobbyBtn" data-level="01"><span>Лобби<small>Выход в сад и такси</small></span></button>
       <button id="driftMap" data-level="−2" aria-haspopup="dialog"><span>Парковка<small>Дрифт с Никитой · −2, −3, −4</small></span></button>
       <button id="clubDoor" data-level="−1" hidden><span>Баттл с Павлом</span></button>
@@ -6144,6 +6156,8 @@ window.iskraMenu = function(library){
      <button id="appWallet"><i><svg viewBox="0 0 32 33"><use href="#bank"/></svg></i>Банк</button>
      <button id="appTasks"><i><svg viewBox="0 0 32 32"><path d="m5 10 3 3 5-6m-8 15 3 3 5-6m4-9h10M17 22h10"/></svg></i>Задания</button>
      <button id="appMap"><i><svg viewBox="0 0 32 32"><path d="M26 13q0 7-10 16Q6 20 6 13a10 10 0 1 1 20 0Z"/><circle cx="16" cy="13" r="3.5"/></svg></i>План</button>
+     <button id="appKadr"><i><svg viewBox="0 0 32 32"><rect x="4" y="6" width="24" height="20" rx="5"/><path d="m5 21 7-7 6 6 4-4 5 5"/><circle cx="20" cy="12" r="1.5"/></svg></i>Т-Кадр</button>
+     <button id="appShop"><i><svg viewBox="0 0 32 32"><path d="M6 11h20l2 17H4zM11 14V9a5 5 0 0 1 10 0v5"/></svg></i>Т-Шоп</button>
      <button id="appCamera"><i><svg viewBox="0 0 32 32"><path d="M3 12q0-3 3-3h4l2-4h8l2 4h4q3 0 3 3v12q0 3-3 3H6q-3 0-3-3Z"/><circle cx="16" cy="17" r="5"/></svg></i>Камера</button>
     </div>
    </div>
@@ -6157,7 +6171,7 @@ window.iskraMenu = function(library){
 <section class="screen traveling" id="elevate" hidden aria-label="Лифт">
  <header><div><small id="eCity"></small><strong id="eNotice" role="status"></strong></div><button id="ePause">Пауза</button></header>
  <div id="callActions" class="travelBtn"><button id="eCancel">Отойти</button><button id="eEnter" class="gold">Войти</button></div>
- <div id="inside" hidden><small id="deckTitle">Выбери этаж</small><div id="deckswitch"></div><button id="eExit">Выйти из лифта</button></div>
+ <div id="inside" hidden><small id="deckTitle">Выбери этаж</small><button id="eStrange" title="Нет сигнала" aria-label="Этаж без номера">− −</button><div id="deckswitch"></div><button id="eExit">Выйти из лифта</button></div>
  <button id="eSkip" hidden>Пропустить</button>
 </section>
 <section class="screen traveling" id="taxicab" hidden aria-label="Такси">
@@ -6337,6 +6351,7 @@ window.iskraMenu = function(library){
    <button id="planFollow" type="button"><span></span><b aria-hidden="true">→</b></button>
    <p id="planHint"></p>
    <div id="shiftChecklist"></div>
+   <button id="planAtlas" type="button">Карта событий</button>
    <button id="planOptional" type="button">Дополнительные задания <b aria-hidden="true">→</b></button>
    <p id="optionalHint">Встречи и игры можно пропустить.</p>
   </div>
@@ -10815,6 +10830,7 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
+  if(['#liminal','#pool'].includes(location.hash)){intro();window.iskraFloors.special(location.hash.slice(1),audio);return}
   if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
@@ -10834,77 +10850,82 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-ad3c87b3e94266.js',bytes:4891246};
+ const engine={url:'./assets/iskra-fb2ad9d0fec287.js',bytes:4893224};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
-   curling:'./assets/curling-e1cedf54dcca05.js',promenade:'./assets/promenade-0526d4753a6cdd.js',winter:'./assets/winter-5518225304cfef.js',
-   drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-f056cabdec525b.js'],garden:['./assets/garden-41dcdd9944b0fa.js'],
+   award:'./assets/award-8f520df3416802.js',
+   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-27ea77dc7e9cec.js',winter:'./assets/winter-5518225304cfef.js',
+   drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-d9fb2f08739629.js'],garden:['./assets/garden-84b141d490c212.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
-     pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',
-     splitGame:'./assets/view-splitgame-wide-e9aadde616ee89.webp',
-     lift5:'./assets/view-pay-lift5-5c074d6cca6fed.webp',
-     rita:'./assets/view-pay-rita-aa60bd1cd70433.webp',
-     anton:'./assets/view-pay-anton-d6d646e1f99d1b.webp',
-     vera:'./assets/view-pay-vera-50fd0219779dbe.webp',
-     museum:'./assets/view-pay-museum-46a04deeb0a0b2.webp',
-     onlinePaid:'./assets/view-pay-onlinepaid-6ab2ccc67a4a47.webp',
-     coffeePaid:'./assets/view-pay-coffeepaid-da7aac4735ffb4.webp',
-     review:'./assets/view-pay-review-27427c37d94437.webp',
-     fair:'./assets/view-pay-fair-9ff3ae04c3139d.webp',
-     openFair:'./assets/view-pay-openfair-dc324a990eee15.webp',
-     lift:'./assets/view-hall-5914242c61a419.webp',
-     tray:'./assets/view-high-0e067621caab8a.webp',
-     lift4:'./assets/view-wide-ee4c896d65c7ed.webp',
-     fork:'./assets/view-fork-4327fb48cc1947.webp',
-     salad:'./assets/view-salad-e00cef9ff18c79.webp',
-     soup:'./assets/view-soup-f3428553ac2093.webp',
-     pasta:'./assets/view-pasta-4680cd1d2e29fa.webp',
-     cakes:'./assets/view-cakes-c313f3f74081bc.webp',
-     till:'./assets/view-till-7bc4d0d6283951.webp',
-     table:'./assets/view-table-725974517a2e54.webp',
-     mira:'./assets/view-mira-db5f2e5238f3ce.webp',
-     lev:'./assets/view-lev-72d7db1d88c3ea.webp',
-     asya:'./assets/view-asya-d76febbe05348c.webp',
-     remainder:'./assets/view-remainder-d0b1ae3756c874.webp',
-     tennis:'./assets/view-tennis-d797111891cf66.webp',
-     drinkit:'./assets/view-drinkit-df47f0b971e09d.webp',
-     studio:'./assets/view-studio-00511b444a8730.webp'
+     pulseGame:'./assets/view-pulsegame-wide-38ce2e6b0ea7e0.webp',
+     splitGame:'./assets/view-splitgame-wide-6077cb9f485f27.webp',
+     lift5:'./assets/view-pay-lift5-230cf3bc9eae20.webp',
+     rita:'./assets/view-pay-rita-48311cca64032f.webp',
+     anton:'./assets/view-pay-anton-790b662f435e49.webp',
+     vera:'./assets/view-pay-vera-086ab89cee34a4.webp',
+     museum:'./assets/view-pay-museum-1a1ba2d79be4eb.webp',
+     onlinePaid:'./assets/view-pay-onlinepaid-4014dfadb84272.webp',
+     coffeePaid:'./assets/view-pay-coffeepaid-c89e6920b0c166.webp',
+     review:'./assets/view-pay-review-55e525d32086d3.webp',
+     fair:'./assets/view-pay-fair-5a290e6cdba31b.webp',
+     openFair:'./assets/view-pay-openfair-390dca20e8e7c0.webp',
+     lift:'./assets/view-hall-da4cb59035a75d.webp',
+     tray:'./assets/view-high-fae71bf64f7d1f.webp',
+     lift4:'./assets/view-wide-8a34b41d0e0ace.webp',
+     fork:'./assets/view-fork-f378e0a19c036a.webp',
+     salad:'./assets/view-salad-faa55561bfea53.webp',
+     soup:'./assets/view-soup-c371e45ad79e3d.webp',
+     pasta:'./assets/view-pasta-3db01dda9f8a3d.webp',
+     cakes:'./assets/view-cakes-d7a2600c619eef.webp',
+     till:'./assets/view-till-36eecc39bb4798.webp',
+     table:'./assets/view-table-390c4e094869d4.webp',
+     mira:'./assets/view-mira-22bf920507cee5.webp',
+     lev:'./assets/view-lev-711869aa288c9e.webp',
+     asya:'./assets/view-asya-21fad63a1bbe87.webp',
+     remainder:'./assets/view-remainder-f2164c0b9c2d23.webp',
+     tennis:'./assets/view-tennis-3c4acb675a067a.webp',
+     drinkit:'./assets/view-drinkit-fa0c6bae949f28.webp',
+     studio:'./assets/view-studio-a14b464fddd52d.webp'
    },
    vertical:{
-     pulseGame:'./assets/view-pulsegame-tall-23a130c3ed04bc.webp',
-     splitGame:'./assets/view-splitgame-tall-711678ce7437bf.webp',
-     lift5:'./assets/view-pay-lift5-portrait-44fe0157bf280e.webp',
-     rita:'./assets/view-pay-rita-portrait-5f1c09b064e586.webp',
-     anton:'./assets/view-pay-anton-portrait-807c14baed48b7.webp',
-     vera:'./assets/view-pay-vera-portrait-98678fb7f7d465.webp',
-     museum:'./assets/view-pay-museum-portrait-063ff52df43e6e.webp',
-     onlinePaid:'./assets/view-pay-onlinepaid-portrait-cb939e1033ee70.webp',
-     coffeePaid:'./assets/view-pay-coffeepaid-portrait-6f061b35cb2435.webp',
-     review:'./assets/view-pay-review-portrait-2483a919e87145.webp',
-     fair:'./assets/view-pay-fair-portrait-aeb422366e0807.webp',
-     openFair:'./assets/view-pay-openfair-portrait-9ac63087ddce87.webp',
-     lift:'./assets/view-hall-portrait-018abac69552dd.webp',
-     tray:'./assets/view-high-portrait-248af77b57e7ef.webp',
-     lift4:'./assets/view-wide-portrait-66ef0337cdcd76.webp',
-     fork:'./assets/view-fork-portrait-c2e9a9196e23f5.webp',
-     salad:'./assets/view-salad-portrait-157400df67f50b.webp',
-     soup:'./assets/view-soup-portrait-afd8ba2f0222dc.webp',
-     pasta:'./assets/view-pasta-portrait-bd025e75f19d4b.webp',
-     cakes:'./assets/view-cakes-portrait-930f3154e09318.webp',
-     till:'./assets/view-till-portrait-566a9ff345483b.webp',
-     table:'./assets/view-table-portrait-5fded09a20dfa5.webp',
-     mira:'./assets/view-mira-portrait-b094a2507b5abc.webp',
-     lev:'./assets/view-lev-portrait-7d5e6c8f909859.webp',
-     asya:'./assets/view-asya-portrait-011e8a9bce8efe.webp',
-     remainder:'./assets/view-remainder-portrait-cce7d9e4e630c2.webp',
-     tennis:'./assets/view-tennis-portrait-14817337155514.webp',
-     drinkit:'./assets/view-drinkit-portrait-3748b515b28223.webp',
-     studio:'./assets/view-studio-portrait-037e5de10a0dc2.webp'
+     pulseGame:'./assets/view-pulsegame-tall-4fc3ed3e43101f.webp',
+     splitGame:'./assets/view-splitgame-tall-3a6f075d9e87f0.webp',
+     lift5:'./assets/view-pay-lift5-portrait-8e4cfa9e0b5e3e.webp',
+     rita:'./assets/view-pay-rita-portrait-a78a03bd903924.webp',
+     anton:'./assets/view-pay-anton-portrait-f21386897b5c75.webp',
+     vera:'./assets/view-pay-vera-portrait-aaf894bd35ca59.webp',
+     museum:'./assets/view-pay-museum-portrait-8cacede754b44b.webp',
+     onlinePaid:'./assets/view-pay-onlinepaid-portrait-fe2afc15839897.webp',
+     coffeePaid:'./assets/view-pay-coffeepaid-portrait-735c0185d82e54.webp',
+     review:'./assets/view-pay-review-portrait-2f0aaa7202f47f.webp',
+     fair:'./assets/view-pay-fair-portrait-5076a6487ed60a.webp',
+     openFair:'./assets/view-pay-openfair-portrait-ee45d057e74483.webp',
+     lift:'./assets/view-hall-portrait-41054ab1038874.webp',
+     tray:'./assets/view-high-portrait-abc506e298f993.webp',
+     lift4:'./assets/view-wide-portrait-74f3bc5eba08b3.webp',
+     fork:'./assets/view-fork-portrait-67fca7f3928f95.webp',
+     salad:'./assets/view-salad-portrait-74e0df5b4d3b0d.webp',
+     soup:'./assets/view-soup-portrait-1655268c72ae6a.webp',
+     pasta:'./assets/view-pasta-portrait-1adb21d59765ea.webp',
+     cakes:'./assets/view-cakes-portrait-8a7a05944e5b46.webp',
+     till:'./assets/view-till-portrait-bb7e307a1b979a.webp',
+     table:'./assets/view-table-portrait-95e8da59a117c6.webp',
+     mira:'./assets/view-mira-portrait-7bfc1cf55976ff.webp',
+     lev:'./assets/view-lev-portrait-ec96c15dfaded7.webp',
+     asya:'./assets/view-asya-portrait-e4e5ec2ce3016d.webp',
+     remainder:'./assets/view-remainder-portrait-dbdbe0328dc672.webp',
+     tennis:'./assets/view-tennis-portrait-91d657667bfecb.webp',
+     drinkit:'./assets/view-drinkit-portrait-59c31d70701bc5.webp',
+     studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-18c7ed027a1c36.js',cabin:'./assets/cabin-90f5ddf1f8c712.js',
-   modules:['./assets/tpay-8c13f7b2fd3936.js','./assets/canteen-768dc12271310f.js','./assets/corridor-a77381694b8968.js','./assets/dolyame-e9a71d5ed48399.js','./assets/crew-7e1992d39d63de.js','./assets/arcades-8fca0dc0494f79.js']
+   view:'./assets/floor-view-4dd9de0e4ab72f.js',cabin:'./assets/cabin-5457980f11ec54.js',
+   level5:'./assets/tpay-e08a4fc27484b3.js',level4:'./assets/dolyame-7a1866420f142c.js',
+   lunch:['./assets/canteen-768dc12271310f.js','./assets/corridor-8eee7981312502.js'],
+   crew:'./assets/crew-7e1992d39d63de.js',arcades:'./assets/arcades-de3669870555ed.js',
+   yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-96f1fd933f9c46.js',wing:'./assets/wing-93b67885c973c4.js',
+   kadr:'./assets/kadr-ff9fd4a6f372f9.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',liminal:'./assets/liminal-e7e48a987c8a24.js'
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();
