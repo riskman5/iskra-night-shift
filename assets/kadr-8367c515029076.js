@@ -34,7 +34,7 @@ window.iskraKadr=(()=>{
 #kadr main:focus{outline:none}
 #kadr .inset{padding:16px 18px}
 #kadr .meta{gap:10px;padding:12px 16px}
-#kadr .meta b:first-child{width:37px;height:37px;display:grid;place-items:center;border-radius:50%;background:#ffe04f;color:#20232b;font-size:18px}
+#kadr .meta > b:first-child{width:37px;height:37px;display:grid;place-items:center;border-radius:50%;background:#ffe04f;color:#20232b;font-size:18px}
 #kadr small{display:block;color:var(--muted);font:500 12.5px/1.35 Onest,Arial,sans-serif;margin-top:1px}
 #kadr .photo{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 #kadr h2{margin:0 0 6px;font-size:21px;font-weight:650;letter-spacing:-.04em}
