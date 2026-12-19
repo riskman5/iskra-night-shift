@@ -46950,6 +46950,12 @@ normal *= faceDirection;`,
       if (![-1, 0, 11, 13].includes(saved[1])) saved[1] = 0;
       if (!Number.isInteger(saved[2])) saved[2] = 0;
       if (!Number.isInteger(saved[3])) saved[3] = 0;
+      // Slots 4/5 keep the name drawn in each office. Old parcels are already wrapped.
+      for (let city = 0; city < 2; city++) {
+        const ids = city ? [11, 13] : [3, 4];
+        if (!ids.includes(saved[4 + city])) saved[4 + city] = 0;
+        if (saved[city] > 0) saved[4 + city] = saved[city];
+      }
       return zi.santa = saved;
     }
     var iv = v3;
@@ -55462,6 +55468,302 @@ void main(){
       { x:0, z:-7.68, title:"Записать открытку", btn:"Записать поздравление" },
       { x:0, z:9.7, title:"В Пулково · этаж 1", btn:"Вызвать лифт" },
     ];
+    function santaModels(T){
+      const {PI,sin,cos,abs,min,max}=Math,tau=2*PI;
+      const gold=0xffcb55,ivory=0xfff0cc,navy=0x202743,ruby=0xc82733;
+      const themes=[
+        ['#21469d','#4171bf',gold],['#b51c34','#d63a43',ivory],
+        ['#403274','#6e519c',0xffab68],['#f5deaa','#eac98a',ruby]
+      ];
+      // Four rolls of gift wrap and a strip of knitted wool share one atlas.
+      // The gutter at the left stays white for solid-coloured parts.
+      function texture(size,paint){
+        const c=document.createElement('canvas');c.width=c.height=size;
+        paint(c.getContext('2d'));
+        const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;
+      }
+      const paper=texture(1024,g=>{
+        g.fillStyle='white';g.fillRect(0,0,1024,1024);
+        themes.forEach(([base,shade],k)=>{
+          g.save();g.translate(64,k*200);g.beginPath();g.rect(0,0,960,200);g.clip();
+          g.fillStyle=base;g.fillRect(0,0,960,200);
+          g.strokeStyle=shade;g.lineWidth=2;
+          for(let x=-220;x<1200;x+=56){
+            g.beginPath();g.moveTo(x,0);g.lineTo(x+200,200);
+            g.moveTo(x,0);g.lineTo(x-200,200);g.stroke();
+          }
+          for(let j=0;j<5;j++)for(let i=0;i<18;i++){
+            g.save();g.translate(28+i*56+(j%2)*28,16+j*42);
+            g.fillStyle=g.strokeStyle=k===3?'#ae6837':'#ffe6b5';
+            if((i+j)%3===0){
+              for(let a=0;a<6;a++){
+                g.rotate(PI/3);g.beginPath();g.moveTo(0,0);g.lineTo(0,14);
+                g.moveTo(-4,7);g.lineTo(0,10);g.lineTo(4,7);g.stroke();
+              }
+            }else{
+              g.beginPath();g.moveTo(0,-6);g.lineTo(2,0);g.lineTo(0,6);g.lineTo(-2,0);g.fill();
+            }
+            g.restore();
+          }
+          g.restore();
+        });
+        g.fillStyle='#dd3920';g.fillRect(64,800,960,224);
+        for(let x=64;x<1024;x+=160){
+          for(const [j,w,c] of [[0,21,'#fd7027'],[25,6,'#ffd583'],[34,3,'#93283a'],[116,8,'#ffb441'],[129,20,'#b42523']]){
+            g.fillStyle=c;g.fillRect(x+j,800,w,224);
+          }
+          for(let j=0;j<5;j++){
+            g.save();g.translate(x+77,808+49*j);g.rotate(PI/4);
+            g.lineWidth=5;g.strokeStyle='#ffae4a';g.strokeRect(-11,-11,22,22);
+            g.fillStyle='#fff0c8';g.fillRect(-4,-4,8,8);g.restore();
+          }
+        }
+        g.lineWidth=2.2;
+        for(let y=801;y<1024;y+=7)for(let x=66;x<1024;x+=8){
+          g.strokeStyle='#62131965';g.beginPath();g.moveTo(x,y);g.lineTo(x+4,y+6);g.stroke();
+          g.strokeStyle='#ffda904f';g.beginPath();g.moveTo(x+4,y+6);g.lineTo(x+8,y);g.stroke();
+        }
+      });
+      const diffuse=new T.MeshStandardMaterial({map:paper,vertexColors:true,side:T.DoubleSide,roughness:.48});
+      const shadowMat=new T.MeshBasicMaterial({transparent:true,opacity:.63,depthWrite:false,
+        map:texture(128,g=>{
+          const d=g.createRadialGradient(64,64,0,64,64,64);
+          d.addColorStop(0,'#1c1022');d.addColorStop(.52,'#1c1022cb');d.addColorStop(1,'#1c102200');
+          g.fillStyle=d;g.fillRect(0,0,128,128);
+        })});
+      const plane=new T.PlaneGeometry(1,1);
+      const cache=[];
+      function make(index,wrap){
+        const key=index+(wrap?0:4);
+        if(cache[key])return cache[key].clone();
+        const root=new T.Group();
+        const pos=[],rgb=[],uv=[],idx=[],color=new T.Color(),tmp=new T.Object3D();
+        // Work in millimetres. Bake the rigid pieces of each present into a
+        // single indexed mesh, then instance by cloning the two-mesh group.
+        let ox=0,oz=0,c=1,s=0;
+        function frame(x,z,a){ox=x;oz=z;c=cos(a);s=sin(a)}
+        function vertex(x,y,z,tint,k=1,u=24,v=512){
+          pos.push((ox+c*x+s*z)*.001,y*.001,(oz-s*x+c*z)*.001);
+          color.setHex(tint);rgb.push(color.r*k,color.g*k,color.b*k);uv.push(u/1024,1-v/1024);
+        }
+        function patch(w,h,sample){
+          for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+            const n=pos.length/3;
+            vertex(...sample(i/w,j/h,i,j));
+            if(i&&j)idx.push(n-w-2,n-w-1,n,n-w-2,n,n-1);
+          }
+        }
+        function box(x,y,z,w,h,d,r,tint,rz=0,rx=0,ry=0,roll=-1){
+          const geo=r?new T.RoundedBoxGeometry(w,h,d,1,r):new T.BoxGeometry(w,h,d);
+          tmp.position.set(x,y,z);tmp.rotation.set(rx,ry,rz);tmp.updateMatrix();
+          const p=new T.Vector3(),start=pos.length/3,attr=geo.attributes;
+          for(let i=0;i<attr.position.count;i++){
+            p.fromBufferAttribute(attr.position,i).applyMatrix4(tmp.matrix);
+            const u=attr.uv.getX(i),v=attr.uv.getY(i);
+            if(roll===4)vertex(p.x,p.y,p.z,tint,1,77+u*927,810+v*201);
+            else if(roll>=0)vertex(p.x,p.y,p.z,tint,1,84+u*343,roll*200+8+v*184);
+            else vertex(p.x,p.y,p.z,tint);
+          }
+          if(geo.index)for(const i of geo.index.array)idx.push(start+i);
+          else for(let j=0;j<attr.position.count;j++)idx.push(start+j);
+          geo.dispose();
+        }
+        function tube(path,r,tint,n=7){
+          const pts=path.map(p=>new T.Vector3(...p));
+          let a,b;
+          patch(n,path.length-1,(u,v,i,j)=>{
+            if(!i){
+              const d=pts[min(j+1,path.length-1)].clone().sub(pts[max(0,j-1)]).normalize();
+              const ref=abs(d.y)>.94?new T.Vector3(0,0,1):new T.Vector3(0,1,0);
+              a=d.clone().cross(ref).normalize();b=d.clone().cross(a);
+            }
+            const p=pts[j].clone().addScaledVector(a,r*cos(u*tau)).addScaledVector(b,r*sin(u*tau));
+            return [p.x,p.y,p.z,tint];
+          });
+        }
+        function badge(x,y,z,r,col){
+          patch(10,1,(u,v,i)=>{
+            const a=tau*u,d=r*v*(i%2?.46:1);
+            return [x+sin(a)*d,y+cos(a)*d,z+(1-v)*r*.19,col];
+          });
+        }
+        if(wrap){
+          const ribbon=themes[index][2],h=177;
+          box(0,77,0,285,154,229,4,0xffffff,0,0,0,index);
+          box(0,147,0,287,8,231,2,navy);
+          box(0,164,0,294,26,238,3,0xffffff,0,0,0,index);
+          for(const side of [-1,1]){
+            box(side*143,76,0,3,150,38,1,ribbon);
+            box(0,76,side*115,38,150,3,1,ribbon);
+            box(side*147,164,0,2,26,38,1,ribbon);
+            box(0,164,side*119,38,26,2,1,ribbon);
+          }
+          box(0,h+1,0,295,2,38,1,ribbon);box(0,h+2,0,38,2,239,1,ribbon);
+          // Wide silk loops and two fishtail ends. The selvedge is brighter
+          // than the middle, so the curls stay legible in the office lights.
+          for(const [angle,span,rise] of [[.28,89,55],[3.43,84,53],[1.75,62,39],[4.95,62,38]]){
+            frame(0,0,angle);
+            patch(7,23,(u,v)=>{
+              const a=PI*v,d=u*2-1;
+              return [span*sin(a),h+12+rise*sin(a)*(.65+1.02*cos(a))+3*(1-d*d),
+                d*(13+5*sin(a))+5*sin(2*a),ribbon,abs(d)>.95?1.38:.97-.24*d*d];
+            });
+          }
+          for(const dir of [-1,1]){
+            frame(0,0,dir>0?-.92:2.33);
+            patch(6,10,(u,v)=>{
+              const d=u*2-1;
+              return [v*(112+14*abs(d)),h+6+9*sin(v*PI)**2+1.4*cos(d*PI),d*18+8*sin(v*6),ribbon,abs(d)>.95?1.34:.86];
+            });
+          }
+          frame(0,0,.24);box(0,h+22,0,37,35,43,12,ribbon);
+          frame(0,0,0);
+          tube([[12,200,16],[42,186,63],[61,182,117],[63,161,124],[67,145,126]],1.5,gold);
+          box(73,119,124,44,61,3,1,ivory,.23);
+          badge(74,114,126,14,index===1?navy:ruby);
+          badge(67,142,126,4,0xac6c32);
+        }else if(index===0){
+          const rows=[[0,0,navy],[55,0,navy],[60,5,gold],[60,11,gold],[60,13,0x184b9e],
+            [68,133,0x215dbe],[68,135,gold],[70,138,gold],[70,144,gold],[63,145,gold],
+            [61,139,navy],[58,93,0x071731],[0,93,0x071731]];
+          patch(42,rows.length-1,(u,v,i,j)=>{
+            const [r,y,t]=rows[j],a=tau*u;
+            return [r*sin(a),y,r*cos(a),t,j===4||j===5?(i%2?.81:1.04):1];
+          });
+          badge(0,80,68,31,gold);
+          function pencil(start,end,tint){
+            const p=new T.Vector3(...start),dir=new T.Vector3(...end).sub(p);
+            const a=dir.clone().cross(new T.Vector3(0,0,1)).normalize(),b=dir.clone().cross(a).normalize();
+            const ring=[[0,9.3,tint],[.805,9.3,tint],[.809,9.3,0xffd69a],[.945,3.2,0xf7cb91],[.95,3.1,tint],[1,.18,tint]];
+            patch(6,ring.length-1,(u,v,i,j)=>{
+              const [k,r,t]=ring[j],q=p.clone().addScaledVector(dir,k)
+                .addScaledVector(a,r*cos(tau*u)).addScaledVector(b,r*sin(tau*u));
+              return [q.x,q.y,q.z,t,i%2?.77:1.16];
+            });
+          }
+          const leads=[0xffb400,0xf13b33,0x703bb1,0x28a4f6,0xff7022,0xe54493,0xffc90c,0x464dda,0x12a6cb,0xfa4444];
+          for(let i=0;i<10;i++){
+            const u=i*tau/10+.24,r=88+22*sin(32*i);
+            pencil([25*sin(u),91,25*cos(u)],[r*sin(u),266+26*cos(17*i)-21*cos(u),r*.81*cos(u)],leads[i]);
+          }
+          pencil([2,91,5],[6,302,-6],0x742dc0);
+          pencil([-131,9.4,71],[117,9.4,115],ruby);
+          pencil([122,9.4,89],[-107,9.4,60],gold);
+        }else if(index===1){
+          for(const side of [-1,1]){
+            frame(side*86,0,side*.19);
+            box(0,20,20,112,40,124,17,0x1e2432);
+            box(0,23,85,110,46,58,12,0x141929);
+            box(0,31,76,106,38,31,7,ruby);
+            box(-side*8,49,76,57,5,21,2,0x30374c);
+            for(let j=0;j<5;j++)for(let k=0;k<2;k++)if((j+k)%2===0)
+              box(-side*8+(j-2)*9,52,71+k*9,9,2,9,0,ivory);
+            box(0,35,5,102,19,77,9,0xbd202c);
+            box(0,45,-8,87,12,34,6,0x282e40);
+            for(let i=0;i<4;i++){
+              const x=side*(i*26-39),l=[74,85,77,59][i];
+              box(x,17,-29-l/2,24,30,l+12,11,0x232938);
+              box(x,28,-35-l*.68,23,12,l*.52,6,0xc82b2d);
+              box(x,30,-44,23,8,13,3,0xf9a627);
+              box(x*.85,51,-8,16,6,23,3,0x444c5e);
+            }
+            box(-side*58,19,19,31,33,81,13,0x252b37,0,0,side*.34);
+            box(-side*61,31,10,26,15,57,7,0xd73132,0,0,side*.34);
+            for(const z of [20,30])box(0,45,z,69,3,6,1,ivory,0,0,-side*.21);
+          }
+        }else if(index===2){
+          // Rolled metal rims. A goat-shaped cutter goes with the baking line.
+          function cutter(path,tint){
+            const line=path.concat([path[0]]);
+            for(const [y,r] of [[2.3*sin(PI/3),2.3],[42,3.1]])tube(line.map(([x,z])=>[x,y,z]),r,tint,6);
+            patch(path.length,4,(u,v,i,j)=>{
+              const [x,z]=line[i];
+              return [x,2+40*v,z,tint,[.46,1.08,.67,1.24,.75][j]*(.9+.3*cos(x*.061+z*.035))];
+            });
+          }
+          frame(-72,-46,.19);
+          cutter(Array.from({length:10},(_,i)=>{
+            const r=i%2?34:66;return [r*sin(i*tau/10),-r*cos(i*tau/10)];
+          }),0xefaa60);
+          frame(-41,72,-.1);
+          cutter(Array.from({length:38},(_,i)=>{
+            const a=i*tau/38;return [60*sin(a)**3,-3.3*(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))];
+          }),0xff9766);
+          frame(76,-17,-.16);
+          cutter([[-34,-26],[-38,-54],[-33,-78],[-25,-88],[-22,-69],[-12,-41],
+            [12,-41],[22,-69],[25,-88],[33,-78],[38,-54],[34,-26],[54,-33],[70,-31],
+            [63,-13],[45,-4],[37,0],[32,33],[24,50],[11,56],[4,72],[-6,70],[-12,56],
+            [-24,50],[-32,33],[-37,0],[-45,-4],[-63,-13],[-70,-31],[-54,-33]],0xd7e3ed);
+        }else{
+          // A folded scarf with a second layer draped down the front.
+          frame(0,0,-.08);
+          box(0,18,-20,264,36,149,16,0xffffff,0,0,0,4);
+          box(1,46,-29,259,34,144,14,0xffffff,0,0,0,4);
+          frame(11,0,.18);
+          const folds=[[-121,29],[-109,55],[-89,70],[-56,76],[-16,77],[24,76],[44,72],
+            [60,62],[68,47],[71,27],[82,14],[97,11],[115,11]];
+          function strip(u,j){
+            const [z,y]=folds[j],x=(u-.5)*122;
+            return [x+z*.092,y+2.2*sin(17*u+.05*z)+1.4*sin(31*u),z];
+          }
+          for(const dy of [-7,7])patch(32,folds.length-1,(u,v,i,j)=>{
+            const [x,y,z]=strip(u,j);
+            const angle=PI*.5*sin(PI*min(1,max(0,(j-6)/5)));
+            return [x,y+dy*cos(angle),z+dy*sin(angle),0xffffff,.85+.15*cos(u*18),95+v*606,811+u*201];
+          });
+          for(const u of [0,1])tube(folds.map((p,j)=>strip(u,j)),7.1,0xe5471b,8);
+          for(let i=0;i<17;i++){
+            const x=i*7.1-46;
+            tube([[x,11,109],[x,10,119],[x+2*cos(i),7,131],[x+5*sin(i),4,142+5*cos(4*i)]],
+              3.25,i%3===0?0xff8524:0xd83620,6);
+          }
+        }
+        const g=new T.BufferGeometry();
+        g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+        g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+        root.add(new T.Mesh(g,diffuse));
+        const shadow=new T.Mesh(plane,shadowMat);shadow.rotation.x=-PI/2;
+        shadow.position.y=.0003;shadow.scale.set(wrap?.31:.34,wrap?.287:.32,1);root.add(shadow);
+        cache[key]=root;
+        return root.clone();
+      }
+      return {wrapped:i=>make(i,true),find:i=>make(i,false)};
+    }
+    const santaSites = [
+      {x: 3.20, z: -18.12}, {x: 2.67, z: -8.32}
+    ];
+    function buildSantaTable(scene, block, city) {
+      const T = window.iskraInteriorKit.T, {x, z} = santaSites[city], back = z - 1.13;
+      const stand = new T.Group();
+      stand.position.set(x, 0, back);
+      scene.add(stand);
+      block(x - .61, back - .33, x + .61, back + .33, .78);
+      const box = (w, h, d, y, color, radius = .008) => {
+        const part = new T.Mesh(new T.RoundedBoxGeometry(w,h,d,2,radius),
+          new T.MeshStandardMaterial({color,roughness:.48}));
+        part.position.y = y;
+        stand.add(part);
+        return part;
+      };
+      box(1.09,.68,.55,.37,0x29335c,.032);
+      box(1.04,.05,.52,.025,0xd5984a);
+      box(1.18,.018,.628,.714,0xf6be58);
+      box(1.22,.058,.66,.751,0xaa6542);
+      box(.122,.695,.558,.37,0xeeba56);
+      box(1.10,.076,.56,.45,0xeeba56);
+      j0(scene,x,.026,back,1.67,1.03);
+      for (let n = 0; n < 3; n++) {
+        const parcel = santaGifts().wrapped([0,1,3][n]);
+        parcel.position.set((n - 1)*.38,.781,n === 1 ? .074 : -.04);
+        parcel.rotation.y = (.7 - n)*.19;
+        stand.add(parcel);
+      }
+    }
+    let santaCache;
+    function santaGifts() {
+      return santaCache ||= santaModels(window.iskraInteriorKit.T);
+    }
     function nN(i, e, t, l, n, r, a) {
       let s = new L0(),
         c = [];
@@ -55475,6 +55777,7 @@ void main(){
       Sd(s, Z, !0);
       let R = Y3(s);
       R.position.set(0, 0.076, -10.17), R.scale.setScalar(0.508);
+      buildSantaTable(s, Z, 1);
       let j = x8(s, 0, 4.21, -10.17, 0.321),
         u = Zl(s, 0, 4.21, -10, 16760669, 2.6, 0.58),
         d = x8(s, 0, 1.2, 0, 0.17);
@@ -62882,6 +63185,7 @@ pierPos=position;`,
       for (let Y of ce.userData.blocks) e(...Y);
       let re = Y3(i);
       re.position.set(0, 0.28, -21.2), re.scale.setScalar(0.69);
+      buildSantaTable(i, e, 0);
       let le = x8(re, 0, 8.21, 0, 0.87);
       j0(i, 0, 0.06, -21.2, 6.3, 5.4), e(-1.74, -22.76, 1.74, -19.59, 6);
       let $e = wn(i, -3.88, 1.13, -0.278),
@@ -71041,7 +71345,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       x("takeLunch").onclick = () => Hm(!0);
       let N1 = x("officeBox"),
-        AD = { bridge: "К Дринкиту · этаж 3", rest: "Отдохнуть в норке", music: "Музыкальная комната", brew: "Кофе-поинт", laptop: "Первая фича" },
+        AD = { santaFind: "Выбрать подарок", santaDesk: "Оставить на столе", bridge: "К Дринкиту · этаж 3", rest: "Отдохнуть в норке", music: "Музыкальная комната", brew: "Кофе-поинт", laptop: "Первая фича" },
         Hr = "",
         _a = "",
         Ls = 0,
@@ -71113,6 +71417,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
       }
       function kR() {
+        if (!kt && p === "play" && !bi && !Wi && !o.on && !jt.phase && h.y < .16) {
+          const spot = santaStand(), recipient = Hu();
+          if (Ps[+bt] === 0 && Math.hypot(h.x - spot.x, h.z - spot.z) < 1.28) return "santaFind";
+          if (recipient && Math.hypot(h.x - recipient.spotX, h.z - recipient.spotZ) < 1.32) return "santaDesk";
+        }
         if(p==="play" && !bt && !o.on && !Wi && !bi && !jt.phase && h.y<.2 &&
           Math.abs(h.x-bridgeDoorX)<1.17 && h.z>8.6 && moscowFloorsAvailable())return "bridge";
         return !Oa() || o.on || Wi || bi || h.y > 0.16 || p !== "play"
@@ -71152,6 +71461,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             ((F1 = null),
             (x("watch").hidden = x("idea").hidden = !0),
             (x("task").textContent =
+              Hr === "santaFind" ? "Тайный Санта" : Hr === "santaDesk" ? "Тайный Санта · " + Hu().name :
               Hr === "bridge" ? "Переход между башнями · 3 этаж" : Hr === "brew"
                 ? "Бесплатно · Чай, кофе и печенье"
                 : Hr === "rest"
@@ -71176,6 +71486,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             document.body.classList.add("officeVisit"),
             (x("loungeMusic").hidden = x("ticketBox").hidden = x("nap").hidden = !0),
             (x("brewBar").hidden = B !== "brew"),
+            (x("santaBar").hidden = !B.startsWith("santa")),
+            B.startsWith("santa") && openSanta(B),
             N1.showModal(),
             B === "brew"
               ? resetBrew()
@@ -71225,6 +71537,16 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           }
           if (B.repeat) {
             B.preventDefault();
+            return;
+          }
+          if (_a.startsWith("santa")) {
+            if (_a === "santaFind" && /^Digit[123]$/.test(B.code)) {
+              B.preventDefault();
+              x("santaList").children[Number(B.code.slice(-1)) - 1].click();
+            } else if (_a === "santaDesk" && (B.code === "KeyE" || B.code === "Space" && B.target !== x("santaExit"))) {
+              B.preventDefault();
+              x("santaLeave").click();
+            }
             return;
           }
           if (_a === "brew" && !x("brewFinish").hidden &&
@@ -71297,6 +71619,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       for (let B of x("brewList").children) B.onclick = () => tg(+B.dataset.drink);
       function ig(B) {
         if (!N1.open) return !1;
+        if (_a.startsWith("santa")) {
+          if (!document.hidden) Ls += B;
+          drawSanta();
+          return true;
+        }
         if (((Ls += B), _a === "laptop"))
           return Ls < (fr ? 0.05 : 0.93)
             ? (zD(Ls), !0)
@@ -72622,6 +72949,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         (Ja = !1), ($e = 0), (ie = !1), (p0 = ""), (x("near").hidden = !0), be("play"), Xi(0, !0);
       }
       function ap() {
+        if (UD()) { yD(); return; }
         if (lu()) {
           il = -2;
           for (const label of iu) label.hidden = true;
@@ -74544,6 +74872,10 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
                 B("west", -7.5, -5.14, "Север"),
                 B("gate", 7.5, -3.14, "Вход по Face ID"));
         Iu = r;
+        if (!kt) {
+          const spot = santaStand();
+          B("santaFind", spot.x, spot.z, bt ? "Подарки у ёлки" : "Подарки на веранде");
+        }
         for (let Re of y1.get(Rn())?.members || [])
           Re.kind !== "coffee" &&
             (Re.id === 23 && ((Re.spotX = Re.x), (Re.spotZ = Re.z)), B(Re.key, Re.spotX, Re.spotZ, Re.name + " · " + Re.job));
@@ -74568,7 +74900,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             (Re) =>
               (!Re.id.startsWith("play") || journey.tableAvailable(Number(Re.id.slice(4)))) &&
               Re.id !== "servers" && !Re.id.startsWith("back") && (Oa() || !["brew", "rest", "music", "laptop"].includes(Re.id)),
-          ).filter((Re) => !Re.id.startsWith("staff") || Re.id === z),
+          ).filter((Re) => Re.id === z || (!Re.id.startsWith("staff") && Re.id !== "santaFind")),
           onRoute: (Re) => xl(() => wl(Re)),
           onQuick: () => xl(Em),
         });
@@ -74943,6 +75275,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           let ve = bt ? (kt ? (kt === 1 ? "lobby" : kt === 2 ? "sport" : "pier") : "spb") : "msk";
           y1.set(z, wJ(z, ve, r, Bi, Yt, c, o)), (aZ = null);
         }
+        if (!kt) santaOffice(z);
         (cZ = y1.get(z)), !bt && !kt && CD(lo(23)), cZ.advance(p === "photo" ? 0 : B, h, is), is && Gp(B);
         let Re = p === "movie" && !bt && !kt && Ae === 0 && Ge === 1 ? lo(23) : null;
         Re &&
@@ -75014,6 +75347,275 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           10: "Формочки! Испеку целый противень козочек.",
           12: "Шарф в цвет твоего огонька. Спасибо!",
         };
+      const santaFacts = {
+        2: {gift:0, clue:"Аня рисует ёлку на открытке. От зелёного остался один огрызок.", tip:"Для эскиза нужно сразу несколько цветов.", choices:[3,2,0]},
+        3: {gift:1, clue:"Егор опять вылетел из кресла на повороте. Ладони скользят!", tip:"В чём руки не будут скользить?", choices:[0,1,3]},
+        10:{gift:2, clue:"Юля печёт пряники в виде Искры. Ножом вырезать рожки долго.", tip:"Чем выдавить козочку из теста?", choices:[2,0,1]},
+        12:{gift:3, clue:"Наде на Неве задувает за воротник. А любит она всё рыжее.", tip:"Что можно намотать на шею?", choices:[2,3,1]}
+      };
+      const santaLabels = ["Карандаши", "Перчатки", "Формочки", "Шарф"];
+      function santaStand() { return santaSites[+bt]; }
+      function acceptSanta(sender, target) {
+        const city = +bt;
+        if (Ps[city] !== 0 || Ps[city + 4]) return;
+        Ps[city + 2] = sender.id + 1;
+        Ps[city + 4] = target.id + 1;
+        iv();
+      }
+      function deliverSanta(target) {
+        const city = +bt;
+        if (!target || Ps[city] !== target.id + 1) return false;
+        Ps[city] = -1;
+        if (Mi === target.key) Mi = Z0 ? "trip" : "";
+        oa(350, 6);
+        Yt("gift", 3);
+        return true;
+      }
+      const santaDesks = new WeakSet();
+      function santaOffice(scene) {
+        const city = +bt;
+        if (Ps[city] !== -1 || !Ps[city + 4] || santaDesks.has(scene)) return;
+        const person = lo(Ps[city + 4] - 1);
+        if (!person) return;
+        const item = santaGifts().find(santaFacts[person.id].gift);
+        item.position.set(person.spotX + Math.sign(person.x - person.spotX)*.21, person.desk, person.row + person.side*(bt ? .63 : .726));
+        item.scale.setScalar(.78);
+        item.rotation.y = person.side < 0 ? Math.PI : 0;
+        scene.add(item);
+        santaDesks.add(scene);
+      }
+      let santaTable, santaTarget, santaDone, santaReady;
+      function openSanta(mode) {
+        const city = +bt, shopping = mode === "santaFind";
+        if (!Ps[city + 4]) acceptSanta(lo(bt ? 12 : 2),lo(bt ? 10 : 3));
+        santaTarget = lo(Ps[city + 4] - 1);
+        const facts = santaFacts[santaTarget.id];
+        santaDone = null;
+        santaReady = null;
+        x("santaBar").removeAttribute("data-ready");
+        x("santaTitle").textContent = shopping ? "Тайный Санта" : santaTarget.name + " за работой";
+        x("santaClue").textContent = shopping ? facts.clue : "Оставь подарок, пока коллега печатает.";
+        x("santaList").hidden = !shopping;
+        x("santaList").replaceChildren();
+        x("santaLeave").hidden = shopping;
+        x("santaHint").textContent = shopping ? "Что подаришь?" : "";
+        santaTable ||= giftStudio(window.iskraInteriorKit.T);
+        santaTable.set(shopping, facts);
+        if (shopping) facts.choices.forEach((gift,index) => {
+          const btn = document.createElement("button");
+          btn.dataset.gift = gift;
+          btn.innerHTML = "<span><kbd>" + (index + 1) + "</kbd>" + santaLabels[gift] + "</span>";
+          btn.onclick = () => {
+            if (_a !== "santaFind" || Ps[city] !== 0) return;
+            if (gift !== facts.gift) {
+              x("santaHint").textContent = facts.tip;
+              santaTable.shake(index, Ls);
+              Yt("click");
+              return;
+            }
+            Ps[city] = santaTarget.id + 1;
+            iv();
+            Yt("gift");
+            e6();
+            wl(santaTarget.key);
+            de(santaTarget.name + " · Оставь на столе или вручи лично", 3.2);
+          };
+          x("santaList").appendChild(btn);
+        });
+      }
+      x("santaExit").onclick = () => e6();
+      x("santaLeave").onclick = () => {
+        if (_a !== "santaDesk" || !santaReady || santaDone !== null || !deliverSanta(santaTarget)) return;
+        santaDone = Ls;
+        x("santaLeave").hidden = true;
+        x("santaTitle").textContent = "Подарок доставлен";
+        x("santaClue").textContent = santaTarget.name + " · «" + Lp[santaTarget.id] + "»";
+        x("santaHint").textContent = "Тайный Санта · +350 ₽";
+      };
+      function drawSanta() {
+        let phase = Ls % 4.4;
+        const ready = fr || (phase >= 1.25 && phase < 3.95);
+        if (_a === "santaDesk" && santaDone === null && ready !== santaReady) {
+          santaReady = ready;
+          x("santaBar").toggleAttribute("data-ready", ready);
+          x("santaLeave").disabled = !ready;
+          x("santaHint").textContent = ready ? "Печатает. Сейчас!" : "Смотрит в твою сторону…";
+          if (ready) Yt("read");
+        }
+        const elapsed = santaDone === null ? -1 : Ls - santaDone;
+        if (elapsed > 2.7) {
+          e6();
+          H(santaTarget.x, 1.49, santaTarget.z, 27, 1.1);
+          return;
+        }
+        santaTable.draw(M/k, Ls, fr, ready, elapsed);
+      }
+      function giftStudio(T) {
+        const scene = new T.Scene(), lens = new T.PerspectiveCamera(36,1,.02,16);
+        const key = new T.DirectionalLight(0xffe6c6,2.1);
+        key.position.set(-2,4,3);
+        scene.add(key, new T.HemisphereLight(0xfffaff,0xaf91b8,1.52));
+        // A small oak writing desk, warm bulbs behind it and a ribbon of light on the edge.
+        const surface = document.createElement("canvas");
+        surface.width = 1536; surface.height = 768;
+        const ctx = surface.getContext("2d");
+        const light = ctx.createRadialGradient(768,362,0,768,370,610);
+        light.addColorStop(0,"#ce8959");
+        light.addColorStop(.58,"#97543e");
+        light.addColorStop(1,"#301c2c");
+        ctx.fillStyle = light; ctx.fillRect(0,0,1536,768);
+        for (let n = 0; n < 1350; n++) {
+          const y = Math.random()*768;
+          ctx.strokeStyle = n % 3 ? "#29112914" : "#ffdaac1c";
+          ctx.beginPath(); ctx.moveTo(0,y);
+          ctx.bezierCurveTo(600,y+Math.sin(y*.055)*8,1050,y-9,1536,y+2);
+          ctx.stroke();
+        }
+        // Small sprigs around the wrapping area, kept clear of the three gifts.
+        function sprig(x, y, angle, scale) {
+          ctx.save(); ctx.translate(x,y); ctx.rotate(angle); ctx.scale(scale,scale);
+          ctx.lineCap="round";
+          for (let b=-1; b<=1; b++) {
+            ctx.save(); ctx.rotate(b*.48);
+            const length = b ? 85 : 130;
+            ctx.lineWidth=4; ctx.strokeStyle="#563722";
+            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(length,0); ctx.stroke();
+            for (let n=0; n<90; n++) {
+              const u = Math.random(), dy = (n%2 ? -1 : 1)*(1-u*.58)*(10+Math.random()*22);
+              ctx.strokeStyle = ["#173343","#2e545d","#477677","#749092"][n%4];
+              ctx.lineWidth=2.2;
+              ctx.beginPath(); ctx.moveTo(u*length,0); ctx.lineTo(u*length+10+Math.random()*19,dy); ctx.stroke();
+            }
+            ctx.restore();
+          }
+          for (let n=0; n<3; n++) {
+            const x = n*12 + 15, y = n%2 ? -7 : 6;
+            const berry = ctx.createRadialGradient(x-3,y-3,0,x,y,10);
+            berry.addColorStop(0,"#ffcf84");berry.addColorStop(.4,"#be352a");berry.addColorStop(1,"#4f1129");
+            ctx.fillStyle=berry; ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();
+          }
+          ctx.restore();
+        }
+        sprig(422,48,.09,1.05); sprig(1100,28,2.95,1.16);
+        sprig(384,479,-.61,1.08); sprig(1158,473,-2.62,1.21);
+        const oak = new T.CanvasTexture(surface);
+        oak.colorSpace = T.SRGBColorSpace;
+        const top = new T.Mesh(new T.PlaneGeometry(3.2,1.6),new T.MeshStandardMaterial({map:oak,roughness:.72}));
+        top.rotation.x = -Math.PI/2;
+        top.position.z = .29;
+        scene.add(top);
+        // Out-of-focus lights are static even when the office clock is paused.
+        const bg = document.createElement("canvas");
+        bg.width = 1024; bg.height = 512;
+        const c = bg.getContext("2d"), dusk = c.createLinearGradient(0,0,0,512);
+        dusk.addColorStop(0,"#11192f"); dusk.addColorStop(.64,"#43304a"); dusk.addColorStop(1,"#140e20");
+        c.fillStyle = dusk; c.fillRect(0,0,1024,512);
+        c.globalCompositeOperation = "lighter";
+        for (let n = 0; n < 160; n++) {
+          let u = Math.random()*1024, v = Math.random()*512, r = 4+Math.random()*21;
+          if (u>220 && u<804 && v<184) continue;
+          const dot = c.createRadialGradient(u,v,0,u,v,r);
+          dot.addColorStop(0,n%3 ? "#ffac5572" : "#9bcfff66");
+          dot.addColorStop(.63,n%3 ? "#ffad514f" : "#a8daff35");
+          dot.addColorStop(1,"#ffcf8500");
+          c.fillStyle = dot; c.fillRect(u-r,v-r,r*2,r*2);
+        }
+        scene.background = new T.CanvasTexture(bg);
+        scene.background.colorSpace = T.SRGBColorSpace;
+        const gifts = santaGifts(), items = [], boxes = [];
+        for (let n = 0; n < 4; n++) {
+          items.push(gifts.find(n)); boxes.push(gifts.wrapped(n));
+          for (const model of [items[n],boxes[n]]) {
+            const shadow = model.children[1];
+            shadow.scale.multiplyScalar(1.32);
+            shadow.position.set(.016,.0005,-.008);
+            scene.add(model);
+          }
+        }
+        const keyboard = new T.Group(), keys = [];
+        const base = new T.Mesh(new T.RoundedBoxGeometry(.45,.019,.157,3,.009),
+          new T.MeshStandardMaterial({color:0x2d3650}));
+        base.position.y=.011;
+        keyboard.add(base);
+        const caps = d4(936,320,(c,w,h) => {
+          c.fillStyle="#1d2339";c.fillRect(0,0,w,h);
+          ["QWERTYUIOP[]","ASDFGHJKL;',","ZXCVBNM,./↑↵","⌘⌥⌃      ←↓→"].forEach((row,n) => {
+            for(let col=0;col<12;col++) {
+              if (n===3 && col>3 && col<9) continue;
+              const x=col*78+3,y=n*80+4,width=n===3 && col===3 ? 462 : 72;
+              const accent=col===11 && n===2;
+              c.fillStyle="#63667a";c.beginPath();c.roundRect(x,y,width,74,9);c.fill();
+              c.fillStyle=accent?"#ff8b4e":n===3 || col>9?"#b6c4df":"#f5f3ed";
+              c.beginPath();c.roundRect(x,y,width,64,8);c.fill();
+              c.fillStyle="#26324c";c.textAlign="center";c.font="600 27px Arial";
+              c.fillText(row[col],x+width/2,y+41);
+              if(n!==3) keys.push([(col-5.5)*.0358,(n-1.5)*.0358]);
+            }
+          });
+        });
+        const pad = new T.Mesh(new T.PlaneGeometry(.43,.143), new T.MeshStandardMaterial({map:caps}));
+        pad.rotation.x=-Math.PI/2;pad.position.y=.021;
+        const typing = new T.Mesh(new T.PlaneGeometry(.034,.033),
+          new T.MeshBasicMaterial({color:0xffb019,transparent:true,opacity:.77}));
+        typing.rotation.x=-Math.PI/2;
+        keyboard.add(pad,typing);
+        j0(keyboard,0,.001,0,.64,.26);
+        keyboard.position.set(.03,0,-.214); keyboard.rotation.y = -.09;
+        scene.add(keyboard);
+        let selected, order, shakeIndex, shakeTime;
+        return {
+          set(shopping, facts) {
+            selected = facts.gift;
+            order = shopping ? facts.choices : null;
+            keyboard.visible = !shopping;
+            shakeIndex = -1;
+            for (const item of [...items,...boxes]) item.visible = false;
+          },
+          shake(index, time) { shakeIndex = index; shakeTime = time; },
+          draw(aspect, time, reduced, ready, elapsed) {
+            const width = Math.max(1.34, (order ? .9 : 1.01)*aspect);
+            const lights = scene.background;
+            lights.repeat.set(Math.min(1,aspect/2),Math.min(1,2/aspect));
+            lights.offset.set((1-lights.repeat.x)/2,(1-lights.repeat.y)/2);
+            top.scale.z = Math.max(1,.65/aspect);
+            top.position.z = .8*top.scale.z-.51;
+            const distance = 1.95, height = width/aspect;
+            lens.aspect = aspect;
+            lens.fov = 2*Math.atan(height/(2*distance))*180/Math.PI;
+            const angle = order ? .65 : .77;
+            lens.position.set(0,.068+distance*Math.sin(angle),distance*Math.cos(angle));
+            lens.lookAt(0,.068,0);
+            lens.updateProjectionMatrix();
+            if (order) {
+              order.forEach((id,slot) => {
+                const item = items[id], age = time - shakeTime;
+                item.visible = true;
+                item.position.set((slot-1)*.416,.002,.018);
+                item.rotation.y = (.8-slot)*.12 +
+                  (reduced || slot!==shakeIndex || age>.48 ? 0 : .16*Math.sin(age*29)*(1-age/.48));
+              });
+            } else {
+              const box = boxes[selected], gift = items[selected];
+              const progress = elapsed < 0 ? 0 : reduced ? 1 : Math.min(1,elapsed/.54);
+              const slide = progress*progress*(3-2*progress);
+              const reveal = reduced ? slide : Math.max(0,Math.min(1,(elapsed-.52)*4));
+              box.visible = reveal < 1;
+              box.position.set(.12*(slide-1),.002+.046*Math.sin(slide*Math.PI),.11-.08*slide);
+              box.rotation.y = .12-.25*slide;
+              box.scale.setScalar(.91*(1-reveal));
+              gift.visible = reveal > 0;
+              gift.position.set(0,.002,.04);
+              gift.rotation.y = -.08;
+              gift.scale.setScalar(reveal);
+              typing.visible = ready && !reduced && elapsed < 0;
+              const [kx,kz] = keys[Math.floor(time*7)*13 % keys.length];
+              typing.position.set(kx,.022,kz);
+            }
+            i.setRenderTarget(null);
+            i.render(scene,lens);
+          }
+        };
+      }
       function lo(B) {
         return y1.get(Rn())?.members.find((z) => z.id === B);
       }
@@ -75022,26 +75624,23 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       function Vp() {
         if (kt) return "";
-        let B = Hu(),
-          z = Ps[+bt],
-          Re = lo(Ps[+bt + 2] - 1);
-        return (
-          (!bt && !Oa() ? '<h3>Команда</h3><button class="goLift" id="findMentor">Павел · Показать путь</button>' + teamButtons() : "") +
-          "<h3>Тайный Санта · " +
-          Sc() +
-          "</h3>" +
-          (z === -1
-            ? '<div class="taskRow"><b>✓</b>Подарок вручён · +350 ₽</div>'
-            : B
-              ? "<p>Отправитель — " +
-                (Re?.name || "коллега") +
-                '. Найди получателя и передай свёрток лично.</p><button class="goLift" id="guideStaff">' +
-                B.name +
-                " · " +
-                B.job +
-                "</button>"
-              : '<p>Поговори с кем-нибудь из команды на рабочем этаже и доставь подарок за 350 ₽.</p><button class="goLift second" id="guideStaff">Найти коллегу</button>')
-        );
+        const city = +bt, recipient = Hu(), target = lo(Ps[city + 4] - 1);
+        let text;
+        if (Ps[city] === -1) {
+          text = '<div class="taskRow"><b>✓</b>Подарок вручён · +350 ₽</div>' +
+            (target ? '<p>' + target.name + ' · «' + Lp[target.id] + '»</p>' : '');
+        } else if (recipient) {
+          text = '<p>Оставь подарок на столе, пока коллега занят работой, или вручи лично.</p>' +
+            '<button class="goLift" id="guideStaff">' + recipient.name + ' · ' + recipient.job + '</button>';
+        } else if (target) {
+          text = '<p>' + santaFacts[target.id].clue + '</p><button class="goLift" id="guideStaff">' +
+            (bt ? 'К подаркам у ёлки' : 'К подаркам на веранде') + '</button>';
+        } else {
+          text = '<p>Узнай, о чём мечтает коллега. Награда за доставку подарка — 350 ₽.</p>' +
+            '<button class="goLift second" id="guideStaff">' + (bt ? 'Надя' : 'Аня') + ' · Узнать подробности</button>';
+        }
+        return (!bt && !Oa() ? '<h3>Команда</h3><button class="goLift" id="findMentor">Павел · Показать путь</button>' + teamButtons() : "") +
+          "<h3>Тайный Санта · " + Sc() + "</h3>" + text;
       }
       function zp(B) {
         let z = B.querySelector("#findMentor");
@@ -75053,8 +75652,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         let Re = B.querySelector("#guideStaff");
         Re &&
           (Re.onclick = () => {
-            let ve = Hu() || lo(bt ? 12 : 2);
-            ve && xl(() => wl(ve.key));
+            const place = Hu()?.key || (Ps[+bt + 4] ? "santaFind" : lo(bt ? 12 : 2)?.key);
+            if (place) xl(() => wl(place));
           });
       }
       // The reply order is shared by the DOM, the keyboard and touch targets.
@@ -75285,12 +75884,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             (vt = Le),
             (Ke = "Вручить подарок"),
             (Le = () => {
-              Ps[z] === B.id + 1 &&
-                ((Ps[z] = -1),
-                Mi === B.key && (Mi = Z0 ? "trip" : ""),
-                oa(350, 6),
-                Yt("gift", 3),
-                B.present || ((B.present = u.clone()), B.body.add(B.present)),
+              deliverSanta(B) &&
+                (B.present || ((B.present = u.clone()), B.body.add(B.present)),
                 (B.present.visible = !0),
                 (B.receiving = 0.001),
                 ls(Lp[B.id] + "  +350 ₽", "С Новым годом!", () =>
@@ -75300,23 +75895,19 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
                 ));
             });
         else if (ve && Ps[z] === 0) {
-          let Jt = lo(bt ? (B.id === 12 ? 10 : 12) : B.id === 3 ? 2 : 3);
-          (tt = "Тайный Санта"),
-            (vt = () =>
-              ls(
-                "Отнесёшь подарок? На бирке «" + Jt.name + "». С меня 350 ₽.",
-                "Взять подарок",
-                () => {
-                  (Ps[z] = Jt.id + 1),
-                    (Ps[z + 2] = B.id + 1),
-                    iv(),
-                    Vl(() => {
-                      wl(Jt.key), de("Подарок для коллеги · " + Jt.name, 2.1);
-                    });
-                },
-                "Не сейчас",
-                () => Vl(),
-              ));
+          const pending = Ps[z + 4];
+          const target = lo(pending ? pending - 1 : bt ? (B.id === 12 ? 10 : 12) : B.id === 3 ? 2 : 3);
+          tt = "Тайный Санта";
+          vt = () => ls(santaFacts[target.id].clue + (pending ? "" : " Поможешь? С меня 350 ₽."),
+            pending ? "К подаркам" : "Найти подарок", () => {
+              if (!pending) acceptSanta(B, target);
+              Vl(() => {
+                wl("santaFind");
+                de(bt ? "Подарки у ёлки" : "Подарки на веранде", 2.5);
+              });
+            }, "Не сейчас", () => Vl());
+        } else if (ve && Ps[z] === -1 && Ps[z + 4] === B.id + 1) {
+          Ht = Lp[B.id];
         } else
           ve &&
             Re &&
