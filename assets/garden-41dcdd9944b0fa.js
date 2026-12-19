@@ -542,6 +542,15 @@ window.iskraGarden={court,open(opts={}){
   // can then hit the side glass on the way to the receiver. Predict that
   // rebound with the same energy loss used by the collision step below.
   const restitution=.78;
+  // The marker, queued shot and swing use the same reach and timing.
+  const reach=1.27,lead=.045,late=.109,prepare=reduced?.83:.63;
+  function strike(){
+    const dx=(ball.time>0?ball.where:ball.x)-hero.x;
+    const near=abs(dx)<=reach;
+    const timed=ball.time<prepare+lead&&ball.time>-late;
+    const armed=timed&&(finger!=null||buffer>0&&ball.time<buffer+lead);
+    return {dx,near,timed,armed};
+  }
   function intercept(){
     ball.time=(ball.to.y-ball.y)/ball.vy;
     const end=ball.x+ball.vx*ball.time;
@@ -586,8 +595,8 @@ window.iskraGarden={court,open(opts={}){
     }catch{}
     if(phase==='serve'){send(hero);return}
     if(phase!=='play'||ball.to!==hero)return;
-    high=loft;buffer=reduced?.83:.63;
-    if(ball.time>buffer+.04)note('Ещё рано',.34);
+    high=loft;buffer=prepare;
+    if(ball.time>=buffer+lead)note('Ещё рано',min(.34,ball.time-buffer-lead));
   }
   function move(body,target,speed,dt){
     const d=clamp(target-body.x,-speed*dt,speed*dt);
@@ -648,9 +657,9 @@ window.iskraGarden={court,open(opts={}){
     if(ball.time>.23)body.side=ball.where>=body.x?1:-1;
     const gap=abs(body.x-ball.x);
     const volley=model&&me&&ball.y>5.04&&ball.z<1.66;
-    if((ball.bounces||volley)&&ball.time<.045&&ball.time>(me?-.109:-.025)&&ball.z>.1){
+    if((ball.bounces||volley)&&ball.time<lead&&ball.time>(me?-late:-.025)&&ball.z>.1){
       if(me){
-        if(gap<=1.27&&(buffer>0||finger!=null))send(hero,buffer>0&&high);
+        if(gap<=reach&&(buffer>0||finger!=null))send(hero,buffer>0&&high);
       }else if(gap<1.09)send(pavel);
     }
   }
@@ -743,6 +752,28 @@ window.iskraGarden={court,open(opts={}){
     const instance=new T.Object3D();
     const circle=new T.TorusGeometry(.57,.043,7,44);
     const cue=add(circle,flat({color:0xffde55}));cue.rotation.x=PI/2;
+    // On-court chevron points the way. When in reach it becomes a check
+    // only if the input will last until contact, including touch auto-hit.
+    const mark=new T.Group();parts.add(mark);
+    const stroke=new T.PlaneGeometry(1,.078);
+    const short=add(stroke,cue.material,mark),long=add(stroke,cue.material,mark);
+    function guide(shot){
+      cue.position.set(clamp(ball.where-clamp(ball.where,-.66,.66),-4.15,4.15),.067,10-hero.y+.27);
+      cue.material.color.setHex(shot.near&&shot.timed?0xfffbe0:0xffba24);
+      mark.visible=!shot.near||shot.armed;
+      if(!mark.visible)return;
+      const side=Math.sign(shot.dx),check=shot.near;
+      mark.position.copy(cue.position);
+      if(check)mark.position.z+=.95;
+      else mark.position.x-=side*.96;
+      mark.position.y=.085;
+      mark.rotation.y=check?0:side<0?PI:0;
+      short.scale.x=check?.34:.48;long.scale.x=check?.61:.48;
+      short.position.set(check?-.2:0,0,check?.104:-.18);
+      long.position.set(check?.119:0,0,check?0:.18);
+      short.rotation.set(-PI/2,0,check?-.81:-.84);
+      long.rotation.set(-PI/2,0,.84);
+    }
     const glint=add(circle,flat({transparent:true,depthWrite:false}));
     const point=new T.Vector3(),normal=new T.Vector3(),direction=new T.Vector3(),side=new T.Vector3();
     const front=new T.Vector3(0,0,1),basis=new T.Matrix4(),grasp=new T.Vector3();
@@ -862,7 +893,7 @@ window.iskraGarden={court,open(opts={}){
       const contact=incoming?10-ball.y-ball.vy*max(0,ball.time-.045):body.contact??(10-body.y);
       player(clock,body.side,effort,sin(PI*clamp(body.swing/.31,0,1)),reach,height,contact);
     }
-    function render(live,coming,dt){
+    function render(live,coming,dt,shot){
       const serve=phase==='serve';
       world.tick(reduced?0:clock);
       pose(hero,poseIskra,serve);pose(pavel,posePavel,false);
@@ -873,11 +904,8 @@ window.iskraGarden={court,open(opts={}){
       camera.updateMatrixWorld();
       pointerScale=point.set(axis+1,0,10-hero.y).project(camera).x*mid;
       call.style.top=hero.y>3.85?'70%':'';
-      cue.visible=coming&&ball.time>-.109;
-      if(cue.visible){
-        cue.position.set(clamp(ball.where-Math.sign(ball.where)*.66,-4.15,4.15),.067,10-hero.y+.27);
-        cue.material.color.setHex(abs(ball.where-hero.x)<1.27?0xfffbe0:0xffba24);
-      }
+      cue.visible=coming&&ball.time>-late;
+      if(cue.visible)guide(shot);else mark.visible=false;
       spot.visible=aura.visible=orb.visible=live||serve;
       ghost.visible=live&&!reduced;
       if(orb.visible){
@@ -932,15 +960,18 @@ window.iskraGarden={court,open(opts={}){
   }
   function draw(dt=0){
     const live=phase==='play',coming=live&&ball.to===hero;
+    const shot=coming&&strike();
     const moveTip=model?'WASD  Движение':'← →  Движение';
     const label=phase==='serve'? (touch?'Веди Искру пальцем к метке':moveTip+'   ·   Пробел  Удар   ·   ↑  Свеча'):
-      phase==='point'?message:coming?(buffer?'Удар готов':touch?'Веди к метке':'К метке и бей!'):(touch?'Веди Искру пальцем':moveTip+'   ·   Пробел  Удар');
+      phase==='point'?message:coming&&ball.time>-late?
+        (shot.armed&&shot.near?'Удар готов':touch?'Веди к метке':!shot.near?(shot.dx>0?'К метке →':'← К метке'):'Пробел  Удар'):
+        (touch?'Веди Искру пальцем':moveTip+'   ·   Пробел  Удар');
     if(hint.textContent!==label)hint.textContent=label;
     const subtitle=phase==='serve'?'Падел до 5 очков':phase==='point'||phase==='over'?status:
-      until>clock?message:coming&&ball.time<.62&&ball.time>-.1&&!buffer&&finger==null?'Бей!':'';
+      until>clock?message:shot&&shot.near&&shot.timed&&!shot.armed?'Бей!':'';
     if(model){
       if(call.textContent!==subtitle)call.textContent=subtitle;
-      model.render(live,coming,dt);
+      model.render(live,coming,dt,shot);
       return;
     }
     c.drawImage(backdrop,0,0,W,H);

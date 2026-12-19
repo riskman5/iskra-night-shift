@@ -41175,11 +41175,27 @@ void main(){
       }
       let j = [R("Выбрать", "#ffdf56"), R("Кофе", "#fff1d4"), R("Чай", "#ffc56d"), R("Печенье", "#ffde4d"), R("Готово", "#85d7ff")],
         u = R3(t, j[0], 0, 1.646, 0.565, 0.264, 0.151);
-      l.part(new ft(0.075, 0.056, 0.116, 28, 1, !0), 0, 1.128, 0.49, wr),
-        a(0, 1.187, 0.49, 0.073, 0.004, wr),
-        a(0.067, 1.134, 0.49, 0.034, 0.009, wr, void 0, !0, Ir),
-        l.part(new ft(0.072, 0.065, 0.041, 28, 1, !0), 0, 1.134, 0.49, O5),
-        r(0, 1.119, 0.49, 0.064, 0.003, 11641750);
+      // Keep the handle, liquid and garnish together as the cup leaves the tray.
+      const cup=$4(t,"Чашка на поддоне",0,1.07,.49),porcelain=Z4(cup,e);
+      porcelain.part(new ft(.075,.056,.116,40,1,true),0,.058,0,wr);
+      porcelain.ring(0,.117,0,.073,.004,wr);
+      porcelain.ring(.067,.064,0,.034,.009,wr,void 0,true,Ir);
+      porcelain.part(new ft(.072,.065,.041,40,1,true),0,.064,0,O5);
+      porcelain.cyl(0,.049,0,.063,.003,0xb49272);
+      porcelain.finish();
+      const inner=new Ce(new ft(.07,.053,.111,40,1,true),new nt({color:0xe6cfb2,side:1}));
+      inner.position.y=.059;
+      cup.add(inner);
+      const shade=d4(96,96,ctx=>{
+        const falloff=ctx.createRadialGradient(48,48,18,48,48,48);
+        falloff.addColorStop(0,"#24130aba");
+        falloff.addColorStop(1,"#24130a00");
+        ctx.fillStyle=falloff;ctx.fillRect(0,0,96,96);
+      });
+      const shadow=new Ce(new _e(.21,.19),new Xe({map:shade,transparent:true,depthWrite:false}));
+      shadow.rotation.x=-Ir/2;
+      shadow.position.set(0,1.071,.49);
+      t.add(shadow);
       for (let D = 0; D < 3; D++) {
         let N = -0.622 - 0.212 * D;
         for (let v = 0; v <= D; v++)
@@ -41202,9 +41218,56 @@ void main(){
       let d = $4(t, "Печенье", 0.774, 1.117, 0.402),
         I = Z4(d, e);
       WI(I, 0, 0, 0, 3), I.finish();
-      let g = new Ce(new ft(0.07, 0.07, 0.005, 26), new nt({ color: 5252375, roughness: 0.28 })),
-        J = new Ce(new ft(0.006, 0.008, 1, 10), new Xe({ color: 9457440 }));
-      t.add(g, J);
+      const liquid=[0,1].map(tea=>d4(256,256,ctx=>{
+        const pool=ctx.createRadialGradient(122,112,12,128,128,128);
+        const tones=tea?["#ad4b0d","#b74e0d","#ee9a27","#ffce6b"]:["#bc6b37","#8e4625","#e4a95c","#6b3017"];
+        [0,.69,.94,1].forEach((stop,k)=>pool.addColorStop(stop,tones[k]));
+        ctx.fillStyle=pool;ctx.fillRect(0,0,256,256);
+        for(let k=0;k<92;k++){
+          const a=k*2.4,r=107+12*Math.sin(k*17);
+          ctx.beginPath();ctx.arc(128+r*Math.cos(a),128+r*Math.sin(a),1.1+k%4*.65,0,2*Ir);
+          ctx.fillStyle=tea?"#ffd98f8a":"#ffdeb997";ctx.fill();
+        }
+      }));
+      const heart=d4(256,256,ctx=>{
+        ctx.translate(128,128);
+        ctx.rotate(-.16);
+        ctx.translate(-128,-128);
+        ctx.fillStyle="#fff4d8";
+        ctx.beginPath();ctx.moveTo(128,223);
+        ctx.bezierCurveTo(93,184,6,137,29,75);ctx.bezierCurveTo(49,26,111,35,128,78);
+        ctx.bezierCurveTo(145,35,207,26,227,75);ctx.bezierCurveTo(250,137,163,184,128,223);
+        ctx.fill();
+        ctx.strokeStyle="#d59155";ctx.lineWidth=5;
+        for(const side of [-1,1]){
+          ctx.save();
+          ctx.translate(128,0);ctx.scale(side,1);
+          for(let k=0;k<6;k++){
+            const span=90-k*11, y=83+13*k;
+            ctx.beginPath();ctx.moveTo(span,y-12);
+            ctx.bezierCurveTo(span+8,y+9,span-13,y+22,5,148+k*11);
+            ctx.bezierCurveTo(span-14,y+32,span-1,y+4,span,y-12);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        ctx.fillStyle="#ffefd3";
+        ctx.beginPath();ctx.moveTo(117,120);ctx.lineTo(128,231);ctx.lineTo(139,120);ctx.fill();
+      });
+      const lemon=d4(192,192,ctx=>{
+        ctx.fillStyle="#fff6c1";ctx.fillRect(0,0,192,192);
+        ctx.fillStyle="#ffcc29";
+        for(let k=0;k<9;k++){
+          ctx.beginPath();ctx.moveTo(96,96);ctx.arc(96,96,81,k*2*Ir/9+.04,(k+1)*2*Ir/9-.04);ctx.fill();
+        }
+      });
+      const g=new Ce(new ft(1,1,.004,40),new nt({map:liquid[0],roughness:.31})),
+        foam=new Ce(new _e(.119,.119),new Xe({map:heart,transparent:true,depthWrite:false})),
+        slice=new Ce(new ft(.038,.038,.007,32),new nt({map:lemon,roughness:.52})),
+        J=new Ce(new ft(.005,.007,1,10),new Xe({color:0x985122}));
+      foam.rotation.x=-Ir/2;
+      cup.add(g,foam,slice);
+      t.add(J);
       let S = d4(64, 64, (D, N, v) => {
           let H = D.createRadialGradient(32, 32, 0, 32, 32, 32);
           H.addColorStop(0, "#fffff6aa"),
@@ -41218,12 +41281,20 @@ void main(){
         let N = new _r(new Mr({ map: S, transparent: !0, opacity: 0, depthWrite: !1 }));
         Q.push(N), t.add(N);
       }
-      return function (D, N, v) {
+      return function (D, N, v, served=0, special=false) {
         let H = lQ(1, nQ(0, N || 0)),
           q = v !== 2 && H > 0,
           h = lQ(1, nQ(0, (H - 0.11) / 0.673));
+        const lift=q?served:0;
+        cup.position.set(0,1.07+.085*lift,.49+.317*lift);
+        cup.rotation.y=-.19*lift;
+        shadow.visible=lift<.4;
+        shadow.position.z=.49+.2*lift;
+        shadow.material.opacity=Math.max(0,1-lift*2.5);
+        foam.visible=q&&special&&v===0;
+        slice.visible=q&&special&&v===1;
         if (
-          ((u.material.map = j[H === 0 ? 0 : H >= 0.83 ? 4 : v + 1]),
+          ((u.material.map = j[H === 0 ? 0 : H >= 1 ? 4 : v + 1]),
           (d.position.y = 1.117 + (v === 2 ? 0.207 * h : 0)),
           (d.position.z = 0.402 + (v === 2 ? 0.254 * h : 0)),
           (d.rotation.x = v === 2 ? 0.67 * h : 0),
@@ -41231,19 +41302,25 @@ void main(){
           (J.visible = q && H > 0.082 && H < 0.81),
           q)
         ) {
-          let F = 1.139 + 0.043 * h;
-          g.material.color.setHex(v === 1 ? 11093524 : 5252372),
-            g.position.set(0, F, 0.49),
-            J.material.color.setHex(v === 1 ? 14193474 : 8998944),
-            J.position.set(0, 0.5 * (F + 1.323), 0.49),
-            J.scale.set(1, 1.323 - F, 1);
+          const F=1.127+.055*h;
+          g.material.map=liquid[v];
+          g.position.y=F-1.07;
+          g.scale.x=g.scale.z=.062+.008*h;
+          foam.position.y=g.position.y+.0027;
+          foam.scale.setScalar(.04+.96*lift);
+          slice.position.set(.02,g.position.y+.003,-.012);
+          slice.rotation.set(.08,.51+lift*.36,.07);
+          slice.scale.setScalar(.04+.96*lift);
+          J.material.color.setHex(v===1?0xe9a33d:0x9b5028);
+          J.position.set(0,.5*(F+1.323),.49);
+          J.scale.set(1,1.323-F,1);
         }
         for (let F = 0; F < Q.length; F++) {
           let _ = Q[F],
             M = ((yT ? 0 : D) * 0.91 + F * 0.2) % 1;
           (_.visible = q && h > 0.13),
             _.visible &&
-              (_.position.set(0.046 * Ss(6 * M + F), 1.175 + 0.235 * M, 0.546 + 0.013 * d3(F * 1.3)),
+              (_.position.set(.042*Ss(6*M+F),cup.position.y+.11+.19*M,cup.position.z+.024+.013*d3(F*1.3)),
               _.scale.set(0.05 + 0.101 * M, 0.085 + 0.113 * M, 1),
               (_.material.opacity = 0.27 * Ss(M * Ir) * h));
         }
@@ -41355,8 +41432,8 @@ void main(){
       let n = zT(i, t),
         r = PT(i, t);
       e(-1.36, 0.5, 1.36, 4.49, 3.55), e(-1.3, -0.18, 1.3, 0.5, 3.55);
-      function a(s, c, o = 0, f = 0) {
-        c != null && l(c), n(s, o, f);
+      function a(s, c, o = 0, f = 0, served=0, special=false) {
+        c != null && l(c), n(s, o, f, served, special);
       }
       return a(0, null), { update: a, rooms: r };
     }
@@ -71100,10 +71177,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             (x("brewBar").hidden = B !== "brew"),
             N1.showModal(),
             B === "brew"
-              ? ((x("brewMsg").textContent = "Угощайся за счёт офиса"),
-                (x("brewList").hidden = !1),
-                (x("brewBarTime").hidden = !0),
-                x("brewList").firstElementChild.focus({ preventScroll: !0 }))
+              ? resetBrew()
               : B !== "laptop"
                 ? Yt("slide")
                 : Yt("read"),
@@ -71152,6 +71226,12 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             B.preventDefault();
             return;
           }
+          if (_a === "brew" && !x("brewFinish").hidden &&
+              (B.code === "KeyE" || B.code === "Space" && B.target !== x("brewExit"))) {
+            B.preventDefault();
+            finishBrew();
+            return;
+          }
           ((B.code === "Enter" || B.code === "Space") && B.target.tagName === "BUTTON") ||
             (_a === "brew" && Lr < 0 && /^Digit[123]$/.test(B.code) && tg(+B.code.slice(-1) - 1),
             _a === "rest" && B.code === "KeyE" && e6());
@@ -71161,16 +71241,58 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         B.preventDefault(), e6();
       }),
         (x("wakeUp").onclick = x("brewExit").onclick = () => e6());
-      function tg(B) {
-        Lr >= 0 ||
-          ((Lr = B),
-          (Sm = 0),
-          (x("brewList").hidden = !0),
-          (x("brewBarTime").hidden = !1),
-          (x("brewBarTime").value = 0),
-          (x("brewMsg").textContent = ["Кофе заваривается…", "Завариваем чай…", "Берём печенье…"][B]),
-          Yt(B === 2 ? "bite" : "dish"));
+      const pourSeconds = 3.53, bonusFrom = .54, bonusUntil = .84;
+      let brewBonus = false;
+      function resetBrew() {
+        Sm = 0;
+        brewBonus = false;
+        x("brewBar").removeAttribute("data-hit");
+        x("brewBar").removeAttribute("data-ready");
+        x("brewTitle").textContent = "Что возьмёшь?";
+        x("brewMsg").textContent = "Бодрость " + Math.ceil(nn) + "%";
+        x("brewBarTime").value = 0;
+        const meter = x("brewMeter");
+        meter.style.setProperty("--from", bonusFrom * 100 + "%");
+        meter.style.setProperty("--until", bonusUntil * 100 + "%");
+        meter.style.setProperty("--p", "0%");
+        meter.hidden = x("brewFinish").hidden = true;
+        x("brewList").hidden = false;
+        x("brewList").firstElementChild.focus({ preventScroll: true });
       }
+      function tg(B) {
+        if (Lr >= 0) return;
+        Lr = B;
+        x("brewList").hidden = true;
+        x("brewTitle").textContent = ["Кофе", "Чай", "Печенье"][B];
+        Yt(B === 2 ? "bite" : "dish");
+        if (B === 2) {
+          x("brewMsg").textContent = "Берём печенье…";
+          return;
+        }
+        if (b4) window.iskraBridge?.effect?.("brew");
+        x("brewMsg").textContent = fr ? "Добавка даст ещё 10% бодрости" : "Попади в жёлтую зону · ещё +10%";
+        x("brewMeter").hidden = fr;
+        const finish = x("brewFinish");
+        finish.querySelector("span").textContent = B === 0 ? "Нарисовать сердце" : "Добавить лимон";
+        finish.hidden = false;
+        finish.focus({ preventScroll: true });
+      }
+      function finishBrew() {
+        if (!N1.open || _a !== "brew" || Lr < 0 || Lr === 2 || pR || brewBonus) return;
+        const ratio = Sm / pourSeconds;
+        if (!fr && ratio < bonusFrom) {
+          x("brewMsg").textContent = "Рано · попробуй ещё раз в жёлтой зоне";
+          return;
+        }
+        if (!fr && ratio > bonusUntil) {
+          x("brewMsg").textContent = "Чуть поздно · почти готово";
+          return;
+        }
+        brewBonus = true;
+        Sm = pourSeconds;
+        Yt("gold");
+      }
+      x("brewFinish").onclick = finishBrew;
       for (let B of x("brewList").children) B.onclick = () => tg(+B.dataset.drink);
       function ig(B) {
         if (!N1.open) return !1;
@@ -71179,36 +71301,51 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             ? (zD(Ls), !0)
             : (x("ticketBox").hidden && ((x("ticketBox").hidden = !1), or.open()), or.tick(B), !0);
         if (_a === "brew") {
-          Lr >= 0 && (Sm += B);
-          let ve = Lr === 2 ? 1.48 : 3.53,
-            Ve = $i(Sm / ve, 0, 1);
-          if (Lr >= 0) {
-            if (((x("brewBarTime").value = Ve), Ve === 1 && !pR)) {
-              pR = !0;
-              let tt = [25, 20, 15][Lr];
-              (nn = Ei(100, nn + tt)),
-                (x("brewMsg").textContent =
-                  ["Кофе готов", "Чай готов", "Сладкий перерыв"][Lr] + " · Бодрость " + Math.ceil(nn) + "%"),
-                Yt(Lr === 2 ? "bite" : "sip");
+          if (Lr >= 0) Sm += B;
+          const cookie = Lr === 2, duration = cookie ? 1.48 : pourSeconds;
+          const ratio = Lr < 0 ? 0 : $i(Sm / duration, 0, 1);
+          if (Lr >= 0 && !pR) {
+            x("brewBarTime").value = ratio;
+            if (!cookie && !fr) {
+              x("brewMeter").style.setProperty("--p", ratio * 100 + "%");
+              const ready = ratio >= bonusFrom && ratio <= bonusUntil;
+              if (ready && !x("brewBar").hasAttribute("data-ready")) x("brewMsg").textContent = "Сейчас! Ещё +10%";
+              if (!ready && x("brewBar").hasAttribute("data-ready")) x("brewMsg").textContent = "Почти готово…";
+              x("brewBar").toggleAttribute("data-ready", ready);
             }
-            if (Sm >= ve + 1.4) return e6(), !0;
+            if (ratio === 1) {
+              pR = true;
+              const base = Ei(100, nn + [25, 20, 15][Lr]);
+              nn = Ei(100, base + (brewBonus ? 10 : 0));
+              x("brewFinish").hidden = x("brewMeter").hidden = true;
+              x("brewBar").toggleAttribute("data-hit", brewBonus);
+              x("brewTitle").textContent = ["Кофе готов", "Чай готов", "Сладкий перерыв"][Lr];
+              const gain = Math.ceil(nn) - Math.ceil(base);
+              const extra = gain ? "+" + gain + "%" : Lr === 0 ? "С сердцем" : "С лимоном";
+              x("brewMsg").textContent = (brewBonus ? extra + " · " : "") + "Бодрость " + Math.ceil(nn) + "%";
+              Yt(cookie ? "bite" : "sip");
+            }
           }
-          m.visible = R.visible = !1;
-          if(cZ?.coffeeRunner)cZ.coffeeRunner.body.visible=cZ.coffeeRunner.shadow.visible=false;
-          let Ke = Lr < 0 ? 0 : E0(Sm / 0.61),
-            Le = Lr === 2;
-          return (
-            $.update(le + Ls, null, Ve, fi(0, Lr)),
-            t.clearViewOffset(),
-            (t.aspect = M / k),
-            (t.fov = A ? 70 : 48),
-            t.position.set(K0(0.18, Le ? -0.61 : 0.33, Ke), K0(1.72, 1.49, Ke), K0(A ? -3.52 : -3.2, A ? -1.83 : -1.31, Ke)),
-            t.lookAt(Le ? -0.76 * Ke : 0, A ? 1.05 : 1.17, 0.04),
-            t.updateProjectionMatrix(),
-            t.updateMatrixWorld(),
-            Ee(le + Ls, "play", T, "incident"),
-            !0
+          if (Sm >= duration + 1.4) return e6(), true;
+          m.visible = R.visible = false;
+          if (cZ?.coffeeRunner) cZ.coffeeRunner.body.visible = cZ.coffeeRunner.shadow.visible = false;
+          const zoom = Lr < 0 ? 0 : fr ? 1 : E0(Sm / .61);
+          const served = pR && !cookie ? (fr ? 1 : E0((Sm - duration) / .54)) : 0;
+          $.update(le + Ls, null, ratio, fi(0, Lr), served, brewBonus);
+          t.clearViewOffset();
+          t.aspect = M / k;
+          t.fov = K0(A ? 70 : 56, A ? 53 : 44, zoom);
+          t.position.set(
+            K0(.18, cookie ? -.61 : K0(.16, .055, served), zoom),
+            K0(1.82, K0(1.47, 1.53, served), zoom),
+            K0(-3.52, cookie ? -1.32 : K0(A ? -1.07 : -.93, A ? -.77 : -.68, served), zoom)
           );
+          t.lookAt(cookie ? -.76 * zoom : 0, K0(1.38, K0(A ? 1.03 : 1.1, 1.185, served), zoom),
+            K0(.04, -.298, served));
+          t.updateProjectionMatrix();
+          t.updateMatrixWorld();
+          Ee(le + Ls, "play", T, "incident");
+          return true;
         }
         let z = _a === "music",
           Re = fr ? 0.04 : 0.84;

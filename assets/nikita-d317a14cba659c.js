@@ -19,6 +19,34 @@ window.iskraNikita = (() => {
     const group=parent=>{const o=new T.Group();parent.add(o);return o};
     const body=group(scene), head=group(body);
     head.name="Никита · голова";
+    // Both draw ranges share the original vertices, normals, UVs and morphs.
+    // Only the parking actor needs a second set of triangle indices.
+    const ranges=[],fine=[];
+    function distantRange(g,indices,coarse){
+      const full=indices.length;
+      g.setIndex(indices.concat(coarse));
+      g.setDrawRange(0,full);
+      ranges.push({g,full,coarse:coarse.length});
+    }
+    function grid(out,base,w,h,dx,dy){
+      const stride=w+1;
+      for(let y=0;y<h;y+=dy)for(let x=0;x<w;x+=dx){
+        const a=base+y*stride+x,b=a+min(dx,w-x),row=min(dy,h-y)*stride;
+        out.push(a,b,b+row,a,b+row,a+row);
+      }
+    }
+    if(!portrait){
+      let distant=false;
+      scene.userData.updateDetail=(camera,talk)=>{
+        const dx=camera.x-scene.position.x,dz=camera.z-scene.position.z;
+        // Hysteresis prevents flicker as the camera slides around parked cars.
+        const next=!talk&&dx*dx+dz*dz>(distant?2.45:2.85)**2;
+        if(next===distant)return;
+        distant=next;
+        for(const {g,full,coarse} of ranges)g.setDrawRange(next?full:0,next?coarse:full);
+        for(const o of fine)o.visible=!next;
+      };
+    }
     const matte=(color,roughness=.83)=>new T.MeshStandardMaterial({color,roughness,side:T.DoubleSide});
     const shade=matte(0xffffff);
     shade.vertexColors=true;
@@ -129,6 +157,14 @@ window.iskraNikita = (() => {
       if(relaxed.length)g.morphAttributes.position.push(attribute(relaxed));
       g.computeVertexNormals();
       const o=mesh(parent,g,mat);
+      if(!portrait){
+        if(paired)fine.push(o);
+        else{
+          const coarse=[],step=w>=88?3:2;
+          grid(coarse,0,w,h,step,step);
+          distantRange(g,indices,coarse);
+        }
+      }
       if(motion)motion.push(o);
       return o;
     }
@@ -322,7 +358,8 @@ window.iskraNikita = (() => {
     const idle=[];
     for(let i=0;i<hairs.length;i+=3)idle.push(...atRest(hairs.slice(i,i+3)));
     stubble.morphAttributes.position=[new T.Float32BufferAttribute(ends,3),new T.Float32BufferAttribute(idle,3)];
-    jaw.push(mesh(head,stubble,new T.MeshBasicMaterial({color:0x77514a,side:T.DoubleSide})));
+    const whiskers=mesh(head,stubble,new T.MeshBasicMaterial({color:0x77514a,side:T.DoubleSide}));
+    jaw.push(whiskers);fine.push(whiskers);
 
     // The part sits on the temple. The hairline follows the forehead,
     // drops into narrow sideburns, then tapers into the nape below the ear.
@@ -346,9 +383,10 @@ window.iskraNikita = (() => {
 
     // Ribbons run along the grain: cropped sides flow back behind the
     // ears, while the forelock rises and rolls across to his right.
-    const locks=[],tones=[],order=[],fiber=[];
+    const locks=[],tones=[],order=[],fiber=[],coarseHair=[];
     function lock(path,width,tint,steps){
       const edges=width>1.82?4:2;
+      if(!portrait&&width>.91)grid(coarseHair,locks.length/3,edges,steps,edges/2,4);
       let previous=new T.Vector3(1,0,0);
       for(let i=0;i<=steps;i++){
         const v=i/steps,t=v*(path.length-1),p=new T.Vector3(...curve(path,t));
@@ -500,6 +538,7 @@ window.iskraNikita = (() => {
     hair.setAttribute("color",new T.Float32BufferAttribute(tones,3));
     hair.setAttribute("uv",new T.Float32BufferAttribute(fiber,2));
     hair.setIndex(order);hair.computeVertexNormals();
+    if(!portrait)distantRange(hair,order,coarseHair);
     const strand=matte(0xffffff,.74);
     strand.vertexColors=true;
     strand.onBeforeCompile=shader=>{
@@ -550,13 +589,13 @@ window.iskraNikita = (() => {
     }
     for(const s of [-1,1]){
       cord(body,cords,[[s*41,-159,108],[s*38,-175,110],[s*40,-206,108],[s*45,-252,112],[s*39,-299,112]],3.4);
-      ball(body,edge,[s*41,-159,105],[7,7,5]);
+      fine.push(ball(body,edge,[s*41,-159,105],[7,7,5]));
       cord(body,tips,[[s*39,-299,112],[s*38,-310,112]],3.45);
       const shoulder=group(body);
       shoulder.position.set(s*177,-247,-19);
       shoulder.rotation.z=s*.173;
       sleeve(shoulder,[[66,6,16],[53,44,52],[15,66,79],[-56,72,80],[-185,60,66],[-257,61,61],[-297,55,54],[-325,7,13]]);
-      cord(shoulder,edge,[[-s*17,55,31],[-s*17,32,63],[-s*19,-15,78],[-s*19,-52,76]],1.35);
+      fine.push(cord(shoulder,edge,[[-s*17,55,31],[-s*17,32,63],[-s*19,-15,78],[-s*19,-52,76]],1.35));
       if(portrait)continue;
       const elbow=group(shoulder),wrist=group(elbow);
       elbow.position.y=-276;wrist.position.y=-241;

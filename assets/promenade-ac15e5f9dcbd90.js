@@ -180,7 +180,8 @@ window.iskraPromenade=function(opts){
     scene=new T.Scene();
     layout=garage?window.iskraDrift.parking({T,scene,level}):window.iskraWinter({T,scene});
     const pavel=garage?null:kit.playerPavel(scene);
-    world={T,scene,renderer,camera,hero,pavel,court:layout.court,tick:t=>layout.tick(t,player,false)};
+    const coach=garage?scene.getObjectByName('Никита'):null;
+    world={T,scene,renderer,camera,hero,pavel,coach,court:layout.court,tick:t=>layout.tick(t,player,false)};
     const tex=document.createElement('canvas');tex.width=tex.height=96;
     const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48);
     g.addColorStop(0,'#000416b3');g.addColorStop(.52,'#03081b65');g.addColorStop(1,'#0a0c1a00');
@@ -406,6 +407,7 @@ window.iskraPromenade=function(opts){
       focus.set(player.x-dx*(1.55-.6*lift),.69-pitch,player.z-dz*(1.55-.6*lift));
       camera.lookAt(focus);
     }
+    world.coach?.userData.updateDetail(camera.position,mode==='talk');
     camera.updateProjectionMatrix();camera.updateMatrixWorld();
   }
   function prompt(){

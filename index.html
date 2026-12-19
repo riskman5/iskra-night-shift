@@ -1983,13 +1983,25 @@ body:not(.touch) #dWalk b::before{content:'WASD  /  ';font-size:.85em;color:#b9c
 #napMeta,#wakeUp{position:absolute;background:#131620dc;border:1px solid #ffffff25;border-radius:14px;padding:.78em 1em;font:500 clamp(15px,1.28vw,22px) Onest;top:var(--top);left:var(--left);gap:18px}
 #napMeta b{color:#ffda56}
 #wakeUp{left:auto;right:var(--left)}
-#brewBar{position:absolute;width:min(486px,94vw);left:50%;transform:translateX(-50%);bottom:var(--low);border:1px solid #fff3;border-radius:21px;backdrop-filter:blur(13px);background:#16171bea;padding:15px 20px;color:#fdf9f1}
-#brewBar header{font-size:23px}
-#brewBar header button{padding:0;width:36px;min-height:36px;background:#ffffff17}
-#brewBar p{margin:4px 0 12px;font-size:16px;font-weight:470;color:#e5e0d9}
-#brewList button{flex:1;padding:12px 6px;font-size:16px;background:#ffffff14}
-#brewList b{color:#ffdc67;font-weight:600;font-size:.8em}
-#brewBar progress{width:100%;height:10px;accent-color:#ffdc57}
+#brewBar{position:absolute;inset:auto 0 0;padding:72px max(16px,calc(50% - 244px)) var(--low);color:#fff;text-shadow:var(--uiShadow);background:linear-gradient(transparent,#050a19b5 39%,#040914ed);text-align:center}
+#brewBar header{justify-content:center;min-height:30px}
+#brewBar header strong{font-size:clamp(20px,3.8vh,26px);font-weight:560}
+#brewBar button{border:0;border-radius:0;background:none;color:#fff;text-shadow:var(--uiShadow);min-height:44px;font-weight:550;padding:6px 4px;box-shadow:none}
+#brewBar button:focus-visible{outline:1px solid var(--uiGold);outline-offset:3px}
+#brewBar #brewFinish:focus-visible{outline:none;border-bottom-width:2px}
+#brewBar #brewExit{position:fixed;right:max(12px,env(safe-area-inset-right));top:max(env(safe-area-inset-top),12px);width:44px;font:400 28px/1 Onest,sans-serif}
+#brewBar p{margin:5px 0 10px;font-size:clamp(14px,2.4vh,17px);font-weight:480;line-height:1.26}
+#brewList button,#brewBar #brewFinish{flex:1;font-size:clamp(15px,2.6vh,18px);border-bottom:1px solid #fff9}
+#brewList b{color:var(--uiGold);font-weight:540;font-size:.86em}
+#brewBar #brewFinish{margin-inline:auto;color:var(--uiGold);border-color:currentColor;padding-inline:12px}
+#brewBar kbd{font:500 13px Onest,sans-serif;color:#f6f7fb;background:transparent;border:1px solid #ffffff80;border-radius:4px;padding:3px 7px;text-shadow:inherit}
+body.touch #brewBar kbd{display:none}
+#brewBar button:is(:hover,:focus-visible),#brewBar[data-hit] strong{color:var(--uiGold)}
+#brewMeter{position:relative;margin:15px auto 10px;height:4px;width:min(100%,372px);background:#ffffff58;box-shadow:0 1px 5px #03092166}
+#brewMeter:before{content:"";position:absolute;left:var(--from);top:-3px;bottom:-3px;right:calc(100% - var(--until));background:#ffdb55;box-shadow:0 0 9px #ffd55460}
+#brewMeter:after{content:"";position:absolute;left:var(--p,0%);top:-8px;width:3px;height:20px;transform:translateX(-50%);background:white;box-shadow:0 0 0 1px #121829ac}
+#brewBar[data-ready] #brewFinish{color:#fff2b0;border-bottom-width:3px}
+#brewBar progress{position:absolute;opacity:0;width:100%;height:100%;left:0}
 body.touch #dutyToast{z-index:16}
 @media(max-width:740px){
  #mealAlert{margin:auto auto max(12px,env(safe-area-inset-bottom));padding:15px 16px;font-size:14px}
@@ -1997,14 +2009,16 @@ body.touch #dutyToast{z-index:16}
  #mealAlert .mealData{padding:7px 0}
  #mealAlert p{margin-bottom:10px}
  #napMeta{gap:6px;align-items:flex-start;flex-direction:column}
- #brewList button{flex-direction:column;min-height:42px;padding:9px 4px;font-size:15px}
- #brewBar{padding:10px 13px}
+ #brewList b{display:block;margin-top:3px}
 }
-@media(max-height:510px){#brewBar{padding:8px 14px}#brewList button{padding:6px;min-height:37px}#brewBar p{margin:0 0 6px}#mealAlert{font-size:14px;padding:11px 15px}#mealAlert h2{margin:6px 0}#mealAlert p.trayNote{margin:6px 0}}
+@media(max-width:385px){
+ #brewList button{flex-direction:column;gap:0;min-width:0}
+}
+@media(max-height:510px){#brewBar{padding-top:32px;padding-bottom:max(8px,env(safe-area-inset-bottom))}#brewBar:has(#brewList:not([hidden]),#brewFinish:not([hidden])) header strong{display:none}#brewBar header{min-height:0}#brewBar p{margin:0 0 6px}#brewMeter{margin:11px auto 7px}#brewList b{display:inline}#mealAlert{font-size:14px;padding:11px 15px}#mealAlert h2{margin:6px 0}#mealAlert p.trayNote{margin:6px 0}}
 #handset #lifeMenu #findMentor{margin-top:7px;background:#ffffff10;border:1px solid #ffffff2c;color:white;font-size:14px;padding:9px 12px}
 #handset #lifeMenu #findMentor small{font-weight:500;color:#ffdf76}
-#ticketBox progress::-webkit-progress-bar,#brewBar progress::-webkit-progress-bar{background-color:#434b58;border-radius:8px}
-#ticketBox progress::-webkit-progress-value,#brewBar progress::-webkit-progress-value{background-color:#ffd851;border-radius:8px}
+#ticketBox progress::-webkit-progress-bar{background-color:#434b58;border-radius:8px}
+#ticketBox progress::-webkit-progress-value{background-color:#ffd851;border-radius:8px}
 
 
 #loungeMusic{
@@ -5707,7 +5721,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-bc0554d5bb4bda.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-8ac809562db58f.js';
  document.head.append(startLink);
 }
 
@@ -6176,8 +6190,10 @@ window.iskraMenu = function(library){
 <dialog id="officeBox" aria-label="В офисе">
  <div id="loungeMusic" hidden></div><div id="ticketBox" hidden></div>
  <div id="nap" hidden><div id="napMeta"><b>Норки</b><span id="napStatus"></span></div><button id="wakeUp">Встать</button></div>
- <section id="brewBar" hidden><header><strong>Кофе-поинт</strong><button id="brewExit" aria-label="Выйти">×</button></header><p id="brewMsg">Угощайся за счёт офиса</p>
- <div id="brewList"><button data-drink="0">Кофе <b>+25%</b></button><button data-drink="1">Чай <b>+20%</b></button><button data-drink="2">Печенье <b>+15%</b></button></div><progress id="brewBarTime" max="1" hidden></progress></section>
+ <section id="brewBar" hidden><header><strong id="brewTitle">Что возьмёшь?</strong><button id="brewExit" aria-label="Выйти">×</button></header><p id="brewMsg" role="status">Угощайся за счёт офиса</p>
+ <div id="brewList"><button data-drink="0">Кофе <b>+25%</b></button><button data-drink="1">Чай <b>+20%</b></button><button data-drink="2">Печенье <b>+15%</b></button></div>
+ <div id="brewMeter" hidden><progress id="brewBarTime" aria-label="Приготовление" max="1" value="0"></progress></div>
+ <button id="brewFinish" aria-describedby="brewMsg" hidden><kbd>Пробел</kbd><span></span></button></section>
 </dialog>
 <dialog id="musicGift" aria-labelledby="toyName">
  <div id="toyTop"><div><b id="toyName">Снежный шар</b><small id="toyDedication">От команды · Искре</small></div>
@@ -10767,12 +10783,12 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-bc0554d5bb4bda.js',bytes:4853971};
+ const engine={url:'./assets/iskra-8ac809562db58f.js',bytes:4860644};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
-   promenade:'./assets/promenade-8355638fb1aaa8.js',winter:'./assets/winter-068fdc5c1b563d.js',
-   drift:['./assets/nikita-0f29ca88b1fcfc.js','./assets/drift-f056cabdec525b.js'],garden:['./assets/garden-cd67c0bc27eec2.js'],
+   promenade:'./assets/promenade-ac15e5f9dcbd90.js',winter:'./assets/winter-068fdc5c1b563d.js',
+   drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-f056cabdec525b.js'],garden:['./assets/garden-41dcdd9944b0fa.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-881e16f814159c.webp',
