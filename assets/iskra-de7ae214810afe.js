@@ -64671,6 +64671,7 @@ const journey = (() => {
       });
     }
     x("incidentStart").onclick=x("incidentMap").onclick=openIncident;
+    x("curlingStart").onclick=()=>window.iskraFloors.activity("curling",tl,Sl);
     for(const place of ["drift","garden"]){
       x(place+"Start").onclick=x(place+"Map").onclick=()=>window.iskraFloors.activity(place,tl,Sl);
     }

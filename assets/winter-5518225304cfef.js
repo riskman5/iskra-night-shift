@@ -11,6 +11,7 @@ window.iskraWinter=function({T,scene}){
   const walls=[[-5,5,-10,10]],spots=[
     {id:'court',label:'Играть в падел',x:-5.68,z:2.26,y:1.55,r:1.7},
     {id:'east',label:'Играть в падел',x:5.68,z:2.26,y:1.55,r:1.7},
+    {id:'rink',label:'Играть в кёрлинг',x:-10.98,z:2.25,y:1.04,r:1.65},
     {id:'exit',label:'В офис',x:-8,z:17.65,y:1.7,r:1.76}
   ];
   function texture(w,h,draw){
@@ -100,6 +101,10 @@ window.iskraWinter=function({T,scene}){
     trail(s*12.7,2.25,15.2,2.74);
   }
   trail(-7.9,17.26,3.45,4.96);
+  const rink=window.iskraRink(T,scene);
+  const {x:rx,z:rz}=rink.root.position;
+  block(rx,rz,2.77,7.99);
+  pool(rx,rz,4,10,'#1b385f88');
   trail(0,-15.86,3.2,5.12);
   for(const side of [-1,1])for(let i=0;i<27;i++){
     const x=side*7.95,z=-12.6+i*1.14;
@@ -189,7 +194,7 @@ window.iskraWinter=function({T,scene}){
     }
   }
   for(const s of [-1,1]){
-    for(const z of [-14,-8,-4.7,5.6,10.6,16.9])spruce(s*(12.42+rand()*1.7),z,3.8+rand()*2.2);
+    for(const z of s<0?[-14,-9.6,16.9]:[-14,-8,-4.7,5.6,10.6,16.9])spruce(s*(12.42+rand()*1.7),z,3.8+rand()*2.2);
     for(const z of [-21,-13,-5,2,7,13,19])spruce(s*(20.6+rand()*1.5),z,5+rand()*4);
     for(const x of [7.6,10.6,16.7])spruce(s*x,-18.54,4.6+rand()*2.3);
     for(let i=0;i<14;i++){
@@ -204,7 +209,7 @@ window.iskraWinter=function({T,scene}){
       post(19.25*s,z,.087,1.1);beam(19.25*s,.91,z+2.5,.09,.19,5.07,navy);
       beam(19.25*s,1.024,z+2.5,.16,.061,5.17,frost);
     }
-    for(const z of [-13,-7,7,13]){
+    for(const z of s<0?[-13,13]:[-13,-7,7,13]){
       const x=16.78*s;
       block(x,z,.49,1.58);pool(x,z,1.26,2.5,'#1827429f');
       for(const a of [-1,1]){
@@ -218,7 +223,8 @@ window.iskraWinter=function({T,scene}){
       beam(x+s*.389,1.06,z,.149,.061,3,frost);
     }
   }
-  spruce(-12.42,-.45,5.65,true);spruce(13.4,0,4.73,true);
+  spruce(-16.15,-9.42,5.33,true);
+  spruce(-18.38,1.22,3.32);spruce(-18.3,7.3,3.45);spruce(13.4,0,4.73,true);
   spruce(1.7,17.26,6.1,true);spruce(-3.78,17.43,4.6);
   // Two uneven rows of distant firs hide the street beyond the snow bank.
   // A simpler silhouette keeps the number of triangles low in the match.
@@ -372,18 +378,18 @@ window.iskraWinter=function({T,scene}){
   let lastMatch;
   function tick(t){
     entrance.rotation.y=reduced?.55:t*.18;
-    const match=!court.rear.visible;
+    const match=!court.rear.visible?'court':rink.active?'rink':'';
     if(reduced&&match===lastMatch)return;
     lastMatch=match;
     let visible=0;
     for(let i=0;i<snow.length;i++){
       const [x,y,z,r]=snow[i];
-      if(match&&z>-10&&Math.abs(x)<6)continue;
+      if(match==='court'&&z>-10&&Math.abs(x)<6 || rink.active&&z>rz-8&&Math.abs(x-rx)<3.7)continue;
       tmp.rotation.set(0,0,0);tmp.scale.setScalar(r);
       tmp.position.set(x+sin(i+t*.53)*.48,(y+13-(t*(.33+r*24))%13)%13,z+.33*sin(t*.4+i*4));
       tmp.updateMatrix();flakes.setMatrixAt(visible++,tmp.matrix);
     }
     flakes.count=visible;flakes.instanceMatrix.needsUpdate=true;
   }
-  return {court,spots,walls,spawn:[-8,14.55,.14],bounds:[-19,19,-18.7,19.48],tick};
+  return {court,rink,spots,walls,spawn:[-8,14.55,.14],bounds:[-19,19,-18.7,19.48],tick};
 };

@@ -145,6 +145,7 @@ window.iskraPromenade=function(opts){
   const player={x:0,z:0},axis={x:0,z:0},keys=new Set(),mark=new T.Vector3(),focus=new T.Vector3();
   let scene,layout,world,shade,feet,level=clamp(-opts.floor-2,0,2),floor,frame,last=0,time=0;
   let yaw,pitch,heading,stride=0,steps=0,boom,walking=[],target,near,speaker,drag,stickId,mode='walk',arriving=0;
+  let curling=!!opts.curling;
   const sound=()=>typeof opts.sound==='function'?opts.sound():opts.sound;
   function reset(){
     keys.clear();drag=null;stickId=null;axis.x=axis.z=0;
@@ -181,7 +182,7 @@ window.iskraPromenade=function(opts){
     layout=garage?window.iskraDrift.parking({T,scene,level}):window.iskraWinter({T,scene});
     const pavel=garage?null:kit.playerPavel(scene);
     const coach=garage?scene.getObjectByName('Никита'):null;
-    world={T,scene,renderer,camera,hero,pavel,coach,court:layout.court,tick:t=>layout.tick(t,player,false)};
+    world={T,scene,renderer,camera,hero,pavel,coach,court:layout.court,rink:layout.rink,tick:t=>layout.tick(t,player,false)};
     const tex=document.createElement('canvas');tex.width=tex.height=96;
     const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48);
     g.addColorStop(0,'#000416b3');g.addColorStop(.52,'#03081b65');g.addColorStop(1,'#0a0c1a00');
@@ -224,7 +225,8 @@ window.iskraPromenade=function(opts){
       }
       layout.afterRide?.();last=0;setMode('walk');fit();frame=requestAnimationFrame(loop);
     };
-    (garage?window.iskraDrift:window.iskraGarden).open({sound:opts.sound,skin:opts.skin,floor,direct,world:garage?null:world,close:done});
+    const game=garage?window.iskraDrift:curling?window.iskraCurling:window.iskraGarden;
+    game.open({sound:opts.sound,skin:opts.skin,floor,direct,world:garage?null:world,close:done});
   }
   function inside(x,z,pad=.3){
     const [l,r,n,s]=layout.bounds;
@@ -253,7 +255,7 @@ window.iskraPromenade=function(opts){
     }else{
       for(const s of layout.spots){
         if(s.id==='east')continue;
-        const names={car:'К машине',coach:'К Никите',lift:'К лифту',court:'К корту',exit:'К входу в офис',tree:'К ёлке',bench:'В беседку'};
+        const names={car:'К машине',coach:'К Никите',lift:'К лифту',court:'К корту',rink:'Кёрлинг у ёлки',exit:'К входу в офис',tree:'К ёлке',bench:'В беседку'};
         item(names[s.id]||s.label,()=>go(s));
       }
     }
@@ -269,6 +271,7 @@ window.iskraPromenade=function(opts){
       talk.querySelector('p').textContent=spot.lines.join(' ');
       talk.querySelector('button').focus();return;
     }
+    curling=spot.id==='rink';
     if(reduce){play();return}
     setMode('boarding');arriving=time;
   }
@@ -449,7 +452,7 @@ window.iskraPromenade=function(opts){
   const watch=new ResizeObserver(fit);watch.observe(panel);
   function fallback(){
     close();
-    window.iskraFloors.activity(garage?'race':'padel',opts.sound,opts.skin,floor,true);
+    window.iskraFloors.activity(garage?'race':curling?'curling':'padel',opts.sound,opts.skin,floor,true);
   }
   listen(canvas,'webglcontextlost',e=>{
     if(mode==='end')return;

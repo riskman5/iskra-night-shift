@@ -3793,7 +3793,7 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/floors-ba0e2ec7027c2b.js"></script>
+<script src="./assets/floors-1bcce6bdd2fd57.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5364,7 +5364,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 }
 #homeLibrary section button span{display:inline}
 #homeLibrary section button svg{display:block;color:#ffdf8d;width:1.25em;height:1.25em}
-#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart,#driftStart,#gardenStart,#incidentStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart,#driftStart,#gardenStart,#curlingStart,#incidentStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 #homeLibrary #snowplay svg{stroke-width:1.4}
 #liteLibrary section button:before{content:"";display:block;width:6px;height:6px;border:solid #ffe39d;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:3px}
 #homeLibrary section button:is(:hover,:focus-visible),#liteLibrary section button:is(:hover,:focus-visible){color:#ffe086}
@@ -5710,7 +5710,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -5721,7 +5721,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-8ac809562db58f.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-de7ae214810afe.js';
  document.head.append(startLink);
 }
 
@@ -5776,6 +5776,7 @@ if(window.canPlay3D()){
     <button id="race"><svg><use href="#ram"/></svg>Турбо</button>
     <button id="driftStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11q9-4 18 0M12 14v7M4 13l6 1m4 0 6-1"/></svg>Дрифт с Никитой</button>
     <button id="gardenStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22l6-6C3 9 10 2 15 2c9 0 9 12 0 15q-4 1-7-1M12 7l5 5M10 11l3 3m2-9 4 4"/><circle cx="18" cy="20" r="2"/></svg>Падел в зимнем саду</button>
+    <button id="curlingStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8c0-3 3-4 5-4h5v2h-4v4M2 14q0-4 5-4h10q5 0 5 4v2q0 4-5 4H7q-5 0-5-4zM2 15h20"/></svg>Кёрлинг с Павлом</button>
    </section>
    <section><h3>В офисе</h3>
     <button id="incidentStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zm13 1h2a3 3 0 0 1 0 6h-2M7 5l1-3m3 3 1-3"/></svg>Инцидент перед полуночью</button>
@@ -6038,7 +6039,7 @@ window.iskraMenu = function(library){
      <section class="routeExtras"><h3>По желанию</h3>
       <button id="mashaMap" aria-haspopup="dialog">Дежурство с Машей</button>
       <button id="incidentMap" aria-haspopup="dialog">Инцидент перед полуночью</button>
-      <button id="gardenMap" aria-haspopup="dialog">Зимний сад · Падел</button>
+      <button id="gardenMap" aria-haspopup="dialog">Зимний сад · Падел и кёрлинг</button>
       <button id="lenaMap" title="Лена · 17 этаж · Новогодняя открытка">Релиз с Леной</button>
       <button id="bridgeMap" aria-haspopup="dialog">Заказ в Дринкит</button>
       <button id="roofBtn">Веранда</button>
@@ -10466,6 +10467,7 @@ window.iskraStartLite = function(){
   button('Инцидент перед полуночью',()=>visitIncident(false),'',stories);
   button('Дрифт с Никитой',()=>window.iskraFloors.activity('drift',audio),'',extras);
   button('Падел в зимнем саду',()=>window.iskraFloors.activity('garden',audio),'',extras);
+  button('Кёрлинг с Павлом',()=>window.iskraFloors.activity('curling',audio),'',extras);
   if(liteGym)button('В зал с Павлом',()=>{
     show('desk','ИСКРА    /    СПОРТ','В зал с Павлом','В каком городе тренируемся? Прогресс общий для двух залов.','liteHome');
     button('Москва · 17 → 2 этаж',()=>liteGym.open(true));
@@ -10764,7 +10766,7 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
-  if(['#drift','#garden','#race','#padel'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
+  if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
   if(floorLink){intro();visitFloor(floorLink,false);return;}
@@ -10783,11 +10785,11 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-8ac809562db58f.js',bytes:4860644};
+ const engine={url:'./assets/iskra-de7ae214810afe.js',bytes:4860724};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
-   promenade:'./assets/promenade-ac15e5f9dcbd90.js',winter:'./assets/winter-068fdc5c1b563d.js',
+   curling:'./assets/curling-e1cedf54dcca05.js',promenade:'./assets/promenade-0526d4753a6cdd.js',winter:'./assets/winter-5518225304cfef.js',
    drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-f056cabdec525b.js'],garden:['./assets/garden-41dcdd9944b0fa.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{

@@ -80,7 +80,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   const loading=document.createElement('dialog');
   loading.id='outingLoad';
   loading.innerHTML='<span role="status"></span> <button type="button">Отмена</button>';
-  const garage=name==='drift'||name==='race',direct=name==='race'||name==='padel';
+  const garage=name==='drift'||name==='race',curling=name==='curling',direct=name==='race'||name==='padel'||curling;
   loading.firstChild.textContent=garage?'Спускаемся на парковку…':'Идём в зимний сад…';
   document.body.append(loading);
   loading.showModal();active=true;
@@ -98,6 +98,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     const sources=files[garage?'drift':'garden'].slice();
     const canvas=document.createElement('canvas');
     const webgl=!flat&&window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+    if(curling||webgl&&!garage)sources.push(files.curling);
     if(webgl){
       if(!window.iskraInteriorKit)sources.push(files.engine);
       if(!garage||!direct)sources.push(files.promenade);
@@ -109,11 +110,11 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(closed)return;
     if(webgl&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
     loading.close();
-    const opts={sound,skin,floor,close,flat:!webgl};
+    const opts={sound,skin,floor,close,curling,flat:!webgl};
     if(webgl&&(!garage||!direct))window.iskraPromenade({...opts,canvas,garage,direct,waypoints});
     else {
       if(webgl)webgl.getExtension('WEBGL_lose_context')?.loseContext();
-      (garage?window.iskraDrift:window.iskraGarden).open(opts);
+      (garage?window.iskraDrift:curling?window.iskraCurling:window.iskraGarden).open(opts);
     }
   }catch(error){
     if(closed)return;
@@ -124,7 +125,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     loading.append(retry);
     if(!flat){
       const lite=document.createElement('button');
-      lite.textContent=garage?'Гонка в 2D':'Падел в 2D';
+      lite.textContent=garage?'Гонка в 2D':curling?'Кёрлинг в 2D':'Падел в 2D';
       lite.onclick=()=>{close();activity(name,sound,skin,floor,true)};
       loading.append(lite);
     }
