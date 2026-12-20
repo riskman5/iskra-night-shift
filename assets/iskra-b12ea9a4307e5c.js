@@ -37223,7 +37223,7 @@ void main(){
           (xi("airside").hidden = !!n || l.action === "shot" || l.action === "claim"),
           (xi("aBoardSkip").hidden = l.action !== "board"),
           (xi("aPass").disabled = !P),
-          Ol("aDest", (l.back?"Т-28":"Т-27")+"   ·   "+(l.progress>1?l.code+"   ·   7А":l.back?"Москва":"Петербург")),
+          Ol("aDest", (l.back?"Т-28":"Т-27")+"   ·   "+(l.progress>1?l.code+" · 7А":l.back?"Москва":"Петербург")),
           P && p(),
           document.activeElement?.blur();
       }
@@ -37231,6 +37231,8 @@ void main(){
         (n = P),
           N(),
           v(),
+          xi("aDialog").classList.toggle("onTicket", P === "ticket"),
+          (xi("aWhen").hidden = P !== "ticket"),
           Ol("aTop", W),
           Ol("aHead", K),
           Ol("aText", ae),
@@ -37240,6 +37242,7 @@ void main(){
           (xi("aSkip").hidden = P !== "pause"),
           (xi("aNote").hidden = !0),
           h();
+        if (!i.touch) xi("aOK").focus({preventScroll:true});
       }
       function _() {
         if (l.action !== "walk" || n) return;
@@ -37250,8 +37253,7 @@ void main(){
             (P?"Посадочный талон":"Бронь")+"   ·   "+(l.back?"Т-28":"Т-27"),
             l.back ? "Петербург → Москва" : "Москва → Петербург",
             P
-              ? (l.back?"31 декабря, 21:10. ":"31 декабря, 15:10. ") +
-                  (l.progress > 2
+              ? (l.progress > 2
                     ? "Посадка открыта. Павел оставил тебе место у иллюминатора."
                     : "Возьми лоток у рамки и пройди досмотр.")
               : "Забери посадочный талон у стойки 01 слева от входа.",
@@ -37365,7 +37367,9 @@ void main(){
         }),
           xi("aWelcome").querySelector("small").textContent = P ? "Т-28   /   ОБРАТНЫЙ РЕЙС" : "Т-27   /   В ПЕТЕРБУРГ",
           xi("aWelcome").querySelector("span").textContent = P ? "21:10   ·   Пулково → Москва" : "15:10   ·   Шереметьево → Петербург",
-          Ol("aHub", l.hub),
+          S.classList.toggle("inbound", P),
+          Ol("aHub", l.hub + (P ? " · 21:10" : " · 15:10")),
+          Ol("aWhen", P ? "31 дек · 21:10" : "31 дек · 15:10"),
           Ol("aCode", l.code),
           (xi("aNote").hidden = xi("aMini").hidden = !0),
           S.classList.toggle("stick", i.touch),
@@ -37629,7 +37633,7 @@ void main(){
         } else K === "shot" && ((l.aim = 7.64 * vS(W * 1.38)), (xi("aRange").firstElementChild.style.left = 50 + l.aim * 6.39 + "%"));
         t.draw(l, P);
       }
-      return { open: ce, key: Y, tick: ne };
+      return { open: ce, key: Y, tick: ne, redraw(){ if(a && n && !e && t) t.draw(l,0); } };
     }
     var qS = [
         [5932719, 14213357, 9185587, 2963024, 9145233, 12425848],
@@ -53508,9 +53512,12 @@ vec3 resolveEdge(vec2 coord,vec3 centre,float blur){
  return mix(mix(blended,mid,.39*smoothstep(.43,.95,contrast)),edge,amount);
  #endif
 }
-vec3 lens(vec2 uv,float coc,float seed,float centreZ){
+vec3 lens(vec2 uv,float coc,float centreZ){
  vec3 c=texture2D(pic,uv).rgb;
- if(coc<1.03) return resolveEdge(uv,c,coc);
+ vec3 result=c;
+ if(coc<1.03){
+  result=resolveEdge(uv,c,coc);
+ }else{
  // Use a stable aperture. A new random rotation per pixel breaks bright points
  // into isolated sparks. Prefilter the outer annulus with the existing pyramid.
  vec3 sum=vec3(0.);
@@ -53542,7 +53549,9 @@ vec3 lens(vec2 uv,float coc,float seed,float centreZ){
  }
  vec3 center=textureLod(blur1,uv,0.).rgb;
  vec3 disk=(sum+center*.72)/(wt+.72);
- return mix(mix(c,center,.24),disk,smoothstep(.81,2.27,coc));
+ result=mix(mix(c,center,.24),disk,smoothstep(.81,2.27,coc));
+ }
+ return result;
 }
 void main(){
  float z=depthAt(v);
@@ -53560,7 +53569,7 @@ void main(){
   vec4 src=texture2D(pic,v);
   ember=(1.-smoothstep(.53,.98,src.a))*smoothstep(.32,1.2,src.r)*(1.-smoothstep(.31,1.,r));
  }
- vec3 col=lens(v,coc,seed,z);
+ vec3 col=lens(v,coc,z);
  #ifndef SMALL_SCREEN
  // Restore contrast only on near surfaces inside the focal plane.
  if(grade>.5 && z<3.4 && coc<1.14){
@@ -59402,8 +59411,9 @@ pierPos=position;`,
       let n = new x0(t, 512, 512);
       return (n.wrapS = n.wrapT = Gi), (n.minFilter = ml), (n.magFilter = Ci), (n.generateMipmaps = !0), (n.needsUpdate = !0), n;
     }
-    function Zy(i) {
+    function Zy(i, returning) {
       let e = new yi({
+          defines: returning ? {RETURN_FLIGHT:1} : {},
           side: Nl,
           depthWrite: !1,
           toneMapped: !1,
@@ -59424,6 +59434,43 @@ pierPos=position;`,
     vec3 v=normalize(ray);
     float h=max(.0,v.y),f=max(.0,dot(v,sun));
     float g=pow(f,4.);
+    #ifdef RETURN_FLIGHT
+    // Moonlit cirrus above a broken cloud deck. Project stars on the sky,
+    // keeping the disc, its reflection and the light on the wings aligned.
+    float az=atan(v.z,-v.x);
+    vec2 polar=vec2(az,v.y);
+    vec2 cell=polar*vec2(84.,78.);
+    vec2 coord=floor(cell);
+    vec2 jitter=texture2D(grain,(coord+vec2(128.5))/512.).gb;
+    float mag=fract(sin(dot(mod(coord,77.),vec2(27.471,31.979)))*1288.49);
+    float rad=length(fract(cell)-.15-.7*jitter);
+    float rays=exp(-rad*rad*580.)*.83+exp(-rad*rad*43.)*.088;
+    float stars=step(.876,mag)*rays*(.4+mag)*smoothstep(.0,.115,h);
+    vec3 C=mix(vec3(.096,.099,.223),vec3(.015,.023,.089),smoothstep(.0,.187,h));
+    C=mix(C,vec3(.001,.003,.021),smoothstep(.13,.5,h));
+    vec2 veils=vec2(az*.25+time*.003,v.y*3.);
+    vec3 glow=mix(vec3(.275,.067,.029),vec3(.043,.047,.253),.5+.5*sin(7.*az));
+    C+=glow*exp(-abs(v.y)*24.)*.76;
+    float haze=density(veils+vec2(.1,.3));
+    float high=smoothstep(.35,.8,haze)*smoothstep(.05,.5,h);
+    C+=vec3(.12,.24,.46)*.52*high;
+    C+=mix(vec3(.68,.79,1.),vec3(1.,.823,.62),jitter.x)*stars*(1.-high);
+    float moonDist=length(v-sun);
+    float halo=exp(-moonDist*9.3)+exp(-moonDist*32.);
+    C+=vec3(.24,.41,.69)*halo*.75;
+    float disc=1.-smoothstep(.025,.027,moonDist);
+    float relief=texture2D(grain,polar*10.).x*1.38-.12;
+    C=mix(C,vec3(.92,.948,.996)*(.52+.75*relief),disc);
+    // Two distant banks, lit along their upper edge by the rising moon.
+    if(v.y<.14){
+      vec2 bank=vec2(az*.39+time*.004,v.y*1.72);
+      float crest=density(bank+vec2(.17,.61));
+      float ridge=.128*(crest-.42)+.026*(density(bank*4.4)-.45);
+      float fog=1.-smoothstep(ridge-.023,ridge+.0015,v.y);
+      C=mix(C,vec3(.048,.068,.151)+.19*glow,fog*.73);
+      C+=vec3(.12,.146,.231)*exp(-125.*abs(ridge-v.y))*(.45+.84*halo);
+    }
+    #else
     vec3 dusk=mix(vec3(.48,.225,.266),vec3(1.32,.421,.103),g);
     vec3 C=mix(dusk,vec3(.153,.188,.374),smoothstep(.0,.36,h));
     C=mix(C,vec3(.014,.039,.127),smoothstep(.20,.92,h));
@@ -59445,6 +59492,7 @@ pierPos=position;`,
       C=mix(C,vec3(.497,.239,.317)+vec3(1.,.38,.059)*g*.69,rim*.57);
       C+=vec3(.283,.11,.047)*exp(-82.*abs(highBank-v.y))*.65;
     }
+    #endif
     if(v.y<.005){
      float slope=max(.023,-v.y);
      vec3 cloud=vec3(0.);float a=0.;
@@ -59456,14 +59504,24 @@ pierPos=position;`,
       float alpha=smoothstep(.0,.093,q-y);
       if(alpha>.001){
        float lit=clamp(.43+(q-density(uv+sun.xz*.015))*4.4+.88*(y-.42),0.,1.);
+       #ifdef RETURN_FLIGHT
+       vec3 pastel=mix(vec3(.006,.009,.031),vec3(.144,.228,.366),lit*lit);
+       pastel+=vec3(.151,.238,.422)*halo*lit;
+       pastel+=vec3(.32,.107,.041)*(1.-lit)*smoothstep(.52,.73,texture2D(grain,uv*1.5).y);
+       #else
        vec3 pastel=mix(vec3(.051,.047,.118),vec3(.57,.348,.416),lit);
        pastel+=vec3(.73,.309,.10)*pow(lit,2.)*(.54+g);
+       #endif
        pastel*=.423+.74*y;
        cloud+=pastel*alpha*(1.-a);
        a+=alpha*(1.-a);if(a>.992)break;
       }
      }
+     #ifdef RETURN_FLIGHT
+     cloud+=vec3(.012,.017,.05)*(1.-a);
+     #else
      cloud+=vec3(.15,.116,.206)*(1.-a);
+     #endif
      C=mix(C,cloud,smoothstep(.009,.156,-v.y)*.98);
     }
     C+=(texture2D(grain,gl_FragCoord.xy/512.).b-.5)*.009;
@@ -59599,7 +59657,7 @@ pierPos=position;`,
           }
       }
     }
-    function dy(i) {
+    function dy(i, returning=false) {
       let e = i$(i),
         t = i$(e),
         l = [],
@@ -59610,7 +59668,8 @@ pierPos=position;`,
         c = Kr(9675447, 0.28, 0.46),
         o = Kr(2633272, 0.41, 0.25),
         f = t$(16772306),
-        Z = t$(16756810);
+        Z = t$(returning?0xffbd78:16756810);
+      const cabinGlow=returning?t$(0xffe6ab):Z;
       r.emissive.setHex(5779971), E4(t, n, _6);
       for (let m of [-1, 1]) {
         for (let g = 0; g < 50; g++) {
@@ -59636,7 +59695,7 @@ pierPos=position;`,
           if (n$(J - 0.721) < 0.4 || n$(J + 0.058) < 0.4) continue;
           let S = 0.479;
           (v0(t, c, 1.916 * m, S, J, 0.072, 0.46, 0.319, 0.035).rotation.z = m * 0.242),
-            (v0(t, g % 6 === 0 || g === 13 ? Z : s, 1.952 * m, S + 0.006, J, 0.043, 0.374, 0.237, 0.021).rotation.z = m * 0.242),
+            (v0(t, returning?(g%5===3?s:g%3===0?cabinGlow:Z):g % 6 === 0 || g === 13 ? Z : s, 1.952 * m, S + 0.006, J, 0.043, 0.374, 0.237, 0.021).rotation.z = m * 0.242),
             g % 6 !== 0 && (v0(t, c, 1.946 * m, 0.59, J, 0.022, 0.027, 0.178).rotation.z = m * 0.25);
         }
         for (let g of [-11.34, 0.353, 12.64]) {
@@ -59972,7 +60031,16 @@ pierPos=position;`,
         Z
       );
     }
-    function AN(i, e, t, l, n) {
+    function AN(i, e, t, l, n, night=0) {
+      if(night){
+        const inside=night===2;
+        const moon=new Oi(0xa6c8ff,inside?2.36:2.96);
+        moon.position.set(-7,inside?1.84:3.15,-3);
+        const fill=new Oi(inside?0xffd0a6:0xcad3ff,inside?1.02:.86);
+        fill.position.set(4,4,3);
+        i.add(moon,fill,new X0(0x87a9fa,0x6a556f,inside?1.18:.78));
+        return;
+      }
       let r = new Oi(16762496, n);
       r.position.set(e, t, l), i.add(r);
       let a = new Oi(16768465, 1.03);
@@ -60006,26 +60074,144 @@ pierPos=position;`,
         }
       };
     }
+    // The upper baggage bins follow the same frame and aisle as the seats.
+    function cabinFinish(room,night){
+      const T=window.iskraInteriorKit.T;
+      const porcelain=Kr(0xcfd2da,.56),trim=Kr(0x596887,.57),lapis=Kr(0x233555,.89);
+      const graphite=Kr(0x202634,.49),lamp=t$(night?0xffdda1:0xfff0d7),rim=t$(night?0x93b9ec:0xffedc4);
+      const cargo=i$(room),aMetal=Kr(0xc9d1da,.22,.7);
+      const part=(material,x,y,z,w,h,d,r=0)=>v0(cargo,material,x,y,z,w,h,d,r);
+      part(lapis,1.56,2.52,-2.548,5.78,1.83,.042);
+      part(trim,1.56,2.664,-2.514,5.72,.092,.04);
+      part(rim,1.56,2.656,-2.483,5.72,.026,.014);
+      part(trim,1.50,3.349,0,5.3,.092,7.8);
+      part(porcelain,.813,3.32,0,2.44,.048,7.8);
+      for(const rowZ of [-1.52,.53,2.58]){
+        part(porcelain,.787,3.284,rowZ,2.43,.055,2.028,.024);
+        part(lapis,2.438,3.184,rowZ,.44,.407,2.05,.094);
+        part(porcelain,2.396,3.047,rowZ,.71,.286,2.033,.13).rotation.z=-.42;
+        part(graphite,2.44,2.898,rowZ,.1,.041,.44,.019);
+        part(rim,2.062,3.012,rowZ,.046,.054,2.008,.014);
+        for(let i=0;i<2;i++){
+          const px=i*1.46;
+          part(trim,px,3.25,rowZ-.37,.98,.061,.455,.027);
+          part(porcelain,px,3.222,rowZ-.37,.95,.05,.426,.022);
+          for(let j=0;j<2;j++){
+            const x=px+(j-.5)*.394;
+            const can=(y,r,h,mat)=>a$(cargo,new T.CylinderGeometry(r,r*.95,h,16),mat,x,y,rowZ-.39);
+            can(3.194,.127,.028,trim);
+            can(3.176,.10,.018,j===0?lamp:graphite);
+            if(j)for(let k=-2;k<=2;k++)part(trim,x,3.163,rowZ-.39+k*.032,.144,.01,.009);
+          }
+        }
+      }
+      // Fine stitching, shoulder piping and an aluminium buckle for each seat.
+      for(let j=0;j<3;j++){
+        const d=-.045+j*1.46;
+        for(const m of [-1,1]){
+          const x=d+.548*m;
+          for(let k=0;k<15;k++)part(trim,x,.41+k*.071,-1.214-k*.0053,.01,.038,.012);
+          part(trim,d+m*.588,.444,-1.028,.076,.085,.336,.032);
+        }
+        part(lapis,d,2.288,-1.467,1.21,.223,.126,.055);
+        part(trim,d,2.261,-1.381,1.04,.02,.025,.009);
+        part(trim,d+.706,.881,.382,.154,.041,.142,.019);
+        const h=d+.706;
+        for(let i=0;i<3;i++)part(i===2?lamp:graphite,h,.905,.344+.04*i,.059,.009,.021);
+        part(graphite,d+.57,.381,-.487,.143,.22,.102,.018).rotation.z=.15;
+        part(aMetal,d+.57,.487,-.487,.114,.036,.088,.011);
+      }
+      fR(cargo);
+      // Soft contact on the cushions, shoes and hooves. Share one falloff map.
+      const sheet=document.createElement('canvas');sheet.width=sheet.height=128;
+      const ctx=sheet.getContext('2d');
+      const gradient=ctx.createRadialGradient(64,64,0,64,64,64);
+      gradient.addColorStop(0,'#000f');gradient.addColorStop(.42,'#0009');gradient.addColorStop(1,'#0000');
+      ctx.fillStyle=gradient;ctx.fillRect(0,0,128,128);
+      const shade=new Xe({transparent:true,map:new T.CanvasTexture(sheet),depthWrite:false,opacity:.92});
+      const patch=(x,y,z,w,h)=>a$(room,new _e(w,h),shade,x,y,z).rotation.x=-Math.PI*.5;
+      for(const dx of [-.21,.21])patch(-.062+dx,.287,.158,.48,.74);
+      patch(-.062,.286,-.464,1.44,1.69);patch(1.411,.284,-.555,1.32,.93);
+      patch(1.435,-.678,.12,1.75,1.92);
+    }
+    function flightLights(plane){
+      const flares=new It();
+      plane.add(flares);
+      const shader=new yi({
+        transparent:true,blending:Ai,depthWrite:false,toneMapped:false,
+        uniforms:{t:{value:0},calm:{value:Number(matchMedia('(prefers-reduced-motion: reduce)').matches)}},
+        vertexShader:`
+         attribute vec3 tint;
+         attribute vec2 sizeHz;
+         uniform float t;
+         uniform float calm;
+         varying vec3 light;
+         void main(){
+           vec4 c=modelViewMatrix*vec4(position,1.);
+           float strobe=pow(max(0.,cos(4.5*t+sizeHz.y)),48.);
+           light=tint*(sizeHz.y<.0?1.:mix(.6+strobe*1.24,.65,calm));
+           gl_Position=projectionMatrix*c;
+           gl_PointSize=clamp(sizeHz.x*48./(-c.z),1.,56.);
+         }
+        `,
+        fragmentShader:`
+          varying vec3 light;
+          void main(){
+            float d=distance(gl_PointCoord,vec2(.5))*2.;
+            float a=3.*exp(-29.*d)+.36*exp(-5.1*d);
+            gl_FragColor=vec4(light, min(a,1.)*(1.-smoothstep(.77,1.,d)));
+          }
+        `
+      });
+      const positions=[],tint=[],pairs=[];
+      function dot(x,y,z,r,color,ph=-1){
+        positions.push(x,y,z);pairs.push(r,ph);tint.push(...color);
+      }
+      for(const sign of [-1,1]){
+        dot(sign*17.454,1.123,-4.524,43,sign===1?[.11,.84,.99]:[1.,.04,.01],0);
+        dot(sign*3.19,-.50,3.84,27,[1.,.83,.57]);
+        for(let g=0;g<29;g++){
+          const z=-10.25+g*.784;
+          if(Math.abs(z-.721)<.4||Math.abs(z+.058)<.4||g%5===3)continue;
+          dot(sign*2.013,.48,z,26,[.68,.37,.09]);
+        }
+      }
+      dot(0,7.538,-18.407,32,[1.,.65,.36],.37);
+      dot(0,2.34,1.351,53,[1.,.08,.015],3.7);
+      const geo=new yt();
+      geo.setAttribute('position',new gt(positions,3));
+      geo.setAttribute('tint',new gt(tint,3));geo.setAttribute('sizeHz',new gt(pairs,2));
+      const points=new V0(geo,shader);
+      points.renderOrder=10;flares.add(points);
+      return time=>shader.uniforms.t.value=time;
+    }
     function TN(i, e = 0, returning=false) {
       let t = $y(),
-        l = Zy(t),
+        l = Zy(t, returning),
         n = l.material.uniforms,
         r = new L0(),
         a = new L0(),
         s = new d0(38, 1, 0.045, 820),
-        { aircraft: c, fans: o } = dy(r),
+        { aircraft: c, fans: o } = dy(r,returning),
         f = Ry(a, e),
         partner=flyingTogether(a,returning),
+        positionLights=returning?flightLights(c):null,
         Z = new Set(),
         $ = new Set();
+      cabinFinish(a,returning);
       f.traverse((g) => {
         !g.isMesh || g.material.map || !g.material.vertexColors || ($.has(g.material) && Z.add(g.material), $.add(g.material));
       }),
         r.add(l),
         a.add(l.clone()),
-        AN(r, -7, 2.37, -0.11, 3.82),
-        AN(a, -6, 1.66, -1.6, 3.28);
-      let m = new l0(16760973, 5.4, 5.7);
+        AN(r, -7, 2.37, -0.11, 3.82, returning?1:0),
+        AN(a, -6, 1.66, -1.6, 3.28, returning?2:0);
+      let m = new l0(returning?0xffc087:16760973, returning?3.5:5.4, 5.7);
+      if(returning){
+        const reading=new l0(0xffc88e,3.8,3.88);
+        reading.position.set(1.46,2.52,.62);
+        a.add(reading);
+      }
       m.position.set(-1.159, 2.36, 0.146), a.add(m);
       let R = n.sun.value,
         j = new Ce(new _e(2, 2), new Xe({ color: 3282984, transparent: !0, depthTest: !1, depthWrite: !1, toneMapped: !1 }));
@@ -60070,7 +60256,8 @@ pierPos=position;`,
           let h = S / u,
             F = 0.857 + 1.187 * h,
             _ = (51.2 - 4.3 * ua(2.82 * h)) * v;
-          R.set(-1, 0.091, -0.009).normalize(),
+          positionLights?.(S);
+          R.set(-1, returning?.088:.091, returning?-.342:-.009).normalize(),
             s.position.set(ua(F) * _, 4.22 + 1.54 * h + 2.42 * ua(oR * h), ec(F) * _),
             s.lookAt(0, 1.147, 1.14 - 3.47 * h),
             s.rotateZ(0.029 - 0.076 * h),
@@ -60097,7 +60284,7 @@ pierPos=position;`,
           Q && !g.has(Q) && (g.add(Q), Q.dispose());
         }
         function S(Q) {
-          Q.isMesh && (J(Q.skeleton), J(Q.geometry), Z.has(Q.material) || (J(Q.material.map), J(Q.material)));
+          (Q.isMesh||Q.isPoints) && (J(Q.skeleton), J(Q.geometry), Z.has(Q.material) || (J(Q.material.map), J(Q.material)));
         }
         partner.dispose();
         r.traverse(S), a.traverse(S), J(t), s.parent || S(j);
@@ -61456,7 +61643,8 @@ pierPos=position;`,
  #wireLine{margin:.46em 0 0;font-size:clamp(14px,2.16dvh,23px);font-weight:460}
  #wireMat{padding:6px;border:1px solid #ffffff39;background:#111217;box-shadow:0 12px 32px #0008,inset 0 0 0 3px #4e4e51;position:relative;display:grid;grid-template-columns:repeat(4,var(--u));border-radius:16px}
  #wireMat button{display:block;min-height:0;height:var(--u);width:var(--u);padding:0;background:linear-gradient(140deg,#434655,#24252d 76%);border-radius:9%;box-shadow:inset 0 2px 1px #ffffff29,inset 0 -4px 2px #0005;outline-offset:-4px}
- #wireMat button:focus-visible{outline:3px solid white}#wireMat button.lit{background:radial-gradient(#805625,#3c3330 66%)}
+ #wireMat button:focus-visible{outline:3px solid white}
+ #wireMat button.hinted{outline:3px solid #ffdc61;outline-offset:-6px}#wireMat button.lit{background:radial-gradient(#805625,#3c3330 66%)}
  #wireMat svg{width:100%;height:100%;display:block;overflow:visible}
  #wireMat .metal{fill:none;stroke:#0a0d16;stroke-width:15;stroke-linecap:butt}
  #wireMat .coil{fill:none;stroke:#afbcd2;stroke-width:6}
@@ -61471,6 +61659,12 @@ pierPos=position;`,
  #wireCount{font-variant-numeric:tabular-nums;color:#ffdb8a;min-width:110px;font-size:17px}
  @media(max-width:540px){#wireLine{max-width:270px;margin-inline:auto;font-size:16px}#wireFooter{gap:7px}#wireFooter button{padding:9px 11px}}
  @media(max-height:495px){#garland{flex-direction:row;gap:6vw;--u:min(12vw,21dvh)}#garland header{width:30vw;max-width:310px;margin:-42px 0 0;text-align:left}#wireFooter{position:absolute;bottom:4%;right:calc(50% + 24dvh - 5vw);font-size:14px}#wireFooter button{padding:7px}#wireCount{min-width:0;font-size:14px}#wireTitle{font-size:22px}}
+ @media(max-width:360px){#wireFooter button{font-size:14px}#wireCount{font-size:15px}}
+ @media(max-height:495px) and (min-width:500px){
+   #wireFooter{display:grid;grid-template-columns:1fr 1fr;gap:4px;left:calc(47vw - 2*var(--u) - 7px);right:auto;transform:translateX(-50%);width:min(36vw,258px)}
+   #wireCount{grid-column:1/3;grid-row:1;font-size:15px}
+   #wireFooter button{font-size:14px;padding:5px;white-space:nowrap;min-width:0}
+ }
  </style>
  <header><h2 id="wireTitle">Зажги гирлянду</h2><p id="wireLine" role="status">Поверни провода от молнии до звезды. Зажги все лампочки.</p></header>
  <div id="wireMat"><span id="wireStart" aria-hidden="true">ϟ</span><span id="wireStar" aria-hidden="true">★</span></div>
@@ -61516,20 +61710,28 @@ pierPos=position;`,
           if (h === 3 && v % 4 === 0) break;
           (H = (h + 2) % 4), (v += d[h]);
         }
+        if (hinted>=0 && a[hinted]===J[hinted]) hinted=-1;
         for (let h = 0; h < 16; h++) {
+          l[h].classList.toggle("hinted",h===hinted);
           l[h].classList.toggle("lit", !!c[h]);
           let F = u.filter((_, M) => a[h] & (1 << M)).join(" и ");
           l[h].setAttribute("aria-label", "Провод " + (h + 1) + ", контакты " + F + (c[h] ? ", горит" : "")),
             (n[h].style.transform = "rotate(" + r[h] * 90 + "deg)");
         }
-        ($ = o === 16 && q),
-          t("wireStar").classList.toggle("on", $),
-          (t("wireCount").textContent = $ ? "Готово!" : o + " из 16 горят"),
-          (t("wireLine").textContent = $
-            ? "Цепь замкнута за " + f + " ходов!"
-            : q
-              ? "Свет дошёл до звезды. Включи в цепь все 16 ламп."
-              : "Поверни провода от молнии до звезды. Зажги все лампочки.");
+        $ = o === 16 && q;
+        t("wireStar").classList.toggle("on", $);
+        t("wireCount").textContent = $ ? "Готово!" : "Лампы · " + o + " из 16";
+        if ($) {
+          const unit=f%10, last=f%100;
+          const word=last>=11&&last<=14?"ходов":unit===1?"ход":unit>=2&&unit<=4?"хода":"ходов";
+          t("wireLine").textContent = "Цепь замкнута за " + f + " " + word + "!";
+        } else if (hinted>=0) {
+          const sides = u.filter((_, n) => J[hinted] & (1 << n)).join(" и ");
+          t("wireLine").textContent = "На выделенном проводе соедини контакты " + sides + ".";
+        } else {
+          t("wireLine").textContent = q ? "Свет дошёл до звезды. Включи в цепь все 16 ламп." :
+            "Поверни провода от молнии до звезды. Зажги все лампочки.";
+        }
       }
       function g(v) {
         if (e.hidden || $) return;
@@ -61540,21 +61742,14 @@ pierPos=position;`,
           I(),
           $ ? (z2("clear"), (Z = setTimeout(D, 1180))) : z2(o > H ? "gift" : "move", 1 + Math.min(o, 4));
       }
-      let J = new Uint8Array(16);
+      const J = new Uint8Array(16);
+      let hinted = -1;
       function S() {
         if ($) return;
-        let v = s.find((H) => J[H] !== a[H]);
-        v !== void 0 &&
-          (l[v].focus(),
-          l[v].animate(
-            [
-              { outline: "3px solid #ffcf40", outlineOffset: "-7px" },
-              { outline: "3px solid #fff", outlineOffset: "-4px" },
-            ],
-            { duration: 780, iterations: 2 },
-          ),
-          (t("wireLine").textContent =
-            "Провод " + (v + 1) + " должен соединять контакты " + u.filter((H, q) => J[v] & (1 << q)).join(" и ") + "."));
+        hinted = s.find(h => J[h] !== a[h]) ?? -1;
+        if (hinted<0) return;
+        I();
+        l[hinted].focus({preventScroll:true});
       }
       function Q() {
         clearTimeout(Z), window.removeEventListener("keydown", N, !0), (e.hidden = !0), R?.focus({ preventScroll: !0 });
@@ -61588,7 +61783,7 @@ pierPos=position;`,
           open() {
             if (e.hidden) {
               (R = document.activeElement),
-                (f = 0),
+                (f = 0), (hinted = -1),
                 Math.random() < 0.5
                   ? s.splice(0, 16, 0, 1, 5, 4, 8, 12, 13, 9, 10, 14, 15, 11, 7, 6, 2, 3)
                   : s.splice(0, 16, 0, 4, 8, 12, 13, 9, 5, 1, 2, 3, 7, 6, 10, 14, 15, 11);
@@ -64244,7 +64439,7 @@ const journey = (() => {
     if(phase==="svo"||phase==="led"){LR(phase==="led",-1);return;}
     if(phase==="home"||phase==="roof"){
       if(phase==="home")land();
-      else {ln(0,7.1,Di);Ln();at();f0(0);de("Выходи на веранду к команде!",3);}
+      else {ln(0,7.1,Di);Ln();at();faceVeranda();Xi(0,true);f0(0);de("Выходи на веранду к команде!",3);}
       return;
     }
     $0=north[phase];
@@ -65567,7 +65762,8 @@ const journey = (() => {
           (t.aspect = M / k),
           Xi(0, !0);
         // A resize clears the canvas. Paused scenes have no next animation frame.
-        if (p === "movie" || p === "pause" || p === "help" || p === "lift") f0(0);
+        if (p === "movie" || p === "pause" || p === "help" || p === "lift" || p === "returnTrip" || p === "plan") f0(0);
+        if (p === "gate") yR.redraw();
       }
       function ut(B, z = !1) {
         let Re = Math.floor(B),
@@ -72916,7 +73112,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             if((window.iskraDuel?.active||window.night25?.active))return;
           Vr(), Yt("click"), Re.blur(), z();
           };
-        if (["skipAir", "trip", "tripEnd", "menu", "pause", "resume", "pauseBook", "restartStory", "wear", "cancelWear", "planClose", "shutLift"].includes(B) ||
+        if (["play", "skipAir", "trip", "tripEnd", "menu", "pause", "resume", "pauseBook", "restartStory", "wear", "cancelWear", "planClose", "shutLift"].includes(B) ||
             // On mobile, switching map layers on pointerup would also send
             // the subsequent click to the action under the finger in the new view.
             Re.matches("#floorMap, #places") || Re.closest("#homeLibrary, #chooser")) {
@@ -73008,6 +73204,18 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           if (B.target?.closest?.("#openAtlas,#planAtlas,#poolMap,#appShop,#appKadr,#eStrange,#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#incidentMap,#driftMap,#gardenMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
           if (B.target?.closest?.("#result button,#result a") && ["Enter","Space"].includes(B.code)) return;
           if (p === "pause" && !x("collection").open && !B.ctrlKey && !B.altKey && !B.metaKey && pauseKey(B)) return;
+          // Keep the keyboard in the current travel screen. Arrows still walk in the terminal.
+          if ((p === "plan" || p === "gate") && !B.ctrlKey && !B.metaKey && !B.altKey &&
+              (B.code === "Tab" || ((p === "plan" || !x("aDialog").hidden) && /^Arrow/.test(B.code)))) {
+            B.preventDefault();
+            const sheet=x(p === "plan" ? "brief" : "departureHall");
+            const items=[...sheet.querySelectorAll("button:enabled,a[href]")].filter(el=>el.getClientRects().length);
+            if(!items.length)return;
+            const prev=B.shiftKey || B.code === "ArrowLeft" || B.code === "ArrowUp";
+            const at=items.indexOf(document.activeElement);
+            items[at<0 ? (prev?items.length-1:0) : (at+(prev?-1:1)+items.length)%items.length].focus();
+            return;
+          }
           if (x("collection").open || B.ctrlKey || B.metaKey || B.altKey || p === "arcade" || p === "puzzle" || B.code === "Tab")
             return;
           let z = B.code;
@@ -73862,6 +74070,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
         if (kt === 2) {
           B = "Подойди к столу";
+          // Leave space for the task, two lines of instructions and the label.
+          // Projection is in CSS pixels. Avoid synchronous layout on every frame.
+          const ceiling = journey.playing() ? (M<=1024 || k<=560 ? (x("shiftGuide").hidden ? 150 : 208) : 161) : 0;
           for (let Le = 0; Le < q4.length; Le++) {
             if(!journey.tableAvailable(Le)){iu[Le].hidden=true;continue;}
             let [tt, vt] = q4[Le],
@@ -73873,7 +74084,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             if(partner&&partnerRange<1.88){il=1;Re=0}
             if(partner){
               Ze.set(tennisMeet.x,2.14,tennisMeet.z).project(t);
-              Jt.hidden=partnerRange<2.29||Ze.z<=0||Ze.z>=1||Math.abs(Ze.x)>.83||Math.abs(Ze.y)>.62;
+              Jt.hidden=partnerRange<2.29||Ze.z<=0||Ze.z>=1||Math.abs(Ze.x)>.83||Math.abs(Ze.y)>.62||(1-Ze.y)*k*.5<ceiling;
               if(!Jt.hidden){
                 const caption=A?"Павел":"Павел · Теннис";
                 if(Jt.textContent!==caption)Jt.textContent=caption;
@@ -73893,7 +74104,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               Ht < 6.7 &&
               Lt(h.z - vt) < 5.95 &&
               (Le < 2 ? h.z > 0.54 : h.z <= 0.54);
-            if ((Qt && (Jt.hidden = !1), !Jt.hidden)) {
+            if (Qt) Jt.hidden=false;
+            if ((Qt?k*.35+36:(1-Ze.y)*k*.5)<ceiling) Jt.hidden=true;
+            if (!Jt.hidden) {
               let pt = (rc & (1 << Le) ? "✓  " : "") + (A ? Rp[Le] : nm[Le]),
                 ci = Qt ? (Ze.x < 0 ? "← " + pt : pt + " →") : pt;
               Jt.textContent !== ci && (Jt.textContent = ci),
@@ -75439,17 +75652,16 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if (!["home", "win", "play"].includes(p)) return;
         x("ticketHead").querySelector("small").textContent=journey.playing()?"31 декабря   ·   Т-27   ·   15:10":"Свободный рейс   ·   Т-27";
         x("brief").querySelector(".flightBody > p").textContent=journey.playing()?
-          "Павел ждёт у выхода на посадку. Вместе вы запишете открытку в Петербурге и вернётесь в Москву до полуночи.":
+          "Павел ждёт у выхода на посадку. Запишите открытку в Петербурге и вернитесь к полуночи.":
           "Поездка вне сюжета. Твой прогресс в основной смене сохранится.";
         x("planClose").setAttribute("aria-label",journey.playing()?"Поехать без спешки":"Назад");
         x("bridgePlan").hidden=!(journey.playing() && journey.phase==="depart");
         (Ju = p), (Al = !1), (eo = 9);
-        let B = x("clip1").hidden ? x("clip0") : x("clip1");
-        x("brief").style.setProperty("--jet", "url(" + B.querySelector("img").src + ")"),
+        x("planClose").hidden=journey.playing(),
           (x("coffeePlan").disabled = parseInt(g4().replace(/\D/g, ""), 10) < 160),
           (x("coffeePlan").querySelector("small").textContent = x("coffeePlan").disabled
             ? "Нужно 160 ₽ на капучино"
-            : "Выпей капучино в лобби и сядь в машину за 1 мин 40 с"),
+            : "Капучино в лобби за 160 ₽. До машины 1 мин 40 с"),
           be("plan"),
           ro(!1),
           Kg(0),
@@ -76192,6 +76404,16 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             else ve = Math.max(74, edge);
           }
         }
+        // A chair can share the same sight line as a nearby colleague.
+        // Its projection is already available in pixels. No layout read is needed.
+        const riding=x("ride");
+        if(!riding.hidden&&!o.on){
+          const cx=parseFloat(riding.style.left),cy=parseFloat(riding.style.top);
+          if(Math.abs(cx-ve)<(Bi?148:178)&&Math.abs(cy-Ve)<56){
+            if(cy+60<k-(Bi?136:59))Ve=Math.round(cy+60);
+            else Ve=Math.round(cy-60);
+          }
+        }
         (ve !== Gg || Ve !== xg) &&
           ((ha.style.transform = "translate3d(" + ve + "px," + Ve + "px,0) translate(-50%,-50%)"), (Gg = ve), (xg = Ve)),
           ha.hidden && (ha.hidden = !1);
@@ -76716,6 +76938,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           x("elevate").classList.remove("held"),
           !bt && Ne && at(),
           (ie = !1),
+          !bt && journey.playing() && journey.phase==="roof" && faceVeranda(),
           Xi(0, !0),
           f0(0),
           (Ie = performance.now()),
@@ -76874,7 +77097,10 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         if (Al) return !0;
         let ve = z === "Escape",
           Ve = Re || z === "KeyE";
-        if (p === "plan") ve ? Fg() : z === "Digit1" ? f6(1) : z === "Digit2" ? f6(2) : Ve && f6(0);
+        if (p === "plan") {
+          if(Ve && x("brief").contains(document.activeElement) && document.activeElement.matches("button:enabled")) document.activeElement.click();
+          else ve ? Fg() : z === "Digit1" ? f6(1) : z === "Digit2" ? f6(2) : Ve && f6(0);
+        }
         else if (p === "taxi") ve ? hZ(V1) : Ve && (V1 ? hZ(!0) : sB());
         else if (ve) IZ();
         else if (zl === "call" && Ve) aB();
@@ -77218,7 +77444,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             qe === 0
               ? ve
                 ? "Финиш и 2 400 очков"
-                : h.z>4.39&&h.x> -1.63?"Монитор за лифтом":"К фиолетовому монитору"
+                : h.z>4.39&&h.x> -1.63?"Обойди лифт слева":"К фиолетовому монитору"
               : qe === 1
                 ? ve
                   ? "Пульт в «Севере»"
@@ -77254,6 +77480,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         dB = 100,
         RB = 100,
         uB = -1;
+      function faceVeranda(){
+        const next=jB();
+        se=Kl(h.x-next.x,h.z-next.z);
+        h.yaw=se+Di;
+      }
       function jB() {
         Cm || (Cm = co(r));
         let B = xa[qe];
