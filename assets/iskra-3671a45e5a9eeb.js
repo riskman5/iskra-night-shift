@@ -33725,10 +33725,32 @@ void main(){
           }
           // The pelvis catches the weight before the ribs and shoulders follow.
           // The hands and head trail the torso instead of rocking as one piece.
+          // Look up first, release the keyboard, then swivel into the aisle.
+          // Keep the physical seat and resting heading intact for chats and falls.
+          const hello=e.salute;
+          let age=0, watch=0, seat=0, swivel=0, gesture=0, touch=0, tilt=0;
+          if(hello){
+            age=(le-hello.at)*(hello.brief?1.31:1+.021*($%5));
+            watch=N0(age/.29)*N0((2.3-age)/.43);
+            seat=H?js(.68*hello.angle,-1.96,1.96):0;
+            swivel=seat*N0((age-.06)/.53)*N0((2.22-age)/.66);
+            if(H){
+              e.chair.rotation.y=hello.rest+swivel;
+              c.rotation.y+=swivel;
+            }
+            const look=js(hello.angle-seat,-1.34,1.34);
+            Ae+=watch*((H?.003:.036)-Ae);
+            Je+=watch*(.40*look-Je);
+            cervicalTurn+=watch*(.60*look-cervicalTurn);
+            const nod=N0((age-.54)/.21)*N0((1.01-age)/.25);
+            tilt=watch*(js(rt,.04,.47)-_-.057+.183*nod);
+            gesture=N0((age-(H?.2:.065))/.37)*N0((1.85-age)/.46);
+            if(hello.win)touch=N0((.151-Math.min(pl(age-.77),pl(age-1.18)))/.128);
+          }
           const hipRoll=dance*(o?.018:(.083-.034*stride))*(push+.32*slide*twist);
           const hipTurn=dance*(o?.04:1)*(-.106*push-.114*wind*twist+.074*slide*jab);
           const lean=dance*(o?.66:1)*(-.118*lag+.092*wind*reach+.141*swing*ripple-.075*rock*wave+.054*slide*scoop);
-          const nodBeat=dance*(.033+.094*down+.041*roll+.048*hit*pump-.068*wind*reach);
+          const nodBeat=tilt+dance*(.033+.094*down+.041*roll+.048*hit*pump-.068*wind*reach);
           const sitting=o?.73:1, coffee=f ? 1-.43*(e.drink||0) : 1;
           if(dance){
             const dip=(.062+.061*scoop+.039*jab+.034*clap)*down;
@@ -33877,7 +33899,20 @@ void main(){
               he = w * Oe * vi(b),
               Ee = l[at.foot],
               Pe = l[at.hand];
-            if (o) Ee.position.set(Oe * 0.139, 0.007, 0.34 + 0.049 * Oe * vi($ + 1)), Ee.rotation.set(0,Oe*.14,0);
+            if (o) {
+              Ee.position.set(Oe*.139,.007,.34+.049*Oe*vi($+1));
+              Ee.rotation.set(0,Oe*.14,0);
+              if(swivel){
+                // One shoe pushes off while the other plants on the carpet.
+                const progress=swivel/seat;
+                const step=js((progress-(Oe*seat>0?0:.27))/.73,0,1);
+                const offset=seat*(N0(step)-progress)*.76;
+                const x=Ee.position.x, z=Ee.position.z;
+                Ee.position.set(x*Tl(offset)+z*vi(offset),.007+.046*vi(Ea*step)*N0(pl(seat)),
+                                z*Tl(offset)-x*vi(offset));
+                Ee.rotation.y+=offset;
+              }
+            }
             else {
               let pe = ((b + (Oe > 0 ? 1.5 : 0.5) * Ea) / (2 * Ea)) % 1,
                 be = js((pe - 0.54) / 0.46, 0, 1),
@@ -34065,6 +34100,28 @@ void main(){
               ),
                 (wt = 1.318 - pe * 1.82 + he * 0.358),
                 (it += Oe * 3.47 * pe);
+            }
+            if(hello){
+              if(H){
+                // Tuck in the other hand until the keys are within reach again.
+                hn.lerp(v.set(Oe*.18,.24,.209).applyQuaternion(d.quaternion).add(d.position),watch);
+                Vt*=1-watch;
+                wt+=watch*(.19-wt);
+                Ct+=watch*(Je-Oe*.38-Ct);
+                it+=watch*(-Oe*.64-it);
+              }
+              const side=-e.captionSide || (pl(hello.angle)<.24 ? ($%2 ? -1 : 1) : -Math.sign(hello.angle));
+              if(gesture && !hello.brief && (hello.win || Oe===side)){
+                const sweep=vi((age-.63)*12.2)*N0((age-.37)/.28)*N0((1.59-age)/.38);
+                const x=hello.win?.272-.239*touch:.376+.094*sweep;
+                const y=hello.win?.522+.022*touch:.677+.023*ne-.026*sweep*sweep;
+                const z=hello.win?.295+.071*touch:.245+.024*sweep;
+                hn.lerp(v.set(x*Oe,y,z).applyQuaternion(d.quaternion).add(d.position),gesture);
+                wt+=gesture*((hello.win?-.78:-1.35)-wt);
+                Ct+=gesture*(Je+Oe*(hello.win?-.063:.39*sweep)-Ct);
+                it+=gesture*(-Oe*(hello.win?1.56:.24+.38*sweep)-it);
+                de+=gesture*(.95-de);
+              }
             }
             if(dance){
               // Distinct four-beat upper body actions with a different lead
@@ -48472,6 +48529,11 @@ vMapUv+=tileOffset;`,
             k = _ * _ + M * M,
             A = k - (F === J ? 0.42 : 0) - (F.key === S ? 1.4 : 0) - (F === Q ? 10 : 0),
             p = !F.tumble && !F.passing && k < 2.27 * 2.27 && A < q;
+          if(F.salute && (Z-F.salute.at>2.42 || F.tumble || F.receiving || F.motion>.46 ||
+              d!=="play" && d!=="photo" || window.iskraDisco?.active || hU?.matches)){
+            if(F.chair)F.chair.rotation.y=F.salute.rest;
+            F.salute=null;
+          }
           dv.center.set(mark.x, 0.89, mark.z);
           let ce = U6(N.x - mark.x, N.z - mark.z),
             le = d !== "play" && F !== g && (ce < .49 || (F.passing && d==="chat" && ce<2.8)),
@@ -52359,6 +52421,46 @@ atrium=position;`,
           l.updateProjectionMatrix(),
           l.updateMatrixWorld();
       }
+      // A returning racer can recognise the same blue coupé on the road to SVO.
+      // Keep the cameo local to the taxi scene and never delay a departure.
+      let escort=null, join=false, serial=0;
+      function inviteDriver(back){
+        const ticket=++serial;
+        join=false;
+        if(escort)escort.root.visible=false;
+        if(back||!window.iskraLife?.found('drift'))return;
+        const show=()=>{
+          if(ticket!==serial||!J||!window.iskraDrift?.roadCar||d==="ride"&&I>3.1)return;
+          if(!escort){
+            escort=window.iskraDrift.roadCar(window.iskraInteriorKit.T,t);
+            escort.root.scale.setScalar(.92);
+            z8(escort.root,n.shadow,0x08091a,3.8,6.14,0,.026,0,false,.93);
+            for(const x of [-.89,.89]){
+              const bulb=new _r(new Mr({map:n.flare,color:0xff3120,depthWrite:false,transparent:true,opacity:.84,blending:Ai}));
+              bulb.position.set(x,.85,2.34);
+              bulb.scale.set(.98,.44,1);
+              escort.root.add(bulb);
+            }
+          }
+          join=true;
+          escort.root.visible=false;
+        };
+        const file=window.iskraFloorFiles?.drift?.find(url=>url.includes('/drift-'));
+        if(window.iskraDrift){try{show()}catch{join=false}}
+        else if(file)window.iskraFloors.load(file).then(show).catch(()=>{});
+      }
+      function follow(ce,O){
+        if(!join)return;
+        // Hold the left lane. Be alongside just after the cut, then pull ahead.
+        const side=hl(6.32,8.82,ce), gap=2.16+(6.32-ce)*2.65-4.1*side-1.6*Math.max(0,ce-8.8)**2;
+        const q=escort.root;
+        q.visible=ce>=3.2;
+        if(!q.visible)return;
+        q.position.set(-3.76-.23*side,.012,O+gap);
+        q.rotation.y=.013*_i(ce*2.7);
+        escort.brake.value=hl(8.57,8.7,ce)-hl(9.14,9.25,ce);
+        for(const wheel of escort.wheels)wheel.rotation.x=q.position.z/.393;
+      }
       function _(se, C = !1, oe = null) {
         J && M(),
           (J = se),
@@ -52374,6 +52476,7 @@ atrium=position;`,
           (c[1].visible = !!C),
           (g = I = q = H = 0),
           (d = "pickup"),
+          inviteDriver(C),
           A(0, N);
       }
       function M() {
@@ -52406,6 +52509,7 @@ atrium=position;`,
           le = 100 * (0.5 - 0.5 * al(re * e0)),
           $e = ((100 * e0) / 16.32) * _i(e0 * re),
           O = 22.42 * (1 - oe) ** 2 - le;
+        follow(ce,O);
         (r.position.z = O),
           (r.position.y = 0.006 * _i(4 * le) * b2($e * 0.088)),
           (r.rotation.x = 0.012 * _i(e0 * oe) * hl(0.78, 1, oe) - 0.012 * _i(re * u1));
@@ -52476,10 +52580,10 @@ atrium=position;`,
         } else if (ce < 9.28) {
           let V = (ce - 6.321) / 2.959;
           F(
-            -3.382 + 1.957 * V,
+            -3.382 + (join?.69:1.957) * V,
             1.214 + 2.63 * Vd(V),
-            O + 6.235 + 0.971 * V + 2.51 * T,
-            -0.423 + (1.07 - 0.68 * V) * b2((1.6 - N) / 0.5),
+            O + 6.235 + 0.971 * V + 2.51 * T + (join?1.72+3.46*T:0),
+            join?-1.75:-0.423 + (1.07 - 0.68 * V) * b2((1.6 - N) / 0.5),
             0.905 + 0.27 * V,
             O - 1.61,
             41.8,
@@ -52507,6 +52611,7 @@ atrium=position;`,
         scene: t,
         cam: l,
         begin: _,
+        get withNikita(){return join},
         tick: A,
         draw: p,
         board: k,
@@ -53684,14 +53789,21 @@ void main(){
       (r.rotation.y = 0.61),
         r.position.set(0, 2, -7),
         (r.material = new yi({
+          uniforms:{veranda:{value:i.userData.verandaTint=new Float32Array(4)}},
           side: qt,
           depthWrite: !1,
           vertexShader: "varying vec2 uv0;void main(){uv0=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
           fragmentShader: `varying vec2 uv0;
+   uniform vec4 veranda;
    void main(){
     float altitude=smoothstep(.35,.91,uv0.y);
     vec3 col=mix(vec3(.107,.147,.238),vec3(.007,.012,.047),altitude);
     col+=.023*sin(uv0.x*27.)*exp(-abs(uv0.y-.52)*13.);
+    if(veranda.a>.5){
+     col*=vec3(.54,.44,.64);
+     col+=vec3(.016,.0008,.011)*(1.-altitude);
+     col+=veranda.rgb*(.021-.014*altitude);
+    }
     gl_FragColor=vec4(col,1.);
    }`,
         })),
@@ -53934,7 +54046,7 @@ void main(){
                                       ? 2.4
                                       : 1.25) * Math.min(1, y / 850)),
           q.portraitLight.value = ne === "chat" ? 1 : 0,
-          q.lensProfile.value.set(.86,ne === "chat" ? 1.23 : 1),
+          q.lensProfile.value.set(.86,ne === "chat" ? 1.23 : W === "star" ? .26 : 1),
           t.userData.gymLens && (
             q.lensProfile.value.set(.26,1),
             q.focus.value=t.userData.gymFocus,
@@ -60185,7 +60297,56 @@ pierPos=position;`,
       points.renderOrder=10;flares.add(points);
       return time=>shader.uniforms.t.value=time;
     }
-    function TN(i, e = 0, returning=false) {
+    // The fold the player chose upstairs hangs from the centre of row 7.
+    function foldedPaper(room,fold){
+      if(fold!=="star"&&fold!=="plane")return null;
+      const T=window.iskraInteriorKit.T, hanging=i$(room,.641,2.68,.054);
+      const shape=i$(hanging,0,-.806,0);
+      hanging.name=fold==="star"?"Звезда из мастерской":"Самолётик из мастерской";
+      const paper=[Kr(0xffc329,.59),Kr(0xffedb5,.69),Kr(0xff921b,.54),Kr(0xfff6e8,.64)];
+      // Flat faces, separate ridges along the folds. Back faces remain visible on a turn.
+      const triangles=[[],[],[],[]];
+      function face(n,a,b,c){triangles[n].push(...a,...b,...c)}
+      let top;
+      if(fold==="star"){
+        top=.175;
+        const tip=j=>[Math.sin(j*Math.PI/5)*(j%2?.081:.175),Math.cos(j*Math.PI/5)*(j%2?.081:.175),j%2?-.022:0];
+        for(let i=0;i<10;i++){
+          face(i%2,tip(i),[0,0,.053],tip(i+1));
+          face(i%2?2:0,tip(i),tip(i+1),[0,0,-.048]);
+        }
+      }else{
+        top=.008;
+        for(const side of [-1,1]){
+          const nose=[.246,.039,0],edge=[-.155,.016,.031*side],wing=[-.192,.064,.177*side],trail=[-.093,.035,.092*side],keel=[-.152,-.089,0];
+          face(0,nose,edge,keel);
+          face(3,nose,trail,edge);
+          face(1,nose,wing,trail);
+          face(2,[-.132,.063,.151*side],wing,trail);
+          face(0,nose,[-.194,.094,.177*side],wing);
+        }
+      }
+      const cord=.806-top;
+      a$(hanging,new T.CylinderGeometry(.004,.004,cord,6),Kr(0xdaae5c,.48),0,-cord*.5);
+      triangles.forEach((points,n)=>{
+        if(!points.length){paper[n].dispose();return}
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+        g.computeVertexNormals();
+        const m=a$(shape,g,paper[n]);m.frustumCulled=false;
+        paper[n].emissive.setHex(n===3?0x17130c:0x422006);
+      });
+      const quiet=matchMedia("(prefers-reduced-motion: reduce)").matches;
+      return time=>{
+        const w=quiet?0:time;
+        hanging.rotation.z=.061*Math.sin(w*3.23+.72)*Math.exp(-w*.105);
+        hanging.rotation.x=.034*Math.sin(w*3.08);
+        shape.rotation.y=(fold==="star"?-.14:.56)+.39*Math.sin(w*1.12-.12);
+        shape.rotation.x=fold==="star"?.045:.31;
+        shape.rotation.z=fold==="star"?.08*Math.sin(w*1.6):-.064;
+      };
+    }
+    function TN(i, e = 0, returning=false,fold="") {
       let t = $y(),
         l = Zy(t, returning),
         n = l.material.uniforms,
@@ -60195,6 +60356,7 @@ pierPos=position;`,
         { aircraft: c, fans: o } = dy(r,returning),
         f = Ry(a, e),
         partner=flyingTogether(a,returning),
+        ornament=foldedPaper(a,fold),
         positionLights=returning?flightLights(c):null,
         Z = new Set(),
         $ = new Set();
@@ -60239,6 +60401,7 @@ pierPos=position;`,
             (f.userData.head.rotation.z += 0.061 * ua(1.22 * h));
           {
             partner.draw(h);
+            ornament?.(h);
             f.position.set(-.062,.273,-.363);
             f.scale.setScalar(.91);
             f.rotation.y=.148;
@@ -60880,11 +61043,173 @@ pierPos=position;`,
       };
     }
     var { sin: ph, cos: $R, atan2: fx, abs: $x, exp: hy, min: gy, max: By, PI: Zx, sqrt: Hy } = Math;
-    function yN(i, e, t) {
-      let l = UN(i),
-        n = Sy(i);
-      return function (a, s, c, o, f, Z, $) {
-        l.update(a, c, o), n(f, o, $);
+    // The finale has one clock for flight, light on the snow, and sound.
+    // Each spark trail is projected in 3D. No buffer uploads during the cut.
+    function roofNight(scene,rim){
+      const {palette,seed,sign,sound}=window.iskraSalute;
+      const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const thin=Bi||navigator.hardwareConcurrency<=4,streak=thin?5:9;
+      const mark=sign(),base=rim.color.clone(),saved=rim.intensity;
+      const shells=[
+        // break, x,y,z, radius, colour, portrait x,y, radius, sign
+        [.74,-7.55,8.29,-30,3.98,0,-2.83,10.06,2.1],
+        [1.18,7.36,8.46,-30,3.72,1,3.02,9.23,1.98],
+        [1.86,-10.61,7.04,-31,2.53,2,-3.55,7.12,1.28],
+        [2.26,9.93,7.14,-31,2.46,0,3.62,7.4,1.44],
+        [2.72,-7.83,9.28,-30,3.51,0,-3.04,10.21,1.93,mark],
+        [3.02,5.13,8.57,-30,3.46,2,2.46,9.95,1.95],
+        [3.68,-13.1,7.16,-30,2.26,1,-4.06,6.8,1.03]
+      ];
+      const ranges=[],pos=[],vel=[],offset=[],beat=[],vertical=[],color=[];
+      const rgb=palette.map(c=>new ze(c));
+      for(const [t,x,y,z,r,style,px,py,pr,art] of shells){
+        ranges.push(pos.length/3);
+        function point(u,v,w,life,dx,dy,dz,lag,k,tint,phase){
+          pos.push(x,y,z);vel.push(u,v,w,life);offset.push(dx,dy,dz,lag);
+          beat.push(t,r,k,phase);vertical.push(px,py,pr);
+          const c=rgb[tint];color.push(c.r,c.g,c.b)
+        }
+        // k identifies the flash, the wake of a rising star, or a trail sample.
+        point(0,0,0,1.9,0,0,0,0,-2,[1,5,8][style],0);
+        for(let j=0;j<20;j++)point(0,0,0,1,0,0,0,0,-1,2,j/20);
+        let id=0;
+        for(const p of seed(style,thin?61:97,art)){
+          for(let j=0;j<streak;j++)point(p.u,p.v,p.z,p.life,p.x,p.y,p.d,p.lag,j/streak,p.tint,id);
+          id+=2.39996
+        }
+      }
+      ranges.push(pos.length/3);
+      const g=new yt();
+      g.setAttribute("position",new St(new Float32Array(pos),3));
+      g.setAttribute("velocity",new St(new Float32Array(vel),4));
+      g.setAttribute("origin",new St(new Float32Array(offset),4));
+      g.setAttribute("eventData",new St(new Float32Array(beat),4));
+      g.setAttribute("portrait",new St(new Float32Array(vertical),3));
+      g.setAttribute("tint",new St(new Float32Array(color),3));
+      const u={clock:{value:0},tall:{value:0},px:{value:720}};
+      const points=new V0(g,new yi({uniforms:u,transparent:true,blending:Ai,depthWrite:false,
+        vertexShader:`
+          attribute vec4 velocity,origin,eventData;
+          attribute vec3 portrait,tint;
+          uniform float clock,tall,px;
+          varying vec3 energy;
+          varying float cloud;
+          varying vec3 streak;
+          void main(){
+            float age=clock-eventData.x;
+            float radius=mix(eventData.y,portrait.z,tall);
+            float k=eventData.z,phase=eventData.w,diam=1.;
+            vec3 centre=vec3(mix(position.xy,portrait.xy,tall),position.z);
+            vec3 p=centre;
+            cloud=0.;streak=vec3(0.,-1.,0.);
+            if(k< -1.5){
+              if(age<0.||age>1.9){gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;}
+              cloud=1.;
+              energy=tint*(1.18*exp(-age*10.)+.32*exp(-age*2.7));
+              diam=radius*(2.+age*.42);
+              p.x+=age*.39;
+            }else if(k<0.){
+              float f=1.+(age-.141*phase)/.68;
+              if(f<0.||f>1.){gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;}
+              p.x*=.8+.2*f;
+              p.y*=1.-pow(1.-f,1.73);
+              p.x+=sin(f*10.)*.071;
+              energy=tint*1.6*(1.-phase)*(1.-phase);
+              diam=.32-.18*phase;
+            }else{
+              float age0=age-origin.w;
+              float t=age0-k*(velocity.w>1.85?.34:.17);
+              if(t<0.||age0>=velocity.w){gl_Position=vec4(0.,0.,2.,1.);gl_PointSize=1.;return;}
+              float time=(1.-exp(-1.6*t))/1.6;
+              vec3 delta=origin.xyz+velocity.xyz*time;
+              delta.y-=.69*(t-time);
+              delta.x+=.057*(t+origin.w)*(t+origin.w);
+              p+=delta*radius;
+              vec3 speed=velocity.xyz*(1.-1.6*time);
+              speed.x+=.114*(t+origin.w);
+              speed.y-=1.104*time;
+              vec2 v=(modelViewMatrix*vec4(speed,0.)).xy*vec2(1.,-1.)*radius;
+              float lengthV=length(v);
+              streak=vec3(v/max(.001,lengthV),clamp(lengthV*.45,0.,1.));
+              float hot=exp(-t*5.);
+              float fade=clamp((velocity.w-age0)*1.75,0.,1.);
+              float shine=(.88+.12*sin(phase*9.4+age*17.))*fade;
+              float dim=(1.-k)*(1.-.39*k);
+              vec3 hue=mix(tint,vec3(1.,.139,.021),.54*smoothstep(.64,1.,age0/velocity.w));
+              energy=(hue+vec3(.39,.2,.08)*hot)*shine*dim*(k>0.?.64:1.55);
+              diam=(k>0.?.21+.04*dim:.255+.07*sin(phase))+.17*streak.z;
+            }
+            vec4 mv=modelViewMatrix*vec4(p,1.);
+            gl_Position=projectionMatrix*mv;
+            gl_PointSize=clamp(diam*px*.5*projectionMatrix[1][1]/max(.5,-mv.z),3.,432.);
+          }
+        `,
+        fragmentShader:`
+          varying vec3 energy;
+          varying float cloud;
+          varying vec3 streak;
+          void main(){
+            vec2 d=gl_PointCoord*2.-1.;
+            float r=dot(d,d);
+            float halo=exp2(-7.*r);
+            float along=dot(d,streak.xy);
+            float across=dot(d,vec2(streak.y,-streak.x));
+            float line=exp2(-mix(60.,5.,streak.z)*along*along-138.*across*across);
+            float core=cloud>.5?0.:1.6*line+.54*exp2(-65.*r);
+            gl_FragColor=vec4(energy*(core+.17*halo+.029*exp2(-3.1*r))*(1.-smoothstep(.64,1.,r)),1.);
+          }
+        `
+      }));
+      points.frustumCulled=false;points.visible=false;
+      points.name="Полночь · огни над Москвой";scene.add(points);
+      let last=-1,previous="";
+      function cue(t,side,power,ctx){
+        if(!ctx||calm)return;
+        if(last<t-.68&&t-.68<=u.clock.value)sound(ctx,true,side,power);
+        if(last<t&&t<=u.clock.value)sound(ctx,false,side,power)
+      }
+      return (shot,time,tall,ac)=>{
+        const wide=shot==="star";
+        points.visible=wide;
+        if(shot!==previous){
+          if(previous){rim.color.copy(base);rim.intensity=saved;scene.userData.verandaTint?.fill(0)}
+          last=-.01;previous=shot
+        }
+        if(!shot){scene.remove(points);g.dispose();points.material.dispose();return}
+        u.clock.value=calm?(mark?3.56:1.69):time;u.tall.value=Number(tall);u.px.value=Zm.height;
+        let red=0,green=0,blue=0;
+        function light(t,x,r,type){
+          cue(t,x*.074,r*.215,ac);
+          const a=time-t;
+          if(calm||a<0||a>1.48)return;
+          const c=rgb[[1,5,9][type]],b=(Math.exp(-a*7)*1.02+Math.exp(-a*2.4)*.52)*r*.25;
+          red+=c.r*b;green+=c.g*b;blue+=c.b*b
+        }
+        if(wide){
+          let first=0,limit=0;
+          for(const e of shells){
+            if(e[0]+2.65<u.clock.value)first++;
+            if(e[0]-.68<=u.clock.value)limit++;
+            light(e[0],e[1],e[4],e[5])
+          }
+          g.setDrawRange(ranges[first],ranges[limit]-ranges[first])
+        }
+        else if(shot==="team"){light(1.65,-7,2.36,1);light(4.59,6,2.83,0)}
+        else light(1.05,-6,2.67,0);
+        rim.color.setRGB(base.r+1.91*red,base.g+1.91*green,base.b+1.91*blue);
+        const sky=scene.userData.verandaTint;
+        if(sky){sky[0]=red;sky[1]=green;sky[2]=blue;sky[3]=1}
+        last=time
+      }
+    }
+    function yN(i, e, t, rim) {
+      let l = UN(i), n = Sy(i), salute;
+      return function (a, s, c, o, f, Z, $, shot="", age=0, ac) {
+        const finale=shot==="star"||shot==="team"||shot==="badge";
+        l.update(a, c, o), n(f, o&&!finale, $);
+        if(finale&&!salute)salute=roofNight(i,rim);
+        salute?.(finale?shot:"",age,$,ac);
+        if(!finale)salute=null;
       };
     }
     function Sy(i) {
@@ -61537,11 +61862,28 @@ pierPos=position;`,
         else if (C === "wheels")
           (s.hide = !1), Y(-6.92, -5.54, -0.44), ie(-7.35 - 0.61 * O, 1.22, -2.48 - 0.51 * O, -7.68, 0.81, -5.46, 47, 1.76);
         else if (C === "south") Y(7.03, -5.6, 0.86), ie(8.27 - 0.21 * O, 1.43, -3.47 - 0.35 * O, 7.23, 0.96, -5.97, 46, 1.26);
-        else if (C === "night" || C === "star") {
-          let L = C === "star";
-          Y(0, -17.33, L ? ja : 0),
-            (n.visible = r.visible = L),
-            ie(L ? -1.08 + O * 2.28 : 2.6 - O * 1.98, L ? 1.34 : 2.17, -11.6, 0, L ? 2.85 : 2.45, -20.55, L ? 55 : 59, 1.012);
+        else if (C === "star") {
+          const calm=window.iskraDisco?.calm??matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const dolly=calm?.53:J1(oe*1.08);
+          const look=calm?0:.18*J1(oe*4)-.36*J1((oe-.28)*4)+.32*J1((oe-.61)*4);
+          Y(0,-17.33,ja,0,look);
+          n.userData.head.rotation.x-=.33;
+          n.visible=r.visible=true;
+          const x=le?-.28+.67*dolly:-1.84+3.46*dolly;
+          ie(x,1.14+.59*dolly,-11.99+.43*dolly,0,(le?2.99:2.72)+.23*dolly,-20.82,55+4*dolly,1.012);
+        } else if (C === "night") {
+          Y(0,-17.33,0);n.visible=r.visible=false;
+          ie(2.6-O*1.98,2.17,-11.6,0,2.45,-20.55,59,1.012);
+        } else if (C === "team") {
+          const calm=window.iskraDisco?.calm??matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const beat=(t,d)=>Math.exp(-(((oe-t)/d)**2));
+          const tilt=calm?0:beat(.25,.095),nod=calm?0:beat(.665,.06);
+          Y(-.12,-17.4,.61,0,-.17-.16*tilt+.11*nod);
+          n.userData.head.rotation.x+=.135*nod-.074*tilt;
+          n.userData.head.rotation.z+=.128*tilt;
+          n.userData.ears[0].rotation.z+=.18*tilt;
+          const turn=calm?.5:O;
+          ie(.12+.67*turn,1.13,-14.56-.04*turn,-.06,.77,-17.4,39,1.76);
         } else
           C === "spark"
             ? (Y(0, -17.33, 0.26),
@@ -64158,7 +64500,7 @@ pierPos=position;`,
       for (let B of c) (B.x = B.ox = B.px), (B.z = B.oz = B.pz), (B.base = B.angle);
       a(-15, -27, -14, 12, 5), a(14, -27, 15, 12, 5), a(-15, 10.33, 15, 12, 5);
       let o = YN(e),
-        f = yN(e, c, a);
+        f = yN(e, c, a, n);
       wv(e, s, Bi);
       let Z = DQ(e, a),
         $ = sQ(e, a);
@@ -64402,7 +64744,7 @@ const journey = (() => {
     x("playText").textContent=phase==="done"?"Итоги смены":mid?"Продолжить":"Начать смену";
     x("labelText").textContent=phase==="done"?"История пройдена":phase==="desk"?
       (we.at<0?"Москва   /   31 декабря":["К монитору","Гирлянда","Подарки · "+we.parcels+" из 3"][we.at]||"Начало смены"):
-      (chapter()===1?"1/3 · В Петербург":chapter()===2?includesMatch()?"2/3 · Игротека":phase==="return"||phase==="led"?"2/3 · Домой":"2/3 · Петербург":"3/3 · Москва");
+      (chapter()===1?"В Петербург":chapter()===2?includesMatch()?"Игротека · Петербург":phase==="return"||phase==="led"?"Домой · Т-28":"Петербург":phase==="home"?"Москва · В лобби":"Москва · На веранду");
   }
   function leave(){ active=false; match=""; delete document.body.dataset.shiftMatch; }
   function roam(){
@@ -64610,7 +64952,7 @@ const journey = (() => {
     if(!key.startsWith("north") || includesMatch())x("pin").hidden=true;
     x("goal").classList.remove("deck");
     uZ("task",title);p0=title;
-    x("day").hidden=false;uZ("day",chapter()+"/3 · "+(clocks[phase]||o$[Ae].slice(-5)));
+    x("day").hidden=false;uZ("day",(clocks[phase]||o$[Ae].slice(-5))+" · "+Cr()+" этаж");
     if(kt===2)uZ("duelCaption",x("day").textContent);
     const tip=x("shiftGuide");
     tip.hidden=me>0||wm()||ie||k<520||!!(Z0&&y0>0);
@@ -65666,7 +66008,11 @@ const journey = (() => {
         xe(Ae);
         if(Ae===4){Et();re=0;journey.end();}
         else if(Ae===3)journey.depart();
-        else Ye();
+        else {
+          applaudUntil=Ae===1 || Ae===2 ? le+4 : -1;
+          parcelFor=-1;
+          Ye();
+        }
         Xi(0,true);
       }
       function Ye() {
@@ -65683,7 +66029,7 @@ const journey = (() => {
       }
       function at() {
         (qe = Ae === 2 ? 2 + Qe : Ae === 3 ? 5 : Ae),
-          (x("day").textContent = (journey.playing()? journey.chapter()+"/3 · "+(journey.time||o$[Ae].slice(-5)):o$[Ae].slice(-5)) + (Ae === 2 ? "   ·   " + Qe + " из 3" : "")),
+          (x("day").textContent = (journey.playing()? (journey.time||o$[Ae].slice(-5))+" · "+Cr()+" этаж":o$[Ae].slice(-5)) + (Ae === 2 ? "   ·   " + Qe + " из 3" : "")),
           (x("day").hidden = T);
       }
       let Oe = C5(m),
@@ -65730,6 +66076,7 @@ const journey = (() => {
         if (Ae !== 2 || Qe > 2) return;
         let B = xa[Qe + 2];
         if (!((h.x - B.x) ** 2 + (h.z - B.z) ** 2 > 1.31 || h.y > 1.1)) {
+          if(Qe<2){parcelFor=Qe;applaudUntil=le+1.9;}
           if ((ge.handoff(Qe, le), Qe++, oa(100, 1), (y = 0.1), H(h.x, 0.85, h.z, 32), Yt("gift", Qe + 1), Qe === 3)) {
             li(3);
             return;
@@ -70691,7 +71038,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           !T && O === 5 && h.x * h.x + (h.z + 21.2) ** 2 < 13.2 && Mt();
         }
       }
-      let shoulderLift = 0, shoulderPull = 0;
+      let shoulderLift = 0, shoulderPull = 0, staffRoom=0;
       function Xi(B, z) {
         if (p === "photo") {
           uc
@@ -70846,6 +71193,20 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             t.updateProjectionMatrix();
         }
         t.updateMatrixWorld();
+        // A wall behind Iskra shortens the boom. Reserve a little headroom
+        // below the HUD while stationary, without changing yaw or orbit pitch.
+        if(z || p!=="play" || bt || kt || fr || hU?.matches)staffRoom=0;
+        else {
+          const orbit=U>=0 || F.KeyQ || F.KeyR;
+          let space=0;
+          if(vr && !ha.hidden && re<.11 && !officeBeat.active){
+            const face=Up.copy(vr.face).project(t);
+            const center=N0((.87-Lt(face.x))/.37);
+            space=Lt(C)>.01 ? staffRoom : center*$i((A?.295:.244)-(1-face.y)*.5,0,.11);
+          }
+          if(!orbit)staffRoom+=$i((space-staffRoom)*B*6,-B*.2,B*.19);
+          if(staffRoom>.0001)t.setViewOffset(M,k,0,-k*staffRoom,M,k);
+        }
       }
       let O2 = X8(r, j),
         R$ = { x: 7.5, z: -4.35 },
@@ -70941,7 +71302,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         o.draw(le, B, h, m, Y, ae, re),
           (o.hide = Ve),
           (R.visible = !o.on),
-          f(le, B, Ne ? (Ae >= 3 ? 5 : Ae === 2 ? 2 + Qe : Ae) : O, T, E, h, A),
+          f(le, B, Ne ? (Ae >= 3 ? 5 : Ae === 2 ? 2 + Qe : Ae) : O, T, E, h, A,
+            T&&p==="movie"&&Ae===4?Ga[Ae][Ge][0]:"",Je,tl?k1:null),
           Re && ((m.userData.head.rotation.y += 0.41), p === "dress" && (m.rotation.y += 0.35 + 0.34 * ei(1.94 * le))),
           (Y>0 || hornRecoil>0) && dipHorns(),
           R.position.set(h.x, ae + 0.032, h.z),
@@ -73495,7 +73857,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (x("airRoute").innerHTML = pc ? "Петербург → Москва" : rp),
           (x("airText").textContent=!journey.active?"Свободный рейс":pc?"Коля · На веранде минус десять. Я уже в твоих носках. Спасибо, Искра!":"За поздравлением петербургской команды"),
           be("air"),
-          (z4 = TN(i, Sl, pc)),
+          (z4 = TN(i, Sl, pc,journey.active?journey.bridge?.decoration:null)),
           z4.draw(0, M / k),
           (Ie = performance.now()),
           pc ? Yt("move") : x4(1, (z) => {
@@ -73666,6 +74028,10 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               (x("airRoute").textContent = pc?"С Павлом домой":"Искра и Павел"),
               (x("airText").textContent = !journey.active?"За окном огни города. Скоро посадка.":pc
                 ? "Вера · Пью какао из новой кружки. Налить и вам с Павлом? Ждём на веранде!"
+                : journey.bridge?.decoration==="plane"
+                ? "Павел · У нас два самолёта на одном билете. Твой тоже взлетел! В офисе жди звонка."
+                : journey.bridge?.decoration==="star"
+                ? "Павел · Твоя звезда долетит до Петербурга раньше остальных. Созвонимся из офиса!"
                 : "Павел · Окно твоё, Искра. Я подготовлю игротеку и позвоню в переговорную.")),
               Ur(Ql < 5.2 ? 0.82 + 0.18 * ei(Ql * 0.65) : 0.38, 0),
               z4.draw(Ql, M / k),
@@ -75943,6 +76309,31 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         vr = null,
         cZ = null,
         earTurn = 0, headTurn = 0, headLift = 0;
+      // Only the colleague already visible and in reach can greet Iskra.
+      // No new hit target: a tap or G still opens the conversation immediately.
+      let noticed=null, noticeAt=0, lastWelcome=-4, applaudUntil=-1, parcelFor=-1;
+      function officeHello(){
+        const a=p==="play"&&!ha.hidden&&!kt&&!bt&&!fr&&!hU?.matches &&
+          !officeBeat.active&&!(officeBeat.level>.001) ? vr : null;
+        if(noticed!==a){
+          noticed=a;
+          noticeAt=le+.12;
+        }
+        if(!a || a.salute || a.receiving || a.tumble || a.teaching || a.motion>.19 ||
+           a.kind!=="stand" && !a.chair)return;
+        const win=le<applaudUntil && (parcelFor<0 || a.id===parcelFor);
+        // Keep the hands free for the box when this is the next delivery.
+        if(!win && (le<noticeAt || le-lastWelcome<(re>.42 ? 3.2 : 1.5) ||
+            le<(a.helloAt??-18)+18 || (!T && Ae===2 && a.id===Qe && Qe<2)))return;
+        const yaw=Kl(h.x-a.x,h.z-a.z)-a.yaw;
+        const angle=Kl(ei(yaw),F0(yaw));
+        if(!a.chair && Lt(angle)>1.65)return;
+        if(win)applaudUntil=-1;
+        a.salute={at:a.last,angle,win,brief:!win&&a.nodding,rest:a.chair?.rotation.y};
+        a.helloAt=lastWelcome=le;
+        a.nodding=!a.nodding;
+        noticeAt=Infinity;
+      }
       function zg(B) {
         let z = Rn();
         if (
@@ -75965,8 +76356,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           (Vg = Re),
           (vr = cZ.draw(t, p, h, is || Re, vr, Mi, mZ)),
           Yp();
+        officeHello();
         // Iskra pricks up her ears first, then looks up at the person in reach.
-        if (p === "play" && !fr && !bi && !Y && !o.on && !window.iskraDisco?.active) {
+        if (p === "play" && !fr && !hU?.matches && !bi && Y<=0 && !o.on && !window.iskraDisco?.active) {
           const angle = ha.hidden ? 0 : Kl(vr.x-h.x, vr.z-h.z) - h.yaw;
           const turn = Kl(ei(angle), F0(angle));
           const listen = ha.hidden ? 0 : (1 - re) * N0((1.57 - Lt(turn)) / .69);
@@ -76381,6 +76773,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           ha.hidden || (ha.hidden = !0);
           return;
         }
+        const newMeet=Cg!==vr || ha.hidden;
         Cg !== vr &&
           ((Cg = vr),
           (x("meetName").textContent = vr.name),
@@ -76392,6 +76785,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Re = vr.id === 23 && !A && z < 150,
           ve = Math.round($i(M * (B.x + 1) * 0.5 + (Re ? (B.x < -0.43 ? 112 : -112) : 0), 74, M - 74)),
           Ve = Math.round($i(Re ? z + 80 : z, k < 490 ? 101 : BZ() && M <= 1060 ? 200 : Bi ? 172 : Re ? 166 : 134, k * 0.57));
+        // Keep the side of a close-up caption stable for the whole approach.
+        if(vr.mskCrew && (vr.kind==="stand" || vr.chair) && vr.id!==23){
+          if(newMeet)vr.captionSide=z<Ve-6 ? (ve>178?-1:1) : 0;
+          ve=$i(ve+vr.captionSide*(Bi?100:118),74,M-74);
+        }
         // A projected name can sit directly under the fixed disco controls.
         // Leave the head visible and avoid layout reads inside the render loop.
         if (!danceTools.hidden || (!gate.hidden && !gate.classList.contains("atLever"))) {
@@ -77046,7 +77444,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           let Re = z.progress;
           Re > 0.226 && Dc < 2 && (Yt("closeCar"), (Dc = 2)),
             Re > 0.268 && Dc < 3 && (Yt("belt"), (Dc = 3)),
-            uZ("taxiState", Re < 0.267 ? "Пристегнись" : Re > 0.889 ? "Терминал вылета" : "В аэропорт"),
+            uZ("taxiState", Re < 0.267 ? "Пристегнись" : Re > 0.889 ? "Терминал вылета" : z.withNikita && Re>.527 && Re<.801 ? "Никита провожает нас!" : "В аэропорт"),
             (x("rideLine").firstElementChild.style.transform = "scaleX(" + Re + ")"),
             Ur(0.15 + 0.23 * ei(Di * Re), 0);
         }
@@ -77395,7 +77793,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               ? Lt(se) < 0.24
                 ? Bi
                   ? "Веди джойстик влево"
-                  : "<b>A</b> или <b>←</b> — по стрелкам"
+                  : "<b>A</b> или <b>←</b> — иди влево"
                 : Bi
                   ? "Веди джойстик по следу"
                   : "<b>WASD</b> — иди по следу"

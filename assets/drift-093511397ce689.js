@@ -165,7 +165,11 @@
             point=p.xyz;side=mat3(m)*normal;local=position;
             base=matId==1.?paintColor*tint:paintColor;
             code=matId;
-            float number=mod(floor(93.*m[3].x+37.*m[3].z),32.);
+            #ifdef USE_INSTANCING
+              float number=mod(floor(93.*m[3].x+37.*m[3].z),32.);
+            #else
+              float number=coat.b>coat.r?17.:7.;
+            #endif
             stamp=(vec2(mod(number,4.),7.-floor(number*.25))+uv)*vec2(.25,.125);
             gl_Position=projectionMatrix*viewMatrix*p;
           }`,
@@ -1628,5 +1632,12 @@
     return {spawn:[0,11.1,0],bounds:[-15.78,15.78,-15.73,15.75],walls,spots,tick,
       setLift(open){called=open;indicator.color.setHex(open?accent:0x5a677b)}};
   }
-  window.iskraDrift={open,parking};
+  function roadCar(T,scene){
+    const group=new T.Group();
+    group.fog=new T.Fog(scene.fog.color,9,83);
+    const car=vehicleKit(T,group).coupe(true);
+    scene.add(car.root);
+    return car;
+  }
+  window.iskraDrift={open,parking,roadCar};
 })();
