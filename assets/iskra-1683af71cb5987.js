@@ -64138,7 +64138,6 @@ const journey = (() => {
     x("shiftPlan").hidden=false;
     x("heading").textContent=title;
     x("explain").textContent=description;
-    if(!zi.promotion)x("explain").textContent+=" Покажи открытку обеих команд в полночь, чтобы получить повышение и 1 000 ₽.";
     x("shiftChecklist").innerHTML=progress(" ");
     window.iskraLife.refresh();
     x("shiftHow").textContent= Bi
@@ -64179,7 +64178,9 @@ const journey = (() => {
     x("record").textContent="Искра · «А на фото можно с рогами?»";
     x("badge").innerHTML='<svg><use href="#bank"/></svg> ПОВЫШЕНИЕ · МЛАДШИЙ РАЗРАБОТЧИК';
     x("badge").hidden=false;x("award").hidden=true;
-    x("again").textContent="В меню";x("roam").textContent="Гулять по офису";
+    x("again").textContent="В меню";
+    const explored=window.iskraLife.percent();
+    x("roam").textContent=explored===100?"Гулять по офису":"Исследовать · "+explored+"%";
     window.iskraSouvenir?.(x("keepsake"),{table,answer,points,night:night||extra,bridge});
     const memory=window.night25?.info(night||extra);
     x('record').textContent=memory?memory.name+' · «'+memory.line+'»':'Повышение · Младший разработчик';
@@ -72343,7 +72344,9 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         const inPlay=p==="play"&&officeHere()&&!bi&&!Wi&&!o.on&&!jt.phase&&(!jt.pending||x("dutyToast").hidden)&&!is;
         danceTools.hidden=!inPlay||!danceMode.on;
         const onDeck=h.z<-11;
-        if(!inPlay||danceMode.on||(!onDeck&&(h.z<=4.49||Math.hypot(h.x+1.111,h.z-4.459)>4.59))){gate.hidden=true;return}
+        // Give the first direction a moment before offering the nearby disco.
+        const firstSteps=inPlay&&BZ()&&qe===0&&$e<9&&h.z>4.39&&h.x> -1.63&&!onDeck;
+        if(!inPlay||firstSteps||danceMode.on||(!onDeck&&(h.z<=4.49||Math.hypot(h.x+1.111,h.z-4.459)>4.59))){gate.hidden=true;return}
         stageMark.copy(breaker.pivot.position).project(t);
         const left=(1+stageMark.x)*M/2,top=(1-stageMark.y)*k/2;
         // Reserve the whole task and navigation strip, including the 40px button
@@ -76647,7 +76650,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         });
       let Eu = ["К фиолетовому монитору", "Гирлянда в «Севере»", "Подарок для Коли", "Подарок для Веры", "Подарок в «Полюс»", "Включить открытку"],
         wu = [
-          "Обойди лифт слева и запусти игру. Набери 2 400 очков и добеги до финиша.",
+          "Обойди лифт слева и запусти «Огненную козу». Набери 2 400 очков и финишируй.",
           "Иди к левой переговорной «Север». Дверь просканирует Искру сама. На столе поверни детали так, чтобы гирлянда загорелась.",
           "Выйди из «Севера» и подойди к отмеченному столу Коли. Искра вручит посылку сама.",
           "Обойди лифт и отнеси подарок Вере в правый ряд. Достаточно подойти к метке.",
@@ -76801,7 +76804,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
               ? Lt(se) < 0.24
                 ? Bi
                   ? "Веди джойстик влево"
-                  : "<b>A</b> или <b>←</b> — влево от лифта"
+                  : "<b>A</b> или <b>←</b> — по стрелкам"
                 : Bi
                   ? "Веди джойстик по следу"
                   : "<b>WASD</b> — иди по следу"
@@ -76850,7 +76853,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             qe === 0
               ? ve
                 ? "Финиш и 2 400 очков"
-                : "К фиолетовому монитору"
+                : h.z>4.39&&h.x> -1.63?"Монитор за лифтом":"К фиолетовому монитору"
               : qe === 1
                 ? ve
                   ? "Пульт в «Севере»"
