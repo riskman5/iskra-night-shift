@@ -147,7 +147,8 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(webgl&&(!garage||!direct)){
       probe=null; // The promenade now owns the GL context, including on cancellation.
       await window.iskraPromenade({...opts,canvas,garage,direct,waypoints,signal:entry.signal,
-        present(){loading.close()}});
+        backrooms:after=>openSpecial('liminal',sound,skin,after),
+        present(){loading.close();loading.remove()}});
     }else {
       loading.close();releaseProbe();
       (garage?window.iskraDrift:curling?window.iskraCurling:window.iskraGarden).open(opts);
@@ -330,6 +331,17 @@ function open(opts={}){
       btn.onclick=()=>{if(!closed&&choices[i]===btn){resume();fn()}};
       list.append(btn);return btn;
     });
+    if(kind==='sfCabin'){
+      const button=backroomsButton(()=>{
+        if(nested)return;
+        stop();nested=true;
+        openSpecial('liminal',opts.sound,opts.skin,()=>{
+          nested=false;last=performance.now();refresh();button.focus();
+        });
+      });
+      reply.querySelector('p').append(button);
+      choices.push(button);
+    }
     if(kind==='sfPay'){
       const change=document.createElement('button');change.id='floorBack';
       change.textContent='Изменить заказ';change.onclick=foodMenu;list.append(change);choices.push(change);
@@ -390,7 +402,7 @@ function open(opts={}){
     if(view?.horns?.phase)leaveHorns();
     if(incident){
       const [to,,label]=stops[incident.step];
-      return say('Москва   /   Лифт','Заказ № 317',[[label+' · '+to+' этаж',followIncident],['Вернуться к смене',close],back]);
+      return say('Москва   /   Лифт','Заказ № 317',[[label+' · '+to+' этаж',followIncident],['Вернуться к смене',close],back],'sfCabin');
     }
     if(liftPhase==='calling'||liftPhase==='entering'||liftPhase==='inside')return;
     if(liftPhase==='ready'){
@@ -427,8 +439,7 @@ function open(opts={}){
         ['1   Лобби',leaveAt(1)],
         ['−2   Парковка · Дрифт',()=>{close();activity('drift',opts.sound,opts.skin)}]
       ] : [['В меню',close]]),
-      ['Выйти из кабины',waitOutside],
-      ['− −   /   Нет сигнала',()=>{close();special('liminal',opts.sound,opts.skin)}]
+      ['Выйти из кабины',waitOutside]
     ],'sfCabin');
   }
   // Every detour should return to the next unfinished step of the same lunch.
@@ -1324,9 +1335,18 @@ function open(opts={}){
     ]);
   });
 }
-async function special(name,sound=true,skin=0,after){
-  if(active)return;
-  const files=window.iskraFloorFiles;
+function backroomsButton(enter){
+  const button=document.getElementById('eStrange').cloneNode(true);
+  button.removeAttribute('id');
+  button.onclick=enter;
+  return button;
+}
+function special(name,sound,skin,after){
+  if(!active)return openSpecial(name,sound,skin,after);
+}
+async function openSpecial(name,sound=true,skin=0,after){
+  // A floor or parking cabin already owns the pause until that visit ends.
+  const nested=active,files=window.iskraFloorFiles;
   active=true;
   const loading=document.createElement('dialog');
   const label=name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
@@ -1343,12 +1363,12 @@ async function special(name,sound=true,skin=0,after){
   }
   loading.addEventListener('keydown',cycle);
   document.body.append(loading);loading.showModal();
-  window.dispatchEvent(new Event('iskra:duelopen'));
+  if(!nested)window.dispatchEvent(new Event('iskra:duelopen'));
   let closed=false;
   function done(won){
     if(closed)return;
-    closed=true;active=false;loading.close();loading.remove();
-    window.dispatchEvent(new Event('iskra:duelclose'));
+    closed=true;active=nested;loading.close();loading.remove();
+    if(!nested)window.dispatchEvent(new Event('iskra:duelclose'));
     if(won)window.iskraMilestone?.(name);
     after?.(won);
   }
@@ -1393,5 +1413,5 @@ async function special(name,sound=true,skin=0,after){
   }
   return enter();
 }
-window.iskraFloors={open,prepare,activity,walls,load,special,get preparing(){return !!warming},get active(){return active}};
+window.iskraFloors={open,prepare,activity,walls,load,special,backroomsButton,get preparing(){return !!warming},get active(){return active}};
 })();

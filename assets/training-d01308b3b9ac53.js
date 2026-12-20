@@ -1561,6 +1561,12 @@ window.iskraTraining=function(env){
           button.onclick=()=>{if(paused&&env.mode==="gym"){exit();env.pool()}};
           list.append(button);
         }
+        if(env.backrooms){
+          const button=window.iskraFloors.backroomsButton(()=>{
+            if(paused&&env.mode==="gym")env.backrooms(()=>button.focus());
+          });
+          list.append(button);
+        }
         list.hidden=false;
         x("gymRest").querySelector("strong").textContent="Лифт · "+x("gymCity").textContent;
         list.firstChild.focus({preventScroll:true});
@@ -1577,7 +1583,7 @@ window.iskraTraining=function(env){
       document.addEventListener("visibilitychange",()=>{if(document.hidden)pause(true)});
       window.addEventListener("blur",()=>pause(true));
       window.addEventListener("keydown",ev=>{
-        if(env.mode!=="gym"||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+        if(env.mode!=="gym"||window.iskraFloors?.active||ev.ctrlKey||ev.altKey||ev.metaKey)return;
         ev.stopImmediatePropagation();
         if(ev.code==="Tab"){
           ev.preventDefault();
@@ -1619,6 +1625,7 @@ window.iskraTraining=function(env){
         down(ev.code);
       },true);
       window.addEventListener("keyup",ev=>{
+        if(window.iskraFloors?.active)return;
         if(env.mode==="gym"&&phase==="walk"){
           ev.stopImmediatePropagation();walk.key(ev.code,false);return;
         }

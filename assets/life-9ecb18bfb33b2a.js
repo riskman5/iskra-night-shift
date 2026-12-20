@@ -326,7 +326,7 @@ function atlas(){
     d.querySelector('.aMap').innerHTML=chart(s,t,site,filter);
     const place=loc=>(north(loc)?'Петербург':'Москва')+' · '+sites[loc][2];
     const clue=(id,text)=>t.story===t.total&&id==='liminal'&&t.done('plane4')&&t.done('plane5')
-      ?'На третьем этаже войди в лифт. Нажми «− − / Нет сигнала» и найди дверь «Выход».':text;
+      ?'В любом лифте нажми «− − Backrooms» и найди дверь «Выход».':text;
     const route=(id,label,loc=site,goal)=>{
       if(t.story===t.total&&!s.playing){
         if(goal==='fast'||goal==='coffee'){
@@ -393,9 +393,18 @@ const css=document.createElement('style');css.textContent=`
 #handset #phoneRow #appShop i{background:linear-gradient(140deg,#ffe985,#fea72b);color:#322400}
 #handset #phoneRow button{font-size:clamp(9px,3.35cqw,13px)}
 #inside{background:linear-gradient(105deg,#131c2b9c,#0d13256b);backdrop-filter:blur(13px);border:0;border-left:1px solid #efeff355;box-shadow:none;border-radius:0}
-#inside #eStrange{margin-left:auto;position:absolute;right:9px;top:3px;min-height:28px;height:29px;min-width:40px;width:40px;font-size:15px;padding:0;justify-content:center;letter-spacing:1px;color:#ffddaa;z-index:2;border:none}
-#floorReply.sfCabin button:last-child,#inside #eStrange{animation:strange 4.7s infinite}
-@keyframes strange{0%,30%,34%,74%,100%{opacity:.55}32%,55%,75%{opacity:1}72%{opacity:.22}}
+#inside .deckHead,#floorReply.sfCabin p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:8px}
+#inside .deckHead{margin:-6px 0 6px}
+#inside .deckHead small{margin:0 0 0 4px}
+#inside #eStrange,#floors #floorReply button.backrooms{width:auto;min-height:44px;font:600 clamp(14px,1.15vw,18px)/1.2 Onest,sans-serif;letter-spacing:.025em;white-space:nowrap;justify-content:center;padding:0 5px;background:none;border:none}
+:is(#inside,#gymStops,#floorReply,#promenade) button.backrooms{color:#ffdc91;text-shadow:0 1px 3px #100d18,0 0 9px #ffae474d}
+@media(prefers-reduced-motion:no-preference){
+ :is(#inside,#gymStops,#floorReply,#promenade) button.backrooms{animation:signalGlow 3.2s ease-in-out infinite}
+ @keyframes signalGlow{
+  0%,42%,58%,100%{color:#ffdc91;text-shadow:0 1px 3px #100d18,0 0 4px #ffae4744}
+  24%,51%{color:#fff9dd;text-shadow:0 1px 3px #100d18,0 0 6px #ffc14a,0 0 16px #ff9827}
+ }
+}
 #atlas,#market,#prize{margin:auto;box-sizing:border-box;font:500 16px/1.38 Onest,Arial,sans-serif;color:#f5f8ff;text-align:left;border:none;padding:0;max-width:100vw;max-height:100dvh;color-scheme:dark;overscroll-behavior:contain}
 #atlas::backdrop,#market::backdrop,#prize::backdrop{background:#02091493;backdrop-filter:blur(12px)}
 #atlas button,#market button,#prize button{font:inherit;background:none;border:0;border-radius:0;color:inherit;padding:8px 0;text-align:left;cursor:pointer;min-height:36px}
@@ -481,6 +490,5 @@ const css=document.createElement('style');css.textContent=`
  #atlas header [data-shop]{font-size:12px}
  #atlas header [data-shop] span{display:none}
 }
-@media(prefers-reduced-motion:reduce){#inside #eStrange,#floorReply.sfCabin button:last-child{animation:none}}
 `;document.head.append(css);
 })();

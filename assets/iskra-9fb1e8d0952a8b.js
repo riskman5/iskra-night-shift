@@ -66537,6 +66537,7 @@ const journey = (() => {
         talk: open=>Vl(open), inMoscow:()=>!z1(),
         canTrain: moscow=>!journey.playing() || moscow !== z1(),
         pool:after=>window.iskraFloors.special("pool",tl,Sl,after),
+        backrooms:after=>window.iskraFloors.special("liminal",tl,Sl,after),
         takeLift(stop,moscow) {
           if (journey.playing() && moscow === z1()) return;
           if (moscow) { arriveFromVisit(stop,true); return; }
@@ -76940,7 +76941,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
       x("echoStart").onclick=()=>window.iskraFloors.special("echo",tl,Sl);
       x("parallaxStart").onclick=()=>window.iskraFloors.special("parallax",tl,Sl);
       x("eStrange").onclick=()=>{
-        if(p==="cabin"&&!Al&&zl==="select"&&!no)window.iskraFloors.special("liminal",tl,Sl,()=>IZ());
+        if(p==="cabin"&&!Al&&zl==="select")window.iskraFloors.special("liminal",tl,Sl,()=>x("eStrange").focus());
       };
       function Ap(B) {
         if (p !== "play" || B < 0.004) return;
@@ -78347,7 +78348,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
           Re = B === "call";
         if (
           ((x("elevate").dataset.phase = B),
-          (x("inside").hidden = !z), (x("eStrange").hidden = !!no),
+          (x("inside").hidden = !z),
           (x("callActions").hidden = !Re),
           (x("eEnter").hidden = !0),
           (x("eSkip").hidden = Re || z || B === "enter"),
@@ -78365,7 +78366,8 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
           z)
         ) {
           let ve = RZ.querySelector("button.nextStop:not([disabled])") || (!no && RZ.querySelector(ns===1?"#deck"+moscowOfficeFloor:"#deck1")) || RZ.querySelector("button:not([disabled])");
-          ve && !Bi && ve.focus();
+          x("inside").scrollTop=0;
+          ve && !Bi && ve.focus({preventScroll:true});
         }
         B === "open" && Yt("arrival"), B === "close" && Yt("doors"), B === "ride" && Ur(0.29, 0), B === "open" && Ur(0, 0);
       }
@@ -78583,11 +78585,12 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         else if (ve) IZ();
         else if (zl === "call" && Ve) aB();
         else if (zl === "select") {
-          let Ke = Array.from(RZ.querySelectorAll("button:not([disabled])")),
+          let Ke = [...RZ.querySelectorAll("button:not([disabled])"), x("eStrange")],
             Le = Ke.indexOf(document.activeElement);
           if (z === "ArrowDown" || z === "KeyS" || z === "ArrowRight") Le = (Le + 1) % Ke.length;
           else if (z === "ArrowUp" || z === "KeyW" || z === "ArrowLeft") Le = (Le + Ke.length - 1) % Ke.length;
           else {
+            if (Ve && Ke[Le]===x("eStrange")) return Ke[Le].click(), !0;
             if (Ve) return Nu(+(Ke[Le] || RZ.querySelector("button.nextStop:not([disabled])") || (!no&&Ke.find(b=>+b.dataset.n===(ns===1?moscowOfficeFloor:1))) || Ke[0]).dataset.n), !0;
             if (/^(Digit|Numpad)[0-9]$/.test(z)) {
               let tt = Number(z.slice(-1));

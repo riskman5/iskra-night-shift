@@ -666,6 +666,14 @@ window.iskraPromenade=async function(opts){
         if(i!==level)item(label,()=>travel(-2-i));
       });
       item('17  ·  Вернуться в офис',()=>travel(17));
+      const button=window.iskraFloors.backroomsButton(()=>{
+        setMode('game');cancelAnimationFrame(frame);
+        opts.backrooms(()=>{
+          if(renderer.getContext().isContextLost()){fallback();return}
+          last=0;setMode('cabin');button.focus();frame=requestAnimationFrame(loop);
+        });
+      });
+      menu.append(button);
     }else{
       for(const s of layout.spots){
         if(s.id==='east')continue;
@@ -723,7 +731,7 @@ window.iskraPromenade=async function(opts){
       e.preventDefault();if(!e.repeat)portrait();return;
     }
     if(mode==='liftReady'&&['KeyE','Enter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)enterLift();return}
-    if(mode==='cabin'&&/^Digit[1-4]$/.test(e.code)){e.preventDefault();if(!e.repeat)menu.children[+e.code.slice(-1)-1]?.click();return}
+    if(mode==='cabin'&&/^Digit[1-5]$/.test(e.code)){e.preventDefault();if(!e.repeat)menu.children[+e.code.slice(-1)-1]?.click();return}
     if(mode!=='walk')return;
     if(e.code==='Tab')return;
     if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;

@@ -4038,7 +4038,7 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/sauna-23605e94199c48.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
 <script src="./assets/gym-floor-1f12bc4fed7c5f.js"></script>
-<script src="./assets/training-2b9eae34b97b57.js"></script>
+<script src="./assets/training-d01308b3b9ac53.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -4136,9 +4136,9 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/life-99d9bc3788fb0d.js"></script>
+<script src="./assets/life-9ecb18bfb33b2a.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-6523a0041206f6.js"></script>
+<script src="./assets/floors-de45af0d9c1025.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -6420,7 +6420,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-848b519eb0925b.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9fb1e8d0952a8b.js';
  document.head.append(startLink);
 }
 
@@ -6845,7 +6845,7 @@ if(!window.canPlay3D()){
 <section class="screen traveling" id="elevate" hidden aria-label="Лифт">
  <header><div><small id="eCity"></small><strong id="eNotice" role="status"></strong></div><button id="ePause">Пауза</button></header>
  <div id="callActions" class="travelBtn"><button id="eCancel">Отойти</button><button id="eEnter" class="gold">Войти</button></div>
- <div id="inside" hidden><small id="deckTitle">Выбери этаж</small><button id="eStrange" title="Нет сигнала" aria-label="Этаж без номера">− −</button><div id="deckswitch"></div><button id="eExit">Выйти из лифта</button></div>
+ <div id="inside" hidden><div class="deckHead"><small id="deckTitle">Выбери этаж</small><button type="button" class="backrooms" id="eStrange" title="Нет сигнала">− −　Backrooms</button></div><div id="deckswitch"></div><button id="eExit">Выйти из лифта</button></div>
  <button id="eSkip" hidden>Пропустить</button>
 </section>
 <section class="screen traveling" id="taxicab" hidden aria-label="Такси">
@@ -11649,14 +11649,14 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-848b519eb0925b.js',bytes:5013142};
+ const engine={url:'./assets/iskra-9fb1e8d0952a8b.js',bytes:5013335};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',
-   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-98a0e96c2bde81.js',winter:'./assets/winter-8bb7b635bf06f6.js',
+   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-194b0fc3b26d13.js',winter:'./assets/winter-8bb7b635bf06f6.js',
    drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-64c3f9c97851fa.js'],garden:['./assets/garden-4ed645332e886a.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
