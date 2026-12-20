@@ -8,7 +8,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   renderer.shadowMap.type=1;
   const camera=new T.PerspectiveCamera(64,1,.035,180);
   const logo=new Image();
-  let dispenser,doorPose,district,horns;
+  let dispenser,doorPose,district,horns,booth;
   logo.src=files.logo;
   let board, meal, kiosks, cabin, cup;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
@@ -93,7 +93,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     camera.rotation.set(lead-Math.atan2(rise,boom),-azimuth,0,'YXZ');
     // Keep both the actor and the object of attention in the portrait crop.
     const framing=talking ? (portrait ? over*.54 : over>0 ? -.029 : -.315) : orbit*(portrait ? .186 : .151);
-    const slide=framing*Math.min(1,boom/1.8);
+    const shift=portrait&&booth?.source&&p.shot==='photoWing'?.118*weight:0;
+    const slide=(framing-shift)*Math.min(1,boom/1.8);
     camera.setViewOffset(canvas.width,canvas.height,canvas.width*slide,0,canvas.width,canvas.height);
     placeActor(p,t);
   }
@@ -125,7 +126,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   }
   function release(){
     version++;
-    dispenser?.dispose();dispenser=doorPose=district=horns=null;
+    dispenser?.dispose();dispenser=doorPose=district=horns=booth=null;
     if(!scene)return;
     // Rig materials are shared with the main campaign renderer.
     scene.remove(hero);
@@ -480,8 +481,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       if(floor===4||floor===5){
         window.iskraArcades.cabinet(a,floor);
         passage();
-        const tick=window.iskraWing(a,floor);
-        if(typeof tick==='function')callbacks.push(tick);
+        booth=window.iskraWing(a,floor);
       }
       // Classify individual parts before batching. A shared cube batch can
       // span the floor, the chair legs and the ceiling in a single room.
@@ -551,7 +551,10 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       placeActor(p,t);
       horns.look(camera,hero);
       previous=-1;
+    }else if(booth?.playing){
+      placeActor(p,t);booth.look(camera);previous=-1;
     }else follow(p,t);
+    booth?.idle(t);
     if(note){
       if(p.paperFlight!=null)flight(p.paperFlight);
       else{
@@ -573,8 +576,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     renderer.setPixelRatio(1);
     renderer.setSize(size,size,false);
     camera.clearViewOffset();camera.aspect=1;camera.fov=43;camera.updateProjectionMatrix();
-    camera.position.set(.62+Math.sin(angle)*3.1,1.36,-16.3+Math.cos(angle)*3.55);
-    camera.lookAt(.49,.94,-16.3);
+    booth?.settle();
+    const group=!!booth?.source,center=group?.12+.47*angle:.49;
+    camera.position.set(center+.13+Math.sin(angle)*(group?3.9:3.1),1.36,-16.3+Math.cos(angle)*(group?4.24:3.55));
+    camera.lookAt(center,.94,-16.3);
+    booth?.pose(angle);
     const pose={x:1.28,z:-16.33,angle:angle-.13,skin:p.skin};
     placeActor(pose,1.12);
     hero.userData.head.rotation.y+=.17;
@@ -582,6 +588,6 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     try{return canvas.toDataURL('image/jpeg',.9)}
     finally{renderer.setPixelRatio(prev);fit();render(p,0)}
   }
-  return {make,fit,render,ride,dispose,photo,get horns(){return horns},doors:t=>doorPose?.(t),
+  return {make,fit,render,ride,dispose,photo,get horns(){return horns},get booth(){return booth},doors:t=>doorPose?.(t),
     vend:opts=>dispenser.open({...opts,renderer}),get colleague(){return colleague},payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
 };

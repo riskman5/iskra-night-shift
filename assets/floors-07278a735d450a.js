@@ -419,7 +419,16 @@ function open(opts={}){
       }});
       else if(k==='photoWing'){
         await load(files.kadr);
-        if(!closed)window.iskraKadr.open({floor,capture:angle=>view.photo(p,angle),close:finish});
+        if(!closed&&view)window.iskraKadr.open({
+          floor,capture:angle=>view?.photo(p,angle),close:finish,
+          guest:view.booth?.source,clear:()=>view?.booth?.clear(),
+          release:view.booth&&((source,img)=>{
+            if(closed||!view?.booth||here!=='photoWing')return;
+            arrive('photoWing');
+            view.booth.place(source,img,sound,reduced);
+            update(true);refresh();
+          })
+        });
       }else{
         await load(files.afterhours);
         if(!closed)window.iskraAfterhours.open(floor,finish,reduced);
@@ -862,7 +871,7 @@ function open(opts={}){
     const [label,next]=k?options(k):['',suggested];
     goal=next;act.hidden=!label;act.textContent=label;
     go.hidden=!goal;go.textContent=toLabel[goal]||'';
-    cue.textContent=k?stations[k][0]:floor===5?'Новогодняя ярмарка':floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
+    cue.textContent=k==='photoWing'&&view?.booth?.source?view.booth.caption:k?stations[k][0]:floor===5?'Новогодняя ярмарка':floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
     if(atRegister&&ready&&!choices.length)checkout();
   }
   function arrive(k){
@@ -1191,6 +1200,10 @@ function open(opts={}){
       if(p.tumble.age>=1.2)p.tumble=null;
       refresh();
     }
+    if(view.booth?.playing){
+      const cancel=route||!p.framed||p.shot!=='photoWing'||liftPhase||choices.length||look||axisX||axisY||keys.size;
+      view.booth.step(dt,cancel);refresh();
+    }
     const h=view.horns;
     if(h?.phase){
       const axis=axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
@@ -1262,7 +1275,7 @@ async function special(name,sound=true,skin=0,after){
   const files=window.iskraFloorFiles;
   active=true;
   const loading=document.createElement('dialog');
-  const label=name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
+  const label=name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
   document.body.append(loading);loading.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -1294,7 +1307,7 @@ async function special(name,sound=true,skin=0,after){
       if(closed)return;
       if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
       loading.close();
-      const episode={echo:window.iskraEcho,link:window.iskraLink,pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
+      const episode={parallax:window.iskraParallax,echo:window.iskraEcho,link:window.iskraLink,pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
       episode[name].open({
         done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
       });

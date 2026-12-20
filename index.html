@@ -3886,9 +3886,9 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/life-446520bbcf4d21.js"></script>
+<script src="./assets/life-c366bb5b9b44c8.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-010c6d13aa7adb.js"></script>
+<script src="./assets/floors-07278a735d450a.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5526,7 +5526,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
  #firstLight #openingBlurb{font-size:14px;line-height:1.26}
 }
 @media (max-height:440px) and (orientation:landscape){#firstLight #openingLink{margin:0;min-height:35px;font-size:14px}#firstLight #openingBlurb{margin-block:5px}}
-#homeLibrary :is(#linkStart,#echoStart) svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#homeLibrary :is(#linkStart,#echoStart,#parallaxStart) svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 #title #buttons.shiftStart #play svg,#lightShift.liteTitle #lightActions .primary svg,#firstLight #beginShift svg{
  width:.88em;height:.88em;filter:var(--uiGlow);transition:translate .18s ease-out
 }
@@ -5815,7 +5815,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359|echo|link)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359|echo|link|parallax)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -5826,7 +5826,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-1683af71cb5987.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-bcbac4054c3609.js';
  document.head.append(startLink);
 }
 
@@ -5886,6 +5886,7 @@ if(window.canPlay3D()){
    <section><h3>В офисе</h3>
     <button id="linkStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>Сквозной созвон</button>
     <button id="echoStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a9 9 0 1 1-5 5M3 3v5h5m4-2v6l4 2"/></svg>Вторая Искра</button>
+    <button id="parallaxStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h3M7 13h3M14 9l4 4m0-4-4 4M12 2v20"/></svg>Пересменка</button>
     <button id="incidentStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zm13 1h2a3 3 0 0 1 0 6h-2M7 5l1-3m3 3 1-3"/></svg>Инцидент перед полуночью</button>
     <button id="snowplay"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="8"/><path d="M6 17h12l2 4H4zM12 5v10M7.7 7.5l8.6 5M7.7 12.5l8.6-5"/></svg>Снежный шар</button>
     <button type="button" id="mirrorStart" aria-pressed="false" title="Включить диско · B"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#danceNote"/></svg>Диско</button>
@@ -6513,6 +6514,13 @@ window.iskraFilm = (() => {
   function assets(data){
     return [byId('firstSnow'),photo(1)||byId('clip1').querySelector('img'),photo(data.table)||byId('clip2').querySelector('img'),window.night25?.preview(data.night)].filter(Boolean);
   }
+  function oldSign(){
+    try{
+      const from=JSON.parse(localStorage.getItem('iskra.parallax.art'));
+      if(from?.mark==='star'||from?.mark==='comet')return from;
+    }catch{}
+    return null;
+  }
   function description(data){
     const fork=window.night25?.info(data.night);
     const trip=!photo(1)&&!photo(data.table)?'Рейс Т-27 в Петербург и звезда над Москвой в полночь.':
@@ -6520,7 +6528,7 @@ window.iskraFilm = (() => {
     const caption=fork&&!['lena','club'].includes(data.night)?' «'+fork.stamp+'».':'';
     const decoration=data.bridge?.decoration;
     const paper=decoration==='plane'?' Бумажный самолётик из мастерской.':decoration==='star'?' Золотая звезда из мастерской.':'';
-    return 'С Новым годом! '+trip+caption+paper+(window.iskraLife.found('link')?' Колокольчик из Петербурга.':'')+(window.iskraLife.found('echo')?' Часы второй Искры.':'')+' '+(fork?.wish||'Пусть всегда будет время на ещё одну партию!');
+    return 'С Новым годом! '+trip+caption+paper+(oldSign()?' Свет из первой переговорной.':'')+(window.iskraLife.found('link')?' Колокольчик из Петербурга.':'')+(window.iskraLife.found('echo')?' Часы второй Искры.':'')+' '+(fork?.wish||'Пусть всегда будет время на ещё одну партию!');
   }
   function paperOrnament(g,shape,x,y,thread=120){
     if(!shape)return;
@@ -6608,6 +6616,16 @@ window.iskraFilm = (() => {
     for(const r of [98,107]){g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke()}
     g.textAlign='center';text('ОТ ИСКРЫ',0,-35,21,740,white,140);text('2027',0,21,49,730,gold,175,'Unbounded');
     star(0,60,18);star(-41,55,8);star(41,55,8);g.restore();
+    }
+    const sign=oldSign();
+    if(sign){
+      g.save();g.translate(682,112);g.strokeStyle='#fea988';g.lineWidth=2;
+      g.beginPath();g.moveTo(0,-120);g.lineTo(0,-30);g.stroke();
+      g.lineWidth=3.5;g.lineJoin='round';g.lineCap='round';
+      g.shadowColor='#ff6333';g.shadowBlur=14;g.strokeStyle='#ffdcab';
+      g.stroke(new Path2D(sign.mark==='star'?'M0-30L8-10L29-9L13 5L18 24L0 14L-18 24L-13 5L-29-9L-8-10Z':'M0-30Q-12-10-12 4M12-24Q2-13-3-7M26-19Q13-13 4 0M3 9A14 14 0 1 1-25 9A14 14 0 1 1 3 9Z'));
+      if(sign.plane)star(24,18,8,'#b4eaff');
+      g.restore();
     }
     paperOrnament(g,data.bridge?.decoration,1065,141);
     if(window.iskraLife.found('link')){
@@ -10598,6 +10616,7 @@ window.iskraStartLite = function(){
   if(window.WebGL2RenderingContext){
     button('Сквозной созвон',()=>window.iskraFloors.special('link',audio),'',stories);
     button('Вторая Искра',()=>window.iskraFloors.special('echo',audio),'',stories);
+    button('Пересменка',()=>window.iskraFloors.special('parallax',audio),'',stories);
   }
   if(window.night25)button('Ночная смена',()=>window.night25.open({sound:audio}),'',stories);
   if(window.iskraLena)button('Релиз с Леной',lenaLite,'',stories);
@@ -10907,9 +10926,9 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
-  if(['#liminal','#poolrooms','#pool','#2359','#echo','#link'].includes(location.hash)){
+  if(['#liminal','#poolrooms','#pool','#2359','#echo','#link','#parallax'].includes(location.hash)){
     intro();
-    const room=location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
+    const room=location.hash==='#parallax'?'parallax':location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
     window.iskraFloors.special(room,audio);return
   }
   if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
@@ -10931,7 +10950,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-1683af71cb5987.js',bytes:4898455};
+ const engine={url:'./assets/iskra-bcbac4054c3609.js',bytes:4916060};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
@@ -11001,13 +11020,13 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-59c31d70701bc5.webp',
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-9ad7e671c5b435.js',cabin:'./assets/cabin-5457980f11ec54.js',
+   view:'./assets/floor-view-81620baaedd0c2.js',cabin:'./assets/cabin-5457980f11ec54.js',
    level5:'./assets/tpay-e08a4fc27484b3.js',level4:'./assets/dolyame-7a1866420f142c.js',
    lunch:['./assets/canteen-768dc12271310f.js','./assets/corridor-8eee7981312502.js'],
    crew:'./assets/crew-7e1992d39d63de.js',arcades:'./assets/arcades-de3669870555ed.js',
-   yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-93b67885c973c4.js',
-   kadr:'./assets/kadr-8367c515029076.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
-   echo:'./assets/echo-e00ae6c2003a0b.js',link:'./assets/link-c880ee9f4f5ca3.js',
+   yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-87f3667bcbc63c.js',
+   kadr:'./assets/kadr-e173bce092b806.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   parallax:'./assets/parallax-81a1e575977bd4.js',echo:'./assets/echo-e00ae6c2003a0b.js',link:'./assets/link-c880ee9f4f5ca3.js',
    aftertime:'./assets/aftertime-251d92ebfe452d.js'
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);

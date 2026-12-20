@@ -41062,6 +41062,7 @@ void main(){
       let t = $4(i, "Центральный остров · Москва"),
         { box: l, finish: n } = Z4(t, e),
         { alloy: r, grain: a, light: s } = e;
+      let directions;
       l(0, 1.778, 0.556, 2.608, 3.556, 0.094, Tn), l(0, 3.343, 2.303, 2.611, 0.44, 3.407, Tn);
       for (let f of [-1, 1]) {
         const c=d4(1024,152,(ctx,w,h)=>window.iskraDirections(ctx,w,h,
@@ -41075,9 +41076,10 @@ void main(){
           l(f * 1.304, 1.787, Z, 0.094, 3.541, 0.062, Bn, r), l(f * 1.353, 1.811, Z, 0.005, 3.327, 0.018, S2, s);
         l(f * 1.317, 3.485, 2.334, 0.068, 0.129, 3.697, Qs, r),
           l(f * 1.341, 3.426, 2.334, 0.022, 0.013, 3.695, S2, s),
-          R3(t,c,f*1.357,2.037,2.41,1.88,.28,f*Ir*.5).material.alphaTest=.4;
+          (directions=R3(t,c,f*1.357,2.037,2.41,1.88,.28,f*Ir*.5)).material.alphaTest=.4;
       }
       n();
+      return directions;
     }
     function WI(i, e, t, l, n = 0) {
       i.cyl(e, t, l, 0.058, 0.021, 14325845, void 0, 0.062, 12), i.cyl(e, t + 0.011, l, 0.05, 0.004, 15841391, void 0, 0.058, 12);
@@ -41415,17 +41417,308 @@ void main(){
         }
       );
     }
+    // The diorama uses the same pooled surfaces as the wooden lift island.
+    // Keep every relief inside the player's existing clearance along the wall.
+    function buildChimes(host, surfaces, mask) {
+      const both = mask === 3, clock = mask & 1, bells = mask & 2;
+      const root = $4(host, "Полночный экспресс", 1.351, 1.286, 2.41, Math.PI/2);
+      const { PI, sin, cos, abs } = Math;
+      const { alloy, light } = surfaces;
+      const amber = 0xffc674, bronze = 0xb97343, snow = 0xe9f5ff, blue = 0x182444, ink = 0x12162b;
+      const windows = light.clone(), replies = light.clone();
+      const stage = Z4(root, surfaces);
+      const { box, cyl, ring, part, ball } = stage;
+      const edge = .995, rail = -.228;
+      function trim(w,h,r,z,depth,color,lip=0){
+        const shape = fN(w,h,r);
+        if(lip) shape.holes.push(fN(w-lip*2,h-lip*2,r-lip));
+        part(new rl(shape,{depth,bevelSize:.003,bevelThickness:.003,bevelSegments:1,curveSegments:5}),0,0,z,color,lip?alloy:undefined);
+      }
+      function spark(x,y,z,r,color){
+        const star = new a0();
+        for (let i=0;i<8;i++){
+          const a=i*PI/4, len=i%2?r*.27:r;
+          star[i?"lineTo":"moveTo"](sin(a)*len,cos(a)*len*1.27);
+        }
+        star.closePath();
+        part(new rl(star,{depth:.006,bevelEnabled:false}),x,y,z,color,light);
+      }
+      trim(2.238,1.02,.105,0,.045,0x451f23);
+      trim(2.23,1.012,.102,.049,.016,bronze,.031);
+      trim(2.16,.944,.069,.061,.067,blue,.049);
+      trim(2.165,.949,.072,.126,.012,amber,.013);
+      trim(2.09,.874,.044,.123,.009,bronze,.013);
+      for(const s of [-1,1]){
+        for (let i=-3;i<=3;i++) {
+          const y=i*.108;
+          box(s*1.092,y,.085,.014,.052,.054,amber,alloy);
+          box(s*1.092,y,.114,.021,.024,.016,bronze,alloy,0,PI/4);
+        }
+        for(const y of [-.435,.435]) ball(s*1.045,y,.141,.017,.017,.011,amber,alloy);
+        for(let i=0;i<21;i++) box((i-10)*.095,s*.447,.136,.013,.013,.009,amber,alloy,0,PI/4);
+      }
+      // A gradient on the rear enamel only. The skyline, windows and towers are separate relief.
+      const sky = new _e(2.06,.86,1,1);
+      const night = new ze(0x0d113b), dusk = new ze(0x87568e);
+      const colors = new St(new Float32Array(12),3);
+      for(let i=0;i<4;i++){
+        const c = i<2 ? night : dusk;
+        colors.setXYZ(i,c.r,c.g,c.b);
+      }
+      sky.setAttribute("color",colors);
+      const skyPanel = new Ce(sky,light);
+      skyPanel.position.z=.051;root.add(skyPanel);
+      for(let i=0;i<24;i++) {
+        const x=(i-11.5)*.084, h=.21+.145*(.5+.5*sin(i*7.52));
+        box(x,h/2-.229,.061,.083,h,.013,i%2?0x304275:0x263967);
+        for(let j=0;j<4;j++) if((i+j*3)%5)
+          box(x+(j%2-.5)*.031,h-.25-Math.floor(j/2)*.037,.069,.012,.019,.004,0xa48ad7,light);
+        if(i%4===0) box(x,h-.202,.061,.008,.075,.009,0x304275);
+      }
+      for(let i=0;i<17;i++)spark((i-8)*.119,.265+.104*sin(i*4.89),.058,.01+(i%3)*.008,i%2?0x739efd:0xffae56);
+      // The foreground houses have deep eaves, divided windows and pitched roofs.
+      function house(x,h,w,color) {
+        const y=rail+h, lamp=x<0?windows:replies;
+        box(x,rail+h/2,.081,w,h,.025,color);
+        box(x-.056,y+.052,.066,.029,.092,.03,bronze);
+        box(x-.056,y+.098,.066,.036,.012,.035,snow);
+        for(const s of [-1,1]){
+          box(x+s*w*.25,y+.034,.084,w*.67,.03,.044,blue,undefined,0,-s*.59);
+          box(x+s*w*.25,y+.051,.085,w*.69,.019,.049,snow,undefined,0,-s*.59);
+        }
+        box(x,y,.083,w*.52,w*.52,.032,color,undefined,0,PI/4);
+        for(let i=-1;i<=1;i++) {
+          const dx=x+i*w*.297;
+          box(dx,y-.061,.097,.043,.081,.013,ink);
+          box(dx,y-.062,.105,.032,.066,.005,0xffa052,lamp);
+          box(dx,y-.059,.111,.038,.007,.004,blue);
+          box(dx,y-.109,.103,.057,.009,.019,snow);
+        }
+        cyl(x,y+.002,.103,.017,.009,amber,lamp,.017,10,2);
+        box(x,rail+.029,.099,.042,.063,.015,blue);
+        box(x,rail+.057,.107,.049,.008,.01,bronze);
+        box(x+.012,rail+.026,.108,.006,.006,.005,amber,light);
+      }
+      for(const s of [-1,1]){
+        house(s*.82,.24,.209,s===1?0x704396:0x883b49);
+        house(s*.636,.171,.172,s===1?0xa64638:0x395597);
+        if(!both)house(s*.396,.196,.185,s===1?0x385496:0x80324b);
+        for(const x of [.96,.712,both?.062:.262]){
+          const h=x===.96?.286:.147;
+          box(s*x,rail+.036,.115,.014,.072,.012,bronze);
+          for(let j=0;j<3;j++) {
+            const r=h*(.232-j*.044),y=rail+h*(.337+j*.235);
+            cyl(s*x,y,.106,0,.5*h,0x244268,undefined,r,7);
+            cyl(s*x,y+.023,.106,0,.41*h,snow,undefined,r*.84,7);
+          }
+        }
+      }
+      const clockX=both?-.319:0, bellX=both?.319:0;
+      function belfry(x,color){
+        box(x,-.036,.084,.368,.434,.049,color);
+        for (const s of [-1,1]){
+          box(x+s*.184,-.034,.112,.025,.42,.023,amber,alloy);
+          box(x+s*.184,-.026,.127,.011,.351,.012,0xf5a542,light);
+          for(const y of [-.167,.135])box(x+s*.184,y,.116,.048,.03,.041,bronze,alloy);
+          box(x+s*.108,.247,.087,.269,.051,.071,blue,undefined,0,-s*.557);
+          box(x+s*.108,.269,.086,.28,.024,.082,snow,undefined,0,-s*.557);
+        }
+        box(x,.183,.098,.452,.031,.072,amber,alloy);
+        box(x,.215,.084,.188,.19,.043,color,undefined,0,PI/4);
+        spark(x,.25,.109,.04,0xffb636);
+        ball(x,.36,.093,.017,.024,.02,amber,alloy);
+      }
+      let minute, bell;
+      if(clock) {
+        belfry(clockX,0x783331);
+        const y=-.006;
+        cyl(clockX,y,.117,.17,.028,bronze,alloy,.17,48,2);
+        cyl(clockX,y,.132,.153,.008,0xf5c380,light,.153,48,2);
+        ring(clockX,y,.138,.157,.01,amber,alloy,true);
+        for(let i=0;i<24;i++){
+          const a=i*PI/12;
+          box(clockX+sin(a)*.133,y+cos(a)*.133,.139,i%2?.005:.01,i%2?.01:i%6?.022:.032,.005,ink,undefined,0,-a);
+        }
+        box(clockX,y+.039,.144,.021,.099,.005,blue);
+        minute=$4(root,"До полуночи",clockX,y,.15);
+        const hand=Z4(minute,surfaces);
+        hand.box(0,.044,0,.012,.147,.006,0xad2921);
+        hand.cyl(0,0,.004,.014,.008,blue,undefined,.014,10,2);
+        hand.finish();
+      }
+      if(bells){
+        belfry(bellX,0x25457b);
+        const opening=fN(.317,.33,.15);
+        part(new rl(opening,{depth:.006,bevelEnabled:false}),bellX,-.016,.111,ink);
+        ring(bellX,-.01,.12,.155,.009,amber,alloy,true);
+        box(bellX,.136,.122,.043,.052,.026,amber,alloy);
+        bell=$4(root,"Петербургский колокольчик",bellX,.115,.126);
+        const bronzeBell=Z4(bell,surfaces);
+        bronzeBell.cyl(0,-.078,0,.047,.094,amber,alloy,.078,24);
+        bronzeBell.cyl(0,-.147,0,.078,.044,amber,alloy,.111,24);
+        bronzeBell.cyl(0,-.175,0,.118,.016,amber,alloy,.116,24);
+        bronzeBell.ball(0,-.039,0,.051,.044,.051,amber,alloy);
+        bronzeBell.ball(0,-.193,0,.031,.033,.031,0xd36538,alloy);
+        for(const y of [-.064,-.125,-.163])bronzeBell.ring(0,y,0,y===-.064?.059:y===-.125?.078:.106,.006,bronze,alloy);
+        bronzeBell.finish();
+        bell.scale.z=.29;
+      }
+      // Stone viaduct and brass rails. Dark end portals mask the locomotive.
+      box(0,-.327,.089,2.06,.196,.036,blue);
+      for(let i=-4;i<=4;i++){
+        const x=i*.225;
+        part(new gi(.095,.013,5,18,PI),x,-.382,.118,0xb79066,alloy);
+        box(x,-.389,.107,.201,.066,.017,0x1d4084,light);
+        for(let j=0;j<4;j++){
+          const shine=j===2?0x99ceff:j===1&&i%2?0xe88444:0x3668b1;
+          box(x+.022*sin(i*7+j),-.37-j*.014,.118,.089+.044*cos(i*3+j),.007,.004,shine,light);
+        }
+      }
+      for(let i=-4;i<4;i++)box((i+.5)*.225,-.36,.119,.024,.124,.029,bronze,alloy);
+      box(0,-.245,.124,2.08,.029,.052,snow);
+      box(0,-.23,.159,2.08,.01,.01,amber,alloy);
+      box(0,-.264,.138,2.08,.01,.022,bronze,alloy);
+      for(const s of [-1,1]) {
+        box(s*1.016,-.141,.15,.129,.242,.058,blue);
+        box(s*1.016,-.012,.15,.151,.023,.067,snow);
+        box(s*1.016,-.14,.182,.052,.145,.012,bronze,alloy);
+        box(s*1.016,-.14,.191,.034,.127,.007,0xffac43,s<0?windows:replies);
+      }
+      stage.finish();
+
+      const cars=[];
+      let driver, piston;
+      if(both) for(let i=0;i<3;i++){
+        const car=$4(root,i?"Вагон":"Локомотив",0,rail,.144);
+        const q=Z4(car,surfaces);
+        q.box(0,.039,0,.225,.016,.018,ink);
+        q.box(0,.043,0,.24,.007,.012,amber);
+        for(const s of [-1,1]){
+          q.cyl(s*.068,.025,.013,.024,.01,blue,undefined,.024,16,2);
+          q.cyl(s*.068,.025,.02,.014,.006,amber,undefined,.014,14,2);
+        }
+        const red=0xb01228;
+        if(!i){
+          q.cyl(.031,.076,0,.032,.136,red,undefined,.032,18,1);
+          q.cyl(.094,.076,0,.034,.023,ink,undefined,.034,18,1);
+          q.box(-.064,.091,0,.086,.093,.041,red);
+          q.box(-.064,.104,.023,.055,.041,.009,0xffb566,light);
+          q.box(-.064,.104,.029,.008,.046,.006,ink);
+          q.box(-.064,.144,0,.105,.015,.05,snow);
+          q.cyl(.052,.126,0,.022,.061,ink,undefined,.014,12);
+          q.cyl(.052,.158,0,.024,.012,amber,undefined,.024,12);
+          q.ball(.108,.076,.008,.015,.02,.018,0xffec8b,light);
+          q.cyl(.013,.109,0,.011,.029,amber,undefined,.014,10);
+          for(const x of [.004,.066])q.cyl(x,.076,0,.034,.008,amber,undefined,.034,18,1);
+          piston=$4(car,"Шатун",0,.025,.025);
+          const rod=Z4(piston,surfaces);
+          rod.box(0,0,0,.154,.009,.005,0xf1c694);
+          for(const sign of [-1,1])rod.cyl(sign*.068,0,.003,.008,.006,red,undefined,.008,8,2);
+          rod.finish();
+        } else if (i===2) {
+          // A porcelain Iskra rides in the open gift wagon.
+          q.box(0,.062,0,.21,.041,.039,0x294a9e);
+          q.box(0,.081,.017,.217,.009,.013,amber);
+          for(const sign of [-1,1]){
+            q.box(sign*.071,.103,0,.053,.041,.047,sign>0?red:0xff9d20);
+            q.box(sign*.071,.103,.024,.009,.047,.006,amber,light);
+            for(const loop of [-1,1])q.box(sign*.071+loop*.009,.132,0,.022,.008,.011,amber,undefined,0,.5*loop);
+          }
+          driver=$4(car,"Искра в вагоне",0,.081,0);
+          const goat=Z4(driver,surfaces);
+          goat.ball(0,.019,0,.04,.026,.026,snow);
+          goat.ball(0,.06,.008,.034,.039,.026,snow);
+          goat.ball(.021,.043,.018,.028,.018,.024,0xefbf98);
+          goat.ball(.035,.049,.034,.005,.004,.005,ink);
+          goat.ball(.014,.071,.032,.006,.008,.006,ink);
+          goat.ball(-.031,.066,.022,.024,.011,.009,snow,undefined,.36);
+          goat.ball(-.018,.107,.017,.007,.029,.007,0x633326,undefined,.38);
+          goat.ball(.006,.107,-.009,.007,.028,.007,0x633326,undefined,.32);
+          goat.ball(0,.028,.009,.04,.012,.027,red);
+          goat.box(-.037,.018,.016,.04,.012,.01,red,undefined,0,.48);
+          goat.finish();
+        } else {
+          q.box(0,.084,0,.213,.082,.038,red);
+          q.box(0,.128,0,.224,.015,.047,snow);
+          q.box(0,.064,.021,.212,.009,.006,amber);
+          for(let j=-2;j<=2;j++)q.box(j*.039,.096,.022,.026,.031,.009,0xffb566,light);
+        }
+        q.finish();cars.push(car);
+      }
+      const steam=new St(new Float32Array(7*3),3);
+      let plume;
+      if(both){
+        plume=new V0(new yt().setAttribute("position",steam),new nl({
+          map:us,transparent:true,opacity:.36,depthWrite:false,blending:Ai,size:.09
+        }));
+        plume.frustumCulled=false;root.add(plume);
+      }
+      const flakes=new St(new Float32Array(84*3),3);
+      const points=new V0(new yt().setAttribute("position",flakes),new nl({
+        map:us,transparent:true,opacity:.85,depthWrite:false,blending:Ai,size:.027
+      }));
+      root.add(points);
+      function draw(time,near,play=-1,scale=1){
+        const beat=play>=0 ? play/.29 : -1;
+        const active=beat>=0, alive=near>0||active;
+        const pulse=active && !yT && beat<16 ? cos(beat*PI) : 0;
+        const gain=active?2.16:.57+1.54*near;
+        windows.color.setScalar(gain+.69*pulse);
+        replies.color.setScalar(gain-.69*pulse);
+        if(minute) minute.rotation.z=active ? (yT?0:.56*(1-vs(beat/8))) : .56;
+        if(bell) bell.rotation.z=yT ? 0 : active ? .29*sin(PI*beat)*vs((18-beat)/2) : near*.13*sin(time*2.4);
+        const train=active&&!yT ? -1.16+2.99*vs((beat-1)/18) : .286;
+        for(let i=0;i<cars.length;i++){
+          const x=train-i*.23;
+          cars[i].position.x=x;
+          cars[i].scale.x=$i((1.046-abs(x))/.11,0,1);
+          cars[i].visible=cars[i].scale.x>0;
+        }
+        if(both){
+          piston.position.set(.008*cos(train*39),.025+.008*sin(train*39),.025);
+          driver.rotation.z=active && !yT?.12*sin(beat*PI):0;
+          driver.position.y=.081+.005*pulse;
+          plume.visible=active&&!yT&&abs(train)<.89;
+          if(plume.visible){
+            plume.material.size=.089*scale;
+            plume.material.opacity=.4*vs((.89-abs(train))/.14);
+            for(let i=0;i<steam.count;i++){
+              const age=(i/steam.count+play*1.14)%1;
+              steam.setXYZ(i,train+.054-.178*age,rail+.183+.113*age+.009*sin(18*play+i),.187);
+            }
+            steam.needsUpdate=true;
+          }
+        }
+        points.material.size=.027*scale;
+        points.visible=alive;
+        if(alive){
+          const elapsed=yT?0:time;
+          for(let i=0;i<flakes.count;i++){
+            const phase=(i*.349+elapsed*(.085+.053*(i%4)))%1;
+            const x=.977*sin(i*7.703)+.039*sin(phase*6+i);
+            flakes.setXYZ(i,x,.417-.807*phase,.069+(i%6)*.022);
+          }
+          flakes.needsUpdate=true;
+        }
+      }
+      function dispose(){
+        root.removeFromParent();
+        root.traverse(obj=>obj.geometry?.dispose());
+        windows.dispose();replies.dispose();points.material.dispose();plume?.material.dispose();
+      }
+      return {root,mask,draw,dispose};
+    }
     function sQ(i, e) {
       let t = LT(),
         l = H2(i, moscowOfficeFloor);
-      VT(i, t);
+      const directions=VT(i,t);
       let n = zT(i, t),
         r = PT(i, t);
       e(-1.36, 0.5, 1.36, 4.49, 3.55), e(-1.3, -0.18, 1.3, 0.5, 3.55);
       function a(s, c, o = 0, f = 0, served=0, special=false) {
         c != null && l(c), n(s, o, f, served, special);
       }
-      return a(0, null), { update: a, rooms: r };
+      return a(0, null), { update: a, rooms: r, surfaces: t, directions };
     }
     var { sin: _l, cos: v2, PI: c1, abs: YT, pow: fQ, exp: cQ, min: $Q, max: ZQ } = Math,
       Fn = (i, e, t) => i + (e - i) * t;
@@ -70492,6 +70785,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           Hi(),
           p === "phone" && bg(),
           p === "cabin" && nB(),
+          wakeChimes(),
           jt.phase ? gD() : p === "play" && !bi && (Wi ? gg() : JD()),
           !jt.phase && p === "play" && (vg(), yg(), yD(), rk()),
           Z(le, jt.phase === 3 ? 0 : jt.phase || (!N1.open && Mi === "laptop" ? 1 : 0)),
@@ -71386,7 +71680,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       x("takeLunch").onclick = () => Hm(!0);
       let N1 = x("officeBox"),
-        AD = { santaFind: "Выбрать подарок", santaDesk: "Оставить на столе", rest: "Отдохнуть в норке", music: "Музыкальная комната", brew: "Кофе-поинт", laptop: "Первая фича" },
+        AD = { santaFind: "Выбрать подарок", chimes: "Завести шкатулку", santaDesk: "Оставить на столе", rest: "Отдохнуть в норке", music: "Музыкальная комната", brew: "Кофе-поинт", laptop: "Первая фича" },
         Hr = "",
         _a = "",
         Ls = 0,
@@ -71457,6 +71751,66 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
           for (let Re of B.querySelectorAll("[data-visit]")) Re.onclick = () => xl(() => wl(Re.dataset.visit));
         }
       }
+      let chimes;
+      function wakeChimes(){
+        if(kt || Math.abs(h.z-2.41)>10 || h.x<-.5 || h.x>10){
+          if(chimes)chimes.root.visible=false;
+          return;
+        }
+        // Unlocking either story from the library preserves the office scene.
+        const life=window.iskraLife;
+        const mask=(life.found("echo")?1:0)|(life.found("link")?2:0);
+        if(!mask){ if(chimes){chimes.dispose();chimes=null;} return; }
+        if(chimes?.mask!==mask){
+          chimes?.dispose();
+          chimes=buildChimes(e,$.surfaces,mask);
+        }
+        chimes.root.visible=t.position.x>1.58;
+        if(chimes.root.visible){
+          const near=vs((3.75-Math.hypot(h.x-1.42,h.z-2.41))*.56);
+          chimes.draw(le,near);
+        }
+      }
+      const chimeHarmony=[62,66,69,73,71,0,66,67,62,0,69,73,71,67,66,64,62];
+      const chimeTune=[74,81,78,76,74,0,81,83,86,0,85,81,78,76,74,69,74];
+      function playChimes(){
+        if(Ls>5.95){e6();return;}
+        const beat=Math.floor(Ls/.29);
+        if(beat!==Lr){
+          Lr=beat;
+          const note=chimeTune[beat];
+          if(note && G2 && b4 && S0?.state==="running"){
+            const at=S0.currentTime+.008;
+            if(chimes.mask & 1)ti(Ni,G2.bell,note,at,9);
+            if(chimes.mask & 2)ti(Ni,G2.chime,chimes.mask===3?chimeHarmony[beat]:note,at+.024,7);
+            if(chimes.mask===3 && beat%4===0)ti(Ni,G2.velvet,beat===12?57:50,at,6);
+          }
+        }
+        m.visible=R.visible=false;
+        chimes.root.visible=true;
+        const ratio=M/k;
+        chimes.draw(le+Ls,1,Ls,Math.min(1,ratio*.72+.25));
+        const sweep=fr?0:vs(Ls/5.5)*2-1;
+        const zoom=fr?0:1-sweep*sweep;
+        const w=Math.max(ratio<1?1.63:2.55,ratio*1.27)*(1-(ratio<1?.28:.13)*zoom);
+        const pan=ratio<1 ? .32*sweep : 0;
+        const distance=1.24-.19*zoom;
+        t.clearViewOffset();
+        t.aspect=ratio;
+        t.fov=Math.atan(w/(2*distance*ratio))*360/Math.PI;
+        t.position.set(1.47+distance,1.39-.073*zoom,2.41-pan-.17*sweep);
+        t.lookAt(1.47,1.286,2.41-pan);
+        t.updateProjectionMatrix();t.updateMatrixWorld();
+        Ee(le+Ls,"play",T,"incident");
+      }
+      const leaveBox=document.createElement("button");
+      leaveBox.id="chimesExit";
+      leaveBox.hidden=true;
+      leaveBox.setAttribute("aria-label","Вернуться в офис");
+      leaveBox.textContent="×";
+      leaveBox.style.cssText="position:absolute;top:max(env(safe-area-inset-top),8px);right:max(env(safe-area-inset-right),12px);min-width:44px;min-height:44px;height:44px;width:44px;padding:0;outline-width:1px;outline-offset:-1px;border-radius:4px;box-shadow:none;font:400 32px/1 Onest,sans-serif;background:transparent;color:white;border:0;text-shadow:var(--uiShadow)";
+      leaveBox.onclick=()=>e6();
+      N1.append(leaveBox);
       function kR() {
         if (!kt && p === "play" && !bi && !Wi && !o.on && !jt.phase && h.y < .16) {
           const spot = santaStand(), recipient = Hu();
@@ -71465,6 +71819,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
         return !Oa() || o.on || Wi || bi || h.y > 0.16 || p !== "play"
           ? ""
+          : chimes?.root.visible && h.x>1.36 && h.x<2.77 && Lt(h.z-2.41)<1.07 ? "chimes"
           : h.z >= 8.46 && h.z <= 10.33 && Lt(h.x) < 2.36
             ? h.x < 0
               ? "rest"
@@ -71500,6 +71855,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             ((F1 = null),
             (x("watch").hidden = x("idea").hidden = !0),
             (x("task").textContent =
+              Hr === "chimes" ? ["","Часы второй Искры","Звон из Петербурга","Полночный экспресс"][chimes.mask] :
               Hr === "santaFind" ? "Тайный Санта" : Hr === "santaDesk" ? "Тайный Санта · " + Hu().name :
               Hr === "brew"
                 ? "Бесплатно · Чай, кофе и печенье"
@@ -71526,9 +71882,11 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             (x("brewBar").hidden = B !== "brew"),
             (x("santaBar").hidden = !B.startsWith("santa")),
             B.startsWith("santa") && openSanta(B),
+            ($.directions.visible = leaveBox.hidden = B !== "chimes"),
             N1.showModal(),
             B === "brew"
               ? resetBrew()
+              : B === "chimes" ? Yt("click")
               : B !== "laptop"
                 ? Yt("slide")
                 : Yt("read"),
@@ -71542,6 +71900,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         N1.open &&
           (_a === "rest" && L4 && !x("nap").hidden && L4.leave(),
           _a === "music" && D1 && !x("loungeMusic").hidden && D1.close(),
+          ($.directions.visible=leaveBox.hidden=true),
           $.rooms(0, 0),
           $.update(le, null, 0, 0),
           (_a = ""),
@@ -71577,6 +71936,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             B.preventDefault();
             return;
           }
+          if (_a==="chimes" && B.code==="KeyE"){ B.preventDefault(); e6(); return; }
           if (_a.startsWith("santa")) {
             if (_a === "santaFind" && /^Digit[123]$/.test(B.code)) {
               B.preventDefault();
@@ -71657,6 +72017,10 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       for (let B of x("brewList").children) B.onclick = () => tg(+B.dataset.drink);
       function ig(B) {
         if (!N1.open) return !1;
+        if (_a==="chimes"){
+          if(!document.hidden){ Ls+=B; playChimes(); }
+          return true;
+        }
         if (_a.startsWith("santa")) {
           if (!document.hidden) Ls += B;
           drawSanta();
@@ -75047,6 +75411,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       x("poolMap").onclick=()=>window.iskraFloors.special("pool",tl,Sl);
       x("linkStart").onclick=()=>window.iskraFloors.special("link",tl,Sl);
       x("echoStart").onclick=()=>window.iskraFloors.special("echo",tl,Sl);
+      x("parallaxStart").onclick=()=>window.iskraFloors.special("parallax",tl,Sl);
       x("eStrange").onclick=()=>{
         if(p==="cabin"&&!Al&&zl==="select"&&!no)window.iskraFloors.special("liminal",tl,Sl,()=>IZ());
       };

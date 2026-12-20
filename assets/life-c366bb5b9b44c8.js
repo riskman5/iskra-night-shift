@@ -39,7 +39,7 @@ async function award(auto=false){
   }catch(e){console.warn('Награда',e)}
 }
 window.iskraLife={found:id=>earned.has(id),
-  resetEpisodes(){for(const k of ['iskra.echo.1','iskra.link.1'])try{localStorage.removeItem(k)}catch{}},
+  resetEpisodes(){for(const k of ['iskra.parallax.1','iskra.echo.1','iskra.link.1','iskra.kadr.stage.1'])try{localStorage.removeItem(k)}catch{}},
   attach(h){api=h},snack:()=>api?.snack(),pace:dt=>api?.pace(dt)??1,
   returnOffice:()=>api?.returnOffice(),percent:()=>progress(api.state()).percent,energy,refresh,award};
 window.iskraMilestone=milestone;
@@ -238,7 +238,7 @@ function atlas(){
         html+='<article class="aLead"><small>Путь к 100%</small><h3>'+label+'</h3><p>'+hint+'</p>'+route(go||dest,'К заданию')+'</article>';
       }
       if(filter==='all'&&site==='office'){
-        for(const [id,title,hint] of [['link','Сквозной созвон','Верни снежок в Петербург через экран переговорной.'],['echo','Вторая Искра','Поднимись к часам и сыграй вместе со своим отражением.']]){
+        for(const [id,title,hint] of [['link','Сквозной созвон','Верни снежок в Петербург через экран переговорной.'],['echo','Вторая Искра','Поднимись к часам и сыграй вместе со своим отражением.'],['parallax','Пересменка','Шагни в прошлое и оставь в переговорной послание из света.']]){
           html+='<article class="'+(earned.has(id)?'aDone':'')+'"><small>'+(earned.has(id)?'✓ На открытке':'Дополнительная история')+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+route(id+'Start','Начать')+'</article>';
         }
       }

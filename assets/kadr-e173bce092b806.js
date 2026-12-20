@@ -7,13 +7,14 @@ window.iskraKadr=(()=>{
     home:'M3 11 12 3 21 11V21H15V14H9V21H3Z', back:'M15 5 8 12 15 19',close:'M6 6 18 18 M6 18 18 6',
     more:'M3 12H21M14 5 21 12 14 19',save:'M6 4H18V21L12 17 6 21Z',
     pin:'M12 21C9 17 5 14 5 10A7 7 0 1 1 19 10C19 14 15 17 12 21Z M14.5 10A2.5 2.5 0 1 1 9.5 10A2.5 2.5 0 1 1 14.5 10',
+    spring:'M3 9V4H8 M16 4H21V9 M3 15V20H8 M16 20H21V15 M12 6Q12 12 6 12Q12 12 12 18Q12 12 18 12Q12 12 12 6Z',
     plus:'M4 12H20M12 4V20',check:'M4 12 9 17 20 6'
   };
   const icon=id=>'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[id]+'"/></svg>';
   const safe=()=>{try{return JSON.parse(localStorage.getItem(key))||[]}catch{return []}};
   const read=()=>[].concat(safe()).filter(p=>p&&[4,5].includes(p.floor)&&/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(p.img)).slice(0,6);
   let live=false;
-  function open({floor,capture,route,close,away}){
+  function open({floor,capture,route,close,away,release,guest,clear}){
     if(live)return;
     const posts=read();
     let angle=0,preview='',draft='',screen='',done=false;
@@ -42,7 +43,17 @@ window.iskraKadr=(()=>{
 #kadr .line{gap:6px;padding:0 12px}
 #kadr .line button[aria-pressed=true]{color:#e34454}
 #kadr .line button[aria-pressed=true] svg{fill:currentColor}
+#kadr button svg{fill:none;width:21px;height:21px}
+#kadr .duet{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:560;padding:0 16px}
+#kadr .duet button{font-size:13px;color:var(--blue)}
 #kadr .line button:last-child{margin-left:auto;color:var(--ink)}
+#kadr .line button.lift,#kadr .lift{color:var(--blue);font-weight:620;font-size:14px}
+#kadr .bring{width:100%;margin-top:7px}
+#kadr .bring+small{font-size:13px;text-align:center;padding:0 6px}
+#kadr .borrow{width:calc(100% - 32px);border-top:1px solid #e6e8ed;padding:10px 0;margin:0 16px;justify-content:start;gap:12px}
+#kadr .borrow img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+#kadr .borrow span{text-align:left}
+#kadr .borrow svg{margin-left:auto}
 #kadr .primary{border-radius:13px;font-weight:620;background:#ffdd2e;color:#16171a;padding:11px 15px;width:100%}
 #kadr .bar{justify-content:space-evenly;padding:8px 16px}
 #kadr .bar button{flex:1;min-width:0;font-size:14px;color:var(--muted)}
@@ -104,6 +115,24 @@ window.iskraKadr=(()=>{
     function photo(src,parent=body){
       const img=node('img','photo','',parent);img.src=src;img.alt='Искра в фотозоне';return img;
     }
+    // The print is local. Only the mascot's floor number goes into the scene save.
+    const name=n=>n===4?'лисёнка':'медвежонка';
+    function bring(parent,post,img,mode){
+      const label='Оживить '+name(post.floor);
+      const b=button(parent,label,async()=>{
+        b.disabled=true;
+        try{await img.decode()}catch{
+          b.disabled=false;b.textContent='Фото недоступно';return;
+        }
+        if(done||!b.isConnected)return;
+        exit();release(post.floor,img);
+      },icon('spring')+(mode==='line'?'Оживить':label),'lift '+mode);
+      if(mode==='borrow'){
+        img.className='';img.alt='';b.replaceChildren(img);
+        node('span','',label+'<small>Из ленты · '+post.floor+' этаж</small>',b);
+        b.insertAdjacentHTML('beforeend',icon('spring'));
+      }
+    }
     function feed(saved=false,published=false){
       start(saved?'saved':'feed',saved?'Избранное':'Т-Кадр',saved?()=>feed():null);
       if(published)node('div','notice','Запись опубликована в игре · Задание выполнено').setAttribute('role','status');
@@ -114,7 +143,7 @@ window.iskraKadr=(()=>{
       if(saved&&!posts.some(p=>p.saved))node('p','inset','Сохраняй любимые снимки закладкой под фото.');
       for(const post of posts.filter(p=>!saved||p.saved)){
         node('div','meta','<b>И</b><div><b>Искра</b><small>'+places[post.floor]+' · Москва</small></div>');
-        photo(post.img);
+        const img=photo(post.img);
         const line=node('div','line');
         function toggle(prop,iconId,label){
           const btn=button(line,label,()=>{
@@ -130,6 +159,11 @@ window.iskraKadr=(()=>{
         }
         toggle('liked','heart','Нравится');
         toggle('saved','save','В избранное');
+        if(release)bring(line,post,img,'line');
+        else if(route&&!away){
+          const n=9-post.floor;
+          button(line,'К фотозоне на '+n+' этаже',()=>{exit();route(n)},icon('pin')+'К '+(n===4?'лисёнку':'медвежонку'),'lift');
+        }
         const text=node('div','caption');
         node('p','','',text).textContent=String(post.caption||'');
         node('small','','',text).textContent=new Date(post.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
@@ -142,7 +176,7 @@ window.iskraKadr=(()=>{
     }
     function placesList(){
       start('places','Фотозоны',()=>feed());
-      node('div','inset','<h2>Встреть талисманов</h2><p class="mute">Пройди в лаунж за залом команды. У фигурки выбери «Сфотографироваться».</p>');
+      node('div','inset','<h2>Встреть талисманов</h2><p class="mute">Пройди в лаунж за залом команды. Сними талисман и нажми «Оживить». Со снимком из ленты можно собрать обоих в одной фотозоне.</p>');
       if(away){node('p','inset','Фотозоны откроются после возвращения в Москву.');return}
       for(const n of [4,5]){
         const b=button(body,places[n],()=>{
@@ -164,20 +198,28 @@ window.iskraKadr=(()=>{
         });
         b.setAttribute('aria-pressed',String(value===angle));
       }
-      button(body,'Сделать снимок',compose,' ','shutter');
-      node('small','inset',places[floor]+' · Москва');
+      const shutter=button(body,'Сделать снимок',compose,' ','shutter');
+      if(matchMedia('(pointer:fine)').matches)shutter.focus({preventScroll:true});
+      const friend=posts.find(p=>p.floor!==floor);
+      if(guest){
+        const row=node('div','duet','<span>'+(guest===floor?'Двойник в кадре':'Лисёнок и медвежонок')+'</span>');
+        button(row,'Убрать фигурку',()=>{clear();guest=null;camera()});
+      }
+      if(friend&&release&&guest!==friend.floor)bring(body,friend,photo(friend.img),'borrow');
+      else if(!guest)node('small','inset',places[floor]+' · Москва');
     }
     function compose(){
       start('compose','Новая запись',camera);
       const form=node('div','inset'),summary=node('div','mini','',form);
-      photo(preview,summary);node('b','',places[floor],summary);
+      const img=photo(preview,summary);node('b','',places[floor],summary);
       const input=node('textarea','','',form);input.maxLength=180;input.rows=4;
       input.placeholder='Добавить подпись…';input.setAttribute('aria-label','Подпись к фото');
       input.value=draft;
       const length=node('small','counter','',form);
       input.oninput=()=>{draft=input.value;length.textContent=draft.length+' / 180'};input.oninput();
       button(form,'Опубликовать',()=>{
-        const record={floor,caption:draft.trim()||'Новый друг в офисе!',at:Date.now(),img:preview};
+        const together=guest&&guest!==floor;
+        const record={floor,caption:draft.trim()||(together?'Впервые в одном кадре!':'Новый друг в офисе!'),at:Date.now(),img:preview};
         const before=posts.slice();
         posts.unshift(record);posts.length=Math.min(6,posts.length);
         if(!write()){
@@ -188,6 +230,10 @@ window.iskraKadr=(()=>{
         window.iskraMilestone?.('mascot'+floor);
         draft='';feed(false,true);
       },null,'primary');
+      if(release){
+        bring(form,{floor},img,'bring');
+        node('small','','Фигурка появится рядом с тобой без публикации.',form);
+      }
       node('small','inset','Только в игре · Сохраняются шесть последних снимков');
     }
     panel.oncancel=e=>{e.preventDefault();exit()};
