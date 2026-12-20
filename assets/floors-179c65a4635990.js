@@ -1207,23 +1207,44 @@ async function special(name,sound=true,skin=0,after){
     if(won)window.iskraMilestone?.(name);
     after?.(won);
   }
-  loading.lastChild.onclick=loading.oncancel=()=>done(false);
-  try{
-    await Promise.all([load(files[name]),window.iskraInteriorKit?null:load(files.engine)]);
-    if(closed)return;
-    if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
-    loading.close();
-    (name==='pool'?window.iskraPool:window.iskraLiminal).open({
-      done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
-    });
-  }catch(error){
-    if(closed)return;
-    console.warn(label,error);
-    loading.firstChild.textContent='Не удалось открыть. Попробовать ещё раз?';
-    const again=document.createElement('button');again.textContent='Повторить';
-    again.onclick=()=>{done(false);special(name,sound,skin,after)};
-    loading.append(again);if(!loading.open)loading.showModal();
+  const status=loading.firstChild,back=loading.lastChild;
+  back.onclick=loading.oncancel=()=>done(false);
+  function unavailable(){
+    status.textContent='Для этой локации нужен WebGL 2. Проверь аппаратное ускорение браузера.';
+    back.textContent='Вернуться';
   }
+  // Direct links intentionally skip the 3D office, even on WebGL-capable devices.
+  if(!window.WebGL2RenderingContext)return unavailable();
+  if(window.iskraLiteRoute||!window.iskraInteriorKit){
+    let gl;
+    try{gl=document.createElement('canvas').getContext('webgl2')}catch{}
+    if(!gl)return unavailable();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  async function enter(){
+    try{
+      await Promise.all([load(files[name]),name==='liminal'?load(files.baths):null,window.iskraInteriorKit?null:load(files.engine)]);
+      if(closed)return;
+      if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
+      loading.close();
+      (name==='pool'?window.iskraPool:window.iskraLiminal).open({
+        done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
+      });
+    }catch(error){
+      if(closed)return;
+      if(!loading.open)loading.showModal();
+      if(/creating WebGL context|WebGL 1 is not supported/i.test(error?.message||''))return unavailable();
+      console.warn(label,error);
+      status.textContent='Не удалось открыть. Попробовать ещё раз?';
+      const again=document.createElement('button');again.textContent='Повторить';
+      again.onclick=()=>{
+        again.remove();back.focus();status.textContent=label+'…';
+        enter();
+      };
+      loading.append(again);again.focus();
+    }
+  }
+  return enter();
 }
 window.iskraFloors={open,prepare,activity,walls,load,special,get preparing(){return !!warming},get active(){return active}};
 })();
