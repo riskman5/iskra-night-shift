@@ -124,17 +124,15 @@ window.iskraGymFloor=(()=>{
       }
     }
     box(steel,iron,4.55,.07,10.77,.6,.14,4.06);
-    for(let i=0;i<5;i++)box(walnut,wood,3.15,.502,10+i*.122,2.07,.064,.11,.009);
+    const seatX=3.15,seatZ=10.244,seatTop=.534,slat=.064;
+    for(let i=-2;i<=2;i++)box(walnut,wood,seatX,seatTop-slat/2,seatZ+i*.122,2.07,slat,.11,.009);
     for(const s of [-1,1])box(steel,navy,3.12+s*.79,.231,10.24,.095,.47,.54,.015);
     contact(3.13,10.3,3.55,1.68);
     const kit=new T.Group();
-    kit.position.set(3.12,.537,10.22);kit.rotation.y=-half;kit.scale.setScalar(1.025);room.add(kit);
+    // The bag and both side props share the slats' top plane and long axis.
+    kit.position.set(seatX,seatTop,seatZ);kit.rotation.y=PI;room.add(kit);
     room.userData.pack=window.iskraGymBag?window.iskraGymBag(T,kit,true):()=>{};
-    if(!window.iskraGymBag)box(hard,navy,3.12,.695,10.23,.4,.32,.56,.06);
-    for(let j=0;j<3;j++)box(hard,j===1?bright:0xf2eee6,3.14,.575+j*.072,9.54,.29,.069,.34,.022);
-    cyl(hard,slate,3.26,.68,10.77,.087,.28);
-    cyl(hard,iron,3.26,.83,10.77,.089,.023);
-    cyl(hard,bright,3.26,.76,10.77,.088,.023);
+    if(!window.iskraGymBag)box(hard,navy,seatX,seatTop+.16,seatZ,.56,.32,.4,.06);
     // Use the very same bar, plates and bench as the workout rigs.
     clone(pressRack,3.03,0,2.79);clone(bench,3.03,0,2.63);clone(pressBar,3.03,1.181,2.215);
     clone(bench,-3.08,0,5.08,half);clone(bar,-3.13,1.356,2.435);

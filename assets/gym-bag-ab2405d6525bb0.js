@@ -83,19 +83,20 @@ window.iskraGymBag = function(T, scene, shelf=false) {
   part(scene,new T.PlaneGeometry(2.6,1.3),wood,0,0,.154,-PI/2);
   box(scene,0x56352f,0,-.038,.154,2.6,.074,1.3,.018);
   box(scene,0x14182b,0,-.63,.24,4,.1,2);
-    // The bench continues behind the water bottle and folded towel.
-    for(let j=0;j<3;j++){
-      box(scene,j===1?yellow:cream,-.68,.041+j*.068,-.025,.339,.069,.29,.023);
-      shadow(-.68,-.025,.64,.41);
-    }
-    drum(scene,slate,.554,.14,-.138,.087,.28);
-    drum(scene,navy,.554,.29,-.138,.089,.023);
-    drum(scene,yellow,.554,.218,-.138,.088,.023);
-    shadow(.554,-.138,.33,.32);
   }
 
+  // Local y=0 is the bench surface in the locker room and in the packing view.
+  const towelZ=shelf?0:-.025,flaskZ=shelf?0:-.138;
+  for(let j=0;j<3;j++)
+    box(scene,j===1?yellow:cream,-.68,(j+.5)*.069,towelZ,.339,.069,.29,.023);
+  shadow(-.68,towelZ,.56,.4);
+  drum(scene,slate,.554,.14,flaskZ,.087,.28);
+  drum(scene,navy,.554,.29,flaskZ,.089,.023);
+  drum(scene,yellow,.554,.218,flaskZ,.088,.023);
+  shadow(.554,flaskZ,.31,.31);
+
   const bag=group(scene,0,0,-.157);
-  shadow(0,-.157,.89,.438);
+  shadow(0,-.157,.89,shelf ? .28 : .438);
   // A soft-sided open duffel: generate the changing cross sections of the nylon shell,
   // then sew the piping and zipper to that same lip.
   const spow=(v,n)=>Math.sign(v)*Math.pow(abs(v),n);
@@ -220,7 +221,11 @@ window.iskraGymBag = function(T, scene, shelf=false) {
   batches.clear();
   if(shelf){
     cup.position.set(-.165,0,.146);packet.position.set(-.018,0,.199);roll.position.set(.158,0,.13);
-    return mask=>{cup.visible=!(mask&1);packet.visible=!(mask&2);roll.visible=!(mask&4)};
+    const items=[cup,packet,roll].map((mesh,i)=>{
+      const {x,z}=mesh.position;
+      return {mesh,shade:shadow(x,z,[.15,.21,.24][i],[.14,.11,.21][i])};
+    });
+    return mask=>items.forEach(({mesh,shade},i)=>{mesh.visible=shade.visible=!(mask&(1<<i))});
   }
   scene.add(new T.HemisphereLight(0xfff9f2,0xa9aed3,1.26));
   const key=new T.DirectionalLight(0xffd9af,1.95);
