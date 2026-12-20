@@ -64600,7 +64600,7 @@ const journey = (() => {
       // The props have their own lights, but render through the same WebGL
       // context. Only one shot is on screen, so reuse the two actors as well.
       const closeUps=new Map(),outfit=actor.body.geometry;
-      function detail(name){
+      function detail(name,prepare=false){
         const steam=name==="sauna",shake=name==="shaker";
         if(!closeUps.has(name)){
           const scene=new L0(),lens=new d0(46,1,.022,30),T=window.iskraInteriorKit.T;
@@ -64618,6 +64618,13 @@ const journey = (() => {
         const {scene,lens,seated,animate}=closeUps.get(name);
         if(steam||shake)scene.add(m);
         if(steam)scene.add(actor.body);
+        if(prepare){
+          // Queue the complete shot while loading the hall. Actors must be
+          // back in the hall before the next frame, even on a driver error.
+          try{i.compileAsync(scene,lens).catch(()=>{})}
+          finally{restore()}
+          return;
+        }
         return (time,value,reduce)=>{
           const aspect=M/k,t=reduce?0:time;
           if(shake||steam){
@@ -64737,7 +64744,11 @@ const journey = (() => {
           if(city!==moscow){
             world.remove(set.group);set=interior(city);world.add(set.group);moscow=city;
           }
-          origin=m.parent;world.add(m);(bt?U0.draw:Ee).rest();clock=0;},
+          origin=m.parent;world.add(m);(bt?U0.draw:Ee).rest();clock=0;
+          if(!closeUps.has("sauna")&&window.iskraSauna&&window.iskraSteamPose&&i.compileAsync&&i.extensions.has("KHR_parallel_shader_compile")){
+            detail("sauna",true);
+          }
+        },
         render,explore,
         // A missing optional prop script must not strand the player mid-workout.
         detail:window.iskraGymBag&&window.iskraShaker&&window.iskraSauna&&window.iskraSteamPose?detail:null,
