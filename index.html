@@ -2476,7 +2476,7 @@ body.touch #dutyToast{z-index:16}
 }
 @media(max-aspect-ratio:1/1){
  #firstLight{--inset:6.5vw}
- #firstLight #openingReel{object-position:52% center;height:58%;top:4.25%;mask-image:linear-gradient(transparent,#000 16%,#000 72%,transparent)}
+ #firstLight #openingReel{object-position:55% center;height:min(56%,75vw);top:31%;transform:translateY(-50%);mask-image:linear-gradient(transparent,#000 14%,#000 79%,transparent)}
  #openingScrim{background:linear-gradient(#09090d88,transparent 18%,transparent 34%,#100e10a8 53%,#100e10 64%)}
  #premise{width:calc(100% - var(--inset)*2);bottom:max(5vh,calc(env(safe-area-inset-bottom) + 16px))}
  #firstLight #openingTitle{font-size:min(14.7vw,8.6vh);margin-top:.23em}
@@ -2489,7 +2489,7 @@ body.touch #dutyToast{z-index:16}
  #firstLight header{top:max(2.9vh,env(safe-area-inset-top),12px)}
 }
 @media(max-aspect-ratio:1/1) and (max-height:676px){
- #firstLight #openingReel{height:52%}
+ #firstLight #openingReel{top:27%}
  #firstLight #openingBlurb{font-size:15px;margin:.7em 0}
  #premise{bottom:max(3.7vh,calc(8px + env(safe-area-inset-bottom)))}
  #openingDate{font-size:11px}
@@ -3886,8 +3886,9 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/life-2571fe7b376a10.js"></script>
-<script src="./assets/floors-80b4063ae4d7c7.js"></script>
+<script src="./assets/life-38ca50b8dab32d.js"></script>
+<script defer src="./assets/horns-97d48b481b8928.js"></script>
+<script src="./assets/floors-010c6d13aa7adb.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5516,6 +5517,16 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 }
 #title #playText{font-weight:610}
 #firstLight #beginShift{min-width:0;width:min(100%,14em)}
+#firstLight #openingLink{display:flex;align-items:center;gap:11px;width:max-content;max-width:100%;margin:6px 0 0;padding:4px 2px;min-height:42px;font:600 clamp(15px,1.27vw,20px)/1.2 Onest,Arial,sans-serif;letter-spacing:-.02em;color:#fffbf3;border:0;border-radius:0;background:none;text-shadow:0 2px 6px #081126}
+#firstLight #openingLink svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.55}
+#firstLight #openingLink small{font-size:.77em;color:#ffdf8d;letter-spacing:.04em}
+#firstLight #openingLink:hover{color:#ffdf8d}
+@media (orientation:portrait) and (max-height:650px){
+ #firstLight #openingReel{height:39%;top:26%}
+ #firstLight #openingBlurb{font-size:14px;line-height:1.26}
+}
+@media (max-height:440px) and (orientation:landscape){#firstLight #openingLink{margin:0;min-height:35px;font-size:14px}#firstLight #openingBlurb{margin-block:5px}}
+#homeLibrary :is(#linkStart,#echoStart) svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 #title #buttons.shiftStart #play svg,#lightShift.liteTitle #lightActions .primary svg,#firstLight #beginShift svg{
  width:.88em;height:.88em;filter:var(--uiGlow);transition:translate .18s ease-out
 }
@@ -5804,7 +5815,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359|echo|link)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -5815,7 +5826,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-f45978a7870c02.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-585ab6421b2c8a.js';
  document.head.append(startLink);
 }
 
@@ -5873,6 +5884,8 @@ if(window.canPlay3D()){
     <button id="curlingStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8c0-3 3-4 5-4h5v2h-4v4M2 14q0-4 5-4h10q5 0 5 4v2q0 4-5 4H7q-5 0-5-4zM2 15h20"/></svg>Кёрлинг с Павлом</button>
    </section>
    <section><h3>В офисе</h3>
+    <button id="linkStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>Сквозной созвон</button>
+    <button id="echoStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3a9 9 0 1 1-5 5M3 3v5h5m4-2v6l4 2"/></svg>Вторая Искра</button>
     <button id="incidentStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6zm13 1h2a3 3 0 0 1 0 6h-2M7 5l1-3m3 3 1-3"/></svg>Инцидент перед полуночью</button>
     <button id="snowplay"><svg viewBox="0 0 24 24"><circle cx="12" cy="10" r="8"/><path d="M6 17h12l2 4H4zM12 5v10M7.7 7.5l8.6 5M7.7 12.5l8.6-5"/></svg>Снежный шар</button>
     <button type="button" id="mirrorStart" aria-pressed="false" title="Включить диско · B"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#danceNote"/></svg>Диско</button>
@@ -6382,6 +6395,7 @@ window.iskraMenu = function(library){
   <div id="openingChapter">Новогодняя смена</div>
   <p id="openingBlurb">У Искры первый рабочий день. Загляни в офис в Москве, привези поздравление из Петербурга и вернись на крышу к полуночи.</p>
   <button id="beginShift" autofocus>Начать смену<svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+  <button id="openingLink" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4z"/></svg>Сквозной созвон <small>Мини-игра</small></button>
  </section>
 </dialog>
 <template id="shiftTemplate">
@@ -6492,7 +6506,7 @@ window.iskraFilm = (() => {
   }
   function photo(id){
     const src=shots[slot(id)];
-    if(src?.id===id && src.img.width>0)return src.img;
+    if(src && src.id===id && src.img?.width>0)return src.img;
     return null;
   }
   function assets(data){
@@ -6505,7 +6519,7 @@ window.iskraFilm = (() => {
     const caption=fork&&!['lena','club'].includes(data.night)?' «'+fork.stamp+'».':'';
     const decoration=data.bridge?.decoration;
     const paper=decoration==='plane'?' Бумажный самолётик из мастерской.':decoration==='star'?' Золотая звезда из мастерской.':'';
-    return 'С Новым годом! '+trip+caption+paper+' '+(fork?.wish||'Пусть всегда будет время на ещё одну партию!');
+    return 'С Новым годом! '+trip+caption+paper+(window.iskraLife.found('link')?' Колокольчик из Петербурга.':'')+(window.iskraLife.found('echo')?' Часы второй Искры.':'')+' '+(fork?.wish||'Пусть всегда будет время на ещё одну партию!');
   }
   function paperOrnament(g,shape,x,y,thread=120){
     if(!shape)return;
@@ -6595,6 +6609,20 @@ window.iskraFilm = (() => {
     star(0,60,18);star(-41,55,8);star(41,55,8);g.restore();
     }
     paperOrnament(g,data.bridge?.decoration,1065,141);
+    if(window.iskraLife.found('link')){
+      g.save();g.translate(926,109);g.lineWidth=2;g.strokeStyle='#ffdd83';
+      g.beginPath();g.moveTo(0,-120);g.lineTo(0,-29);g.stroke();g.rotate(-.16);
+      g.fillStyle='#ffedaf';g.beginPath();g.arc(0,27,7,0,Math.PI*2);g.fill();
+      g.fillStyle=gold;g.fill(new Path2D('M-29 23 C-12 8 -27 -22 0 -22 C27 -22 12 8 29 23Z'));
+      g.strokeStyle='#fff5c3';g.lineWidth=5;g.beginPath();g.moveTo(-26,22);g.lineTo(26,22);g.stroke();
+      g.fillStyle='#fc6260';g.fill(new Path2D('M-15 -32L15 -19V-32L-15 -19Z'));g.restore();
+    }
+    if(window.iskraLife.found('echo')){
+      g.save();g.translate(795,84);g.strokeStyle='#9ae2ff';g.lineWidth=2;
+      g.beginPath();g.moveTo(0,-90);g.lineTo(0,-25);g.stroke();g.lineWidth=3;
+      g.beginPath();g.arc(0,0,25,0,Math.PI*2);g.fillStyle='#18294c';g.fill();g.stroke();
+      g.beginPath();g.moveTo(0,-19);g.lineTo(0,0);g.lineTo(-4,-13);g.stroke();g.restore();
+    }
     text(fork?.wish||'Пусть всегда будет время на ещё одну партию!',64,711,36,630,white,1070);
     g.restore();
   }
@@ -10566,6 +10594,10 @@ window.iskraStartLite = function(){
   document.body.append(library);
   const openLibrary=window.iskraMenu(library);
   const stories=$('liteStories'),extras=$('liteExtras'),settings=$('liteSettings');
+  if(window.WebGL2RenderingContext){
+    button('Сквозной созвон',()=>window.iskraFloors.special('link',audio),'',stories);
+    button('Вторая Искра',()=>window.iskraFloors.special('echo',audio),'',stories);
+  }
   if(window.night25)button('Ночная смена',()=>window.night25.open({sound:audio}),'',stories);
   if(window.iskraLena)button('Релиз с Леной',lenaLite,'',stories);
   if(window.iskraSRE)button('Дежурство с Машей',()=>visitMasha(false),'',stories);
@@ -10581,7 +10613,9 @@ window.iskraStartLite = function(){
   },'',extras);
   button('Диско',()=>flashParty.click(),'',extras).id='litePartyStart';
   const resetShift=button('С начала',()=>{
-    if(state.step===8||confirm('Начать короткую смену заново?'))startShort();
+    if(state.step===8||confirm('Начать короткую смену заново?')){
+      window.iskraLife.resetEpisodes();startShort();
+    }
   },'',settings);
   if(window.iskraLiteRoute)button('Вернуться к 3D',()=>window.iskraMode(false),'',settings);
   function startShort(){
@@ -10764,6 +10798,7 @@ window.iskraStartLite = function(){
     playTune();
     if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return}
     window.iskraFilm.show(main,state);
+    if(window.iskraLife.found('link'))ring(2,0,.72);
     [0,375,625,1125].forEach((ms,i)=>later(()=>window.iskraFilm.beat(i),ms));
     skip.hidden=false;skip.onclick=finish;skip.focus({preventScroll:true});
     later(finish,4200);
@@ -10871,9 +10906,9 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
-  if(['#liminal','#poolrooms','#pool','#2359'].includes(location.hash)){
+  if(['#liminal','#poolrooms','#pool','#2359','#echo','#link'].includes(location.hash)){
     intro();
-    const room=location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
+    const room=location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
     window.iskraFloors.special(room,audio);return
   }
   if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
@@ -10895,7 +10930,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-f45978a7870c02.js',bytes:4896818};
+ const engine={url:'./assets/iskra-585ab6421b2c8a.js',bytes:4898296};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
@@ -10965,12 +11000,13 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-59c31d70701bc5.webp',
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-4dd9de0e4ab72f.js',cabin:'./assets/cabin-5457980f11ec54.js',
+   view:'./assets/floor-view-9ad7e671c5b435.js',cabin:'./assets/cabin-5457980f11ec54.js',
    level5:'./assets/tpay-e08a4fc27484b3.js',level4:'./assets/dolyame-7a1866420f142c.js',
    lunch:['./assets/canteen-768dc12271310f.js','./assets/corridor-8eee7981312502.js'],
    crew:'./assets/crew-7e1992d39d63de.js',arcades:'./assets/arcades-de3669870555ed.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-93b67885c973c4.js',
    kadr:'./assets/kadr-8367c515029076.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   echo:'./assets/echo-e00ae6c2003a0b.js',link:'./assets/link-c880ee9f4f5ca3.js',
    aftertime:'./assets/aftertime-251d92ebfe452d.js'
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);

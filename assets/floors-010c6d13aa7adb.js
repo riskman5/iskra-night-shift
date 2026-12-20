@@ -53,10 +53,11 @@ function free(f,x,z){
 }
 // Shortest visible paths around the serving island and desks. Manual movement
 // uses the same obstacles so it can interrupt a walk anywhere along the way.
-function path(f,start,end){
+function path(f,start,end,horns){
   const corners=f===3?[[-2.08,-2.75],[.55,5.15],[.7,14.8],[3.4,-2.75],[-4.92,-6.06],[4.92,-6.06],
     [-4.92,-15.92],[4.92,-15.92]]:[[-2.35,3.8],[2.35,3.8],[-2.35,.2],[2.35,.2],[-2.32,-3.22],[-2.32,-7.72],[-.8,-4.8],[.8,-4.8],[-.8,-6.6],[.8,-6.6],[3.02,-7.55],[3.02,-9.71],[3.02,-12.1],[0,-12.1],[-5.58,-12.12],[5.58,-12.12],[0,-14.67]];
-  return waypoints(start,end,corners,(x,z)=>free(f,x,z));
+  if(horns)corners.push(...horns.corners);
+  return waypoints(start,end,corners,(x,z)=>free(f,x,z)&&!horns?.blocks(x,z));
 }
 function waypoints(start,end,corners,pass){
   const nodes=[start,...corners.map(([x,z])=>({x,z})),end];
@@ -242,6 +243,7 @@ function open(opts={}){
     showLift();callOnArrival=false;
     if(sceneFloor==='cabin'){
       sceneFloor=floor;view?.make(floor);view?.fit();
+      if(view?.horns)stations.horns=view.horns.stop;
       if(floor===5)view?.payments(shift);
       if(floor===4)view?.design?.(project.design,project.launched);
       arrive(names[floor][0]);
@@ -290,7 +292,7 @@ function open(opts={}){
     reply.querySelector('p').textContent=line;
     const list=reply.querySelector('div');list.replaceChildren();
     choices=items.filter(Boolean).map(([label,fn],i)=>{
-      const btn=document.createElement('button');btn.type='button';btn.dataset.key=i+1;
+      const btn=document.createElement('button');btn.type='button';btn.dataset.key=(i+1)%10;
       btn.textContent=label;
       btn.onclick=()=>{if(!closed&&choices[i]===btn){resume();fn()}};
       list.append(btn);return btn;
@@ -306,6 +308,7 @@ function open(opts={}){
     dirty=true;if(ready)update(true);
   }
   function cancel(){
+    if(view?.horns?.phase)return leaveHorns();
     if(liftPhase){resume();waitOutside();update(true);return}
     if(ready&&choices.length)resume();else close()
   }
@@ -351,6 +354,7 @@ function open(opts={}){
     }
   }
   function lift(){
+    if(view?.horns?.phase)leaveHorns();
     if(incident){
       const [to,,label]=stops[incident.step];
       return say('Москва   /   Лифт','Заказ № 317',[[label+' · '+to+' этаж',followIncident],['Вернуться к смене',close],back]);
@@ -427,20 +431,22 @@ function open(opts={}){
   }
   function navigation(){
     if(incident)return lift();
+    if(view?.horns?.phase)leaveHorns();
     const to=(label,k)=>[label,()=>walk(k)];
+    const chair=view?.horns&&!(floor===3&&tray)&&to('Рога в дело','horns');
     if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
       to('Дринкит','drinkit'),['Столовая',toCanteen],
-      fork&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),back
+      fork&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),chair,back
     ]);
     else if(floor===5)say('T-Pay   /   5 этаж','Куда пойдём?',[
       to('Рита · Интернет-магазин','rita'),to('Антон · Кофейня','anton'),
       to('Вера · Сверка платежей','vera'),to('Витрина терминалов','museum'),
-      to('Игра · Пульс касс','pulseGame'),...venueChoices(to),back
+      to('Игра · Пульс касс','pulseGame'),...venueChoices(to),chair,back
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
       to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
       to('Ася · продукт','asya'),to('Мастерская','studio'),
-      to('Игра · Ровный счёт','splitGame'),...venueChoices(to),back
+      to('Игра · Ровный счёт','splitGame'),...venueChoices(to),chair,back
     ]);
   }
   function foodMenu(){
@@ -690,6 +696,10 @@ function open(opts={}){
   }
   function run(){
     if(!here||route||choices.length||nested||!ready)return;
+    if(view?.horns?.phase){
+      stop();view.horns.use(p);update(true);return;
+    }
+    if(here==='horns')return walk('horns');
     if(liftPhase){if(liftPhase==='ready')lift();return}
     if(incident)return investigate();
     const k=here;
@@ -734,6 +744,7 @@ function open(opts={}){
     updateTray();update(true);
   }
   function options(k){
+    if(k==='horns')return ['Прицелиться',''];
     if(k.startsWith('plane'))return [window.iskraLife.found(k)?'Прочитать записку':'Запустить самолётик','photoWing'];
     if(k==='photoWing')return ['Сфотографироваться','bonusGame'];
     if(k==='bonusGame')return [floor===5?'Платёж на ходу':'Разбор по долям','photoWing'];
@@ -780,6 +791,7 @@ function open(opts={}){
       const d=dist(p,point(k));
       if(d<range){range=d;closest=k}
     }
+    if(!closest&&!incident&&!(floor===3&&tray)&&view?.horns?.near(p))return 'horns';
     return closest;
   }
   const toLabel={...payLabel,photoWing:'К фотозоне',bonusGame:'К автомату',vendo:'К перекусу',tray:'К подносам',fork:'К приборам',salad:'К салату',soup:'К супу',pasta:'К пасте',
@@ -798,7 +810,25 @@ function open(opts={}){
       dx:(c.x-p.x)*reach,dz:(c.z-p.z)*reach};
     bump.hidden=true;refresh();
   };
+  function leaveHorns(){
+    stop();view.horns.end(p);
+    delete dlg.dataset.horns;delete dlg.dataset.strike;
+    displayMode();update(true);
+  }
   function update(force=false){
+    const h=view?.horns;
+    if(h?.phase){
+      const rolling=h.phase==='roll',aim=h.phase==='aim';
+      here='horns';dlg.dataset.station=here;
+      el('Place').textContent='Рога в дело';
+      dlg.dataset.horns=h.phase;dlg.dataset.strike=String(h.win);
+      el('Game').hidden=bump.hidden=true;
+      el('Hint').textContent=aim?'A / D · прицел    E · боднуть    Esc · отойти':'';
+      cue.textContent=(aim&&matchMedia('(pointer:coarse)').matches?'Смахни ↔ · ':'')+h.feedback();
+      act.hidden=rolling;act.textContent=aim?'Боднуть кресло':'Ещё раз';
+      go.hidden=false;go.textContent='Отойти';
+      return;
+    }
     bump.hidden=!canBump();
     const k=nearest(),location=p.z< -9&&floor!==3?'Лаунж':floor===5?'T-Pay':floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
     if(k===here&&!force&&el('Place').textContent===location)return;
@@ -838,16 +868,18 @@ function open(opts={}){
   function arrive(k){
     route=null;
     Object.assign(p,point(k),{yaw:stations[k][3],pitch:stations[k][4]||0,facing:stations[k][3],stride:0,shot:k,focus:1,framed:true});
+    if(k==='horns')view.horns.begin(p,sound,reduced);
     if(!view)still(k);
     update(true);refresh();
     if(callOnArrival&&k.startsWith('lift'))lift();
   }
   function walk(k){
     if(!k?.startsWith('lift'))callOnArrival=false;
+    if(k==='horns'&&!view?.horns)return;
     if(!k||!ready)return;
     stop();goal=k;
     if(reduced||!view||dist(p,point(k))<.1)return arrive(k);
-    route=path(floor,p,point(k));
+    route=path(floor,p,point(k),view.horns);
     if(!route)return arrive(k);
     update(true);
   }
@@ -920,11 +952,12 @@ function open(opts={}){
     if(closed||!view)return;
     // Keep the active reply, wallet, order and elevator. If the driver
     // dropped a frame mid-walk, finish that trip in the stills viewer.
+    if(view.horns?.phase)leaveHorns();
     const destination=route?goal:here;
     const renderer=view;
     view=null;stop();displayMode();
     if(ride)finishTrip();
-    else if(destination&&!['photoWing','bonusGame','vendo'].includes(destination))arrive(destination);
+    else if(destination&&!['photoWing','bonusGame','vendo','horns'].includes(destination))arrive(destination);
     else arrive(names[floor][0]);
     renderer.dispose(true);
   }
@@ -935,6 +968,7 @@ function open(opts={}){
       floor=n;
       if(view)try{
         view.make(floor);
+        if(view.horns)stations.horns=view.horns.stop;
         if(n===5)view.payments(shift);
         if(n===4)view.design?.(project.design,project.launched);
       }catch(err){
@@ -976,12 +1010,18 @@ function open(opts={}){
       }
       return;
     }
+    if((code==='KeyF'||code.startsWith('Shift'))&&!choices.length&&here==='horns'&&!route){
+      e.preventDefault();e.stopImmediatePropagation();
+      if(!e.repeat&&!act.hidden)act.click();
+      return;
+    }
     if((code==='KeyF'||code.startsWith('Shift'))&&!choices.length&&!bump.hidden){
       e.preventDefault();e.stopImmediatePropagation();
       if(!e.repeat)bump.click();
       return;
     }
-    const digit=Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
+    const digit=/^(?:Digit|Numpad)0$/.test(code)&&choices.length===10?10:
+      Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
     if(!input.has(code)&&!digit&&!['Escape','Enter','Space','KeyE','KeyJ','KeyL'].includes(code))return;
     e.stopImmediatePropagation();
     if((code==='Enter'||code==='Space')&&e.target.closest('button')&&!e.repeat)return;
@@ -1002,6 +1042,16 @@ function open(opts={}){
     if(liftPhase){
       if(liftPhase==='ready'&&['KeyE','Enter','Space','KeyL','Digit1'].includes(code))lift();
       if(liftPhase==='ready'&&input.has(code)){waitOutside();keys.add(code);update(true)}
+      return;
+    }
+    if(view?.horns?.phase){
+      if(code==='KeyJ')return navigation();
+      if(code==='KeyL')return lift();
+      if(digit===2)return leaveHorns();
+      if(code==='KeyE'||code==='Enter'||code==='Space'||digit===1){if(!act.hidden)act.click();return}
+      if(['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(code)){
+        keys.add(code);view.horns.turn(p,code==='KeyA'||code==='ArrowLeft'?-.037:.037);refresh();
+      }
       return;
     }
     if(code==='KeyJ')navigation();
@@ -1043,6 +1093,10 @@ function open(opts={}){
   };
   canvas.onpointermove=e=>{
     if(!look||look.id!==e.pointerId)return;
+    if(view?.horns?.phase){
+      view.horns.turn(p,(e.clientX-look.x)*1.12/Math.min(canvas.clientWidth,720));
+      look.x=e.clientX;refresh();return;
+    }
     p.framed=false;
     p.yaw-=(e.clientX-look.x)*.006;p.pitch=clamp(p.pitch-(e.clientY-look.y)*.005,-.65,.20);
     look.x=e.clientX;look.y=e.clientY;refresh();
@@ -1071,8 +1125,8 @@ function open(opts={}){
       const delta=dt*3.65*(window.iskraLife?.pace(dt)??1)*(performance.now()<speedUntil?1.3:1)/Math.max(1,Math.hypot(forward,side));
       const x=p.x+(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*side)*delta;
       const z=p.z+(-Math.cos(p.yaw)*forward+Math.sin(p.yaw)*side)*delta;
-      if(free(floor,x,p.z))p.x=x;
-      if(free(floor,p.x,z))p.z=z;
+      if(free(floor,x,p.z)&&!view.horns?.blocks(x,p.z))p.x=x;
+      if(free(floor,p.x,z)&&!view.horns?.blocks(p.x,z))p.z=z;
       refresh();
     }
     const dx=p.x-prevX,dz=p.z-prevZ,moved=Math.hypot(dx,dz);
@@ -1137,7 +1191,12 @@ function open(opts={}){
       if(p.tumble.age>=1.2)p.tumble=null;
       refresh();
     }
-    if(!choices.length&&!liftPhase)move(dt);
+    const h=view.horns;
+    if(h?.phase){
+      const axis=axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+      if(h.tick(p,dt,axis))refresh();
+      if(dlg.dataset.horns!==h.phase||dlg.dataset.strike!==String(h.win))update(true);
+    }else if(!choices.length&&!liftPhase)move(dt);
     if(dirty||(!reduced&&now-painted>85)){
       dirty=false;painted=now;view.render(p,reduced?0:now/1000);
     }
@@ -1152,8 +1211,16 @@ function open(opts={}){
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready&&!liftPhase)navigation()};
   el('Lift').onclick=()=>{if(ready&&!choices.length&&!nested)lift()};
   el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
-  go.onclick=()=>{if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
+  go.onclick=()=>{if(view?.horns?.phase)leaveHorns();else if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
   act.onclick=run;
+  // Chromium can suppress the first click after a quick swipe. Keep a tap
+  // responsive even when it follows the aiming gesture in the same frame.
+  for(const button of [act,go])button.addEventListener('touchend',e=>{
+    if(!view?.horns?.phase||!e.cancelable)return;
+    const t=e.changedTouches[0];
+    e.preventDefault();
+    if(document.elementFromPoint(t.clientX,t.clientY)===button)button.click();
+  },{passive:false});
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};
   window.addEventListener('keydown',down,true);
   window.addEventListener('keyup',up,true);
@@ -1195,7 +1262,7 @@ async function special(name,sound=true,skin=0,after){
   const files=window.iskraFloorFiles;
   active=true;
   const loading=document.createElement('dialog');
-  const label=name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
+  const label=name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
   document.body.append(loading);loading.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -1227,7 +1294,7 @@ async function special(name,sound=true,skin=0,after){
       if(closed)return;
       if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
       loading.close();
-      const episode={pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
+      const episode={echo:window.iskraEcho,link:window.iskraLink,pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
       episode[name].open({
         done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
       });

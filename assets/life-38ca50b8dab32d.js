@@ -35,7 +35,9 @@ async function award(auto=false){
     window.iskraAward(window.iskraInteriorKit.T,auto);
   }catch(e){console.warn('Награда',e)}
 }
-window.iskraLife={found:id=>earned.has(id),attach(h){api=h},snack:()=>api?.snack(),pace:dt=>api?.pace(dt)??1,
+window.iskraLife={found:id=>earned.has(id),
+  resetEpisodes(){for(const k of ['iskra.echo.1','iskra.link.1'])try{localStorage.removeItem(k)}catch{}},
+  attach(h){api=h},snack:()=>api?.snack(),pace:dt=>api?.pace(dt)??1,
   returnOffice:()=>api?.returnOffice(),energy,refresh,award};
 window.iskraMilestone=milestone;
 // A modal owns the keyboard even when it opens above a phone or the route planner.
@@ -208,6 +210,11 @@ function atlas(){
       const events=filter==='all'?[...tasks,...secrets].filter(a=>a[1]===site):filter==='tasks'?tasks:secrets;
       const [,,name,dest]=sites[site];
       if(filter==='all')html+='<article><small>'+(north(site)?'Петербург':'Москва')+'</small><h3>'+name+'</h3>'+route(dest,'Перейти')+'</article>';
+      if(filter==='all'&&site==='office'){
+        for(const [id,title,hint] of [['link','Сквозной созвон','Верни снежок в Петербург через экран переговорной.'],['echo','Вторая Искра','Поднимись к часам и сыграй вместе со своим отражением.']]){
+          html+='<article class="'+(earned.has(id)?'aDone':'')+'"><small>'+(earned.has(id)?'✓ На открытке':'Дополнительная история')+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+route(id+'Start','Начать')+'</article>';
+        }
+      }
       html+=events.map(([id,loc,title,hint,go])=>'<article class="'+(t.done(id)?'aDone':'')+'"><small>'+(t.done(id)?'✓ Выполнено':secrets.some(a=>a[0]===id)?'✧ Находка':'◇ По желанию')+' · '+sites[loc][2]+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+
         (go||filter!=='all'?route(go||sites[loc][3],'Перейти',loc):'')+'</article>').join('');
     }

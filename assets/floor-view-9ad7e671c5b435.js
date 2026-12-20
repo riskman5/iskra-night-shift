@@ -8,7 +8,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   renderer.shadowMap.type=1;
   const camera=new T.PerspectiveCamera(64,1,.035,180);
   const logo=new Image();
-  let dispenser,doorPose,district;
+  let dispenser,doorPose,district,horns;
   logo.src=files.logo;
   let board, meal, kiosks, cabin, cup;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
@@ -125,7 +125,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   }
   function release(){
     version++;
-    dispenser?.dispose();dispenser=doorPose=district=null;
+    dispenser?.dispose();dispenser=doorPose=district=horns=null;
     if(!scene)return;
     // Rig materials are shared with the main campaign renderer.
     scene.remove(hero);
@@ -521,6 +521,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         }
       }
       if(floor===4||floor===5)paperPlane(floor===4?-1:1);
+      horns=window.iskraHorns?.(a,floor);
       limits=barriers[floor===5?4:floor];
     }
     contact=shadow(0,0,0,.43,.76,.51);
@@ -546,7 +547,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   }
   function render(p,t){
     if(!scene)return;
-    follow(p,t);
+    if(horns?.phase){
+      placeActor(p,t);
+      horns.look(camera,hero);
+      previous=-1;
+    }else follow(p,t);
     if(note){
       if(p.paperFlight!=null)flight(p.paperFlight);
       else{
@@ -577,6 +582,6 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     try{return canvas.toDataURL('image/jpeg',.9)}
     finally{renderer.setPixelRatio(prev);fit();render(p,0)}
   }
-  return {make,fit,render,ride,dispose,photo,doors:t=>doorPose?.(t),
+  return {make,fit,render,ride,dispose,photo,get horns(){return horns},doors:t=>doorPose?.(t),
     vend:opts=>dispenser.open({...opts,renderer}),get colleague(){return colleague},payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
 };

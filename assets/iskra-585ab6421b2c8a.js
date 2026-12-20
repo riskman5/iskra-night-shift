@@ -63651,7 +63651,7 @@ pierPos=position;`,
         x("audio").setAttribute("aria-label", tl ? "Выключить звук" : "Включить звук");
     }
     Rm();
-    function yy() {
+    async function yy() {
       let i = new H5({ canvas: Zm, alpha: !1, antialias: !1, powerPreference: "high-performance" }),
         e = new L0(),
         t = new d0(59, 1, 0.052, 140);
@@ -64195,6 +64195,7 @@ const journey = (() => {
   }
   function restart(){
     if(!window.confirm("Начать смену заново с утра в Москве? Сюжетный прогресс заменится. Награды и рекорды останутся."))return;
+    window.iskraLife.resetEpisodes();
     start(true);
   }
   return {restore,front,leave,roam,start,arriveFloor,recorded,afterRecord,starLit,chooseReturn,depart,land,allow,terminal,board,toNorth,afterCall,beginGame,closeGame,
@@ -65112,7 +65113,10 @@ const journey = (() => {
         let [z, Re, ve, Ve] = Ga[Ae][Ge];
         const memory25=Ae===4&&z==='relay'&&window.night25?.info(journey.night);
         if(memory25){ve=memory25.name;Ve=memory25.line}
-        if(z==="spark" && journey.table>=0)window.iskraFilm?.show(x("movie"),journey);
+        if(z==="spark" && journey.table>=0){
+          window.iskraFilm?.show(x("movie"),journey);
+          if(window.iskraLife.found("link"))Yt("gold");
+        }
         else if(z!=="relay")window.iskraFilm?.hide();
         if (z === "report" && sharedTest) Ve = "Тест закончили вдвоём! Павел, а почему у нас в офисе ёлка до сих пор тёмная?";
         if (
@@ -65122,6 +65126,7 @@ const journey = (() => {
           (x("actor").textContent = ve),
           (x("words").textContent = z === "team"
             ? (we.incident===6?"Маша с какао, а ты с новым пропуском! Срок действия — навсегда. С Новым годом, Искра!":"Помнишь свой пропуск до полуночи? Новый — без срока действия. С Новым годом, Искра!")
+            : z==="spark" && journey.table>=0 && window.iskraLife.found("link") ? "Узнаёшь этот звон? Из той самой переговорной. Петербург, мы вас слышим!"
             : z==="spark" && journey.table>=0 ? "А вот и наш привет из Петербурга! Теннис, " + nm[journey.table].toLowerCase() + " и четыре знакомые ноты…" : Ve),
           (zm.hidden = Ae !== 0 || z !== "monitor"),
           (x("goOn").textContent =
@@ -75037,6 +75042,8 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
         }
       });
       x("poolMap").onclick=()=>window.iskraFloors.special("pool",tl,Sl);
+      x("linkStart").onclick=()=>window.iskraFloors.special("link",tl,Sl);
+      x("echoStart").onclick=()=>window.iskraFloors.special("echo",tl,Sl);
       x("eStrange").onclick=()=>{
         if(p==="cabin"&&!Al&&zl==="select"&&!no)window.iskraFloors.special("liminal",tl,Sl,()=>IZ());
       };
@@ -76614,6 +76621,7 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
             B ? ((Mu = !0), mt(), (Mu = !1)) : (be("home"), x("play").focus({ preventScroll: !0 }));
         }
       }
+      x("openingLink").onclick=()=>{gZ(false);x("linkStart").click()};
       (x("beginShift").onclick = () => gZ(!0)),
         (x("openingExit").onclick = () => gZ(!1)),
         (x("openingHold").onclick = qu),
@@ -76943,11 +76951,27 @@ if(ws(),i==="leave"){I3();return}S0?i==="resume"?S0==="pause"?Wl():C3():i==="ret
       }
       journey.restore();window.iskraLife.refresh();x("newShift").onclick=journey.restart;
       drawModeButtons();
-      window.addEventListener("resize", Qi),
-        lt(!0),
-        Qi(),
-        f0(0),
-        (x("loading").hidden = !0),
+      window.addEventListener("resize", Qi);
+      lt(!0);Qi();
+      // Queue the office and the three skinned materials used at the lift.
+      // Use the same linear target and wind variants as the first real frame.
+      if(!["#lena","#gym","#gym-msk","#pavel"].includes(location.hash)&&i.compileAsync&&i.extensions.has("KHR_parallel_shader_compile")){
+        tR(e,le);
+        const previous=i.getRenderTarget();
+        let pending,timeout;
+        try{
+          i.setRenderTarget(F$);
+          const staff=new Uc(new yt(),[w5,mashaMaterial,i3]);
+          pending=Promise.all([i.compileAsync(e,t),i.compileAsync(staff,t,e)]);
+        }catch{/* An unavailable warmup must not prevent drawing the office. */}
+        finally{i.setRenderTarget(previous)}
+        if(pending)try{
+          await Promise.race([pending,new Promise(resolve=>{timeout=setTimeout(resolve,5000)})]);
+        }catch{/* Fall back to the normal synchronous first draw. */}
+        finally{clearTimeout(timeout)}
+      }
+      f0(0);
+      (x("loading").hidden = !0),
         location.hash==="#lena" ? openLena() : ["#gym","#gym-msk","#pavel"].includes(location.hash) ? gymQuest.open(location.hash!=="#gym") : !(window.iskraDuel?.active||window.night25?.active) && !window.iskraDuel?.invited && !ku && we.at === -1 && !we.passed && mB(),
         requestAnimationFrame((B) => {
           (Ie = B), fg(B);
