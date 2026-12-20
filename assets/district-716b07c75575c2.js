@@ -86,6 +86,10 @@ window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
   }
   function street(x,z,across){
     g.save();g.translate(x,z);if(across)g.rotate(Math.PI/2);
+    if(high){
+      const main=!across&&Math.abs(x)===roadX, end=across?sideRoad:45.5;
+      g.beginPath();g.rect(-4,main?north:-end,8,main?south-north:2*end);g.clip();
+    }
     fill('#475674',-3.1,-54,6.2,108);
     fill('#b4c6df',-2.25,-54,4.5,108);
     fill('#293548',-2.1,-54,4.2,108);
@@ -99,13 +103,17 @@ window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
     for(let i=-26;i<=26;i++)fill('#e6dabb',-.035,i*2,.07,.87);
     g.restore();
   }
-  for(const s of sides){street(roadX*s,0,false);street(s*28,0,false)}
+  // From the 17th floor the side road used to run under the nearest
+  // buildings. Keep two clear lanes and end the links before the next row.
+  const sideRoad=high?29.9:28;
+  for(const s of sides){street(roadX*s,0,false);street(s*sideRoad,0,false)}
   for(const z of streets)street(0,z,true);
   for(const z of streets)for(const s of sides){
     const x=s*roadX;
+    if(high)fill('#2b354b',s*sideRoad-2.1,z-2.1,4.2,4.2);
     fill('#2b354b',x-2.1,z-2.1,4.2,4.2);
     for(const t of sides)for(let i=-4;i<=4;i++){
-      fill('#afb9c5',x+i*.42-.11,z+t*2.85-.48,.22,.96);
+      if(!high||z*t<0)fill('#afb9c5',x+i*.42-.11,z+t*2.85-.48,.22,.96);
       fill('#afb9c5',x+t*2.85-.48,z+i*.42-.11,.96,.22);
     }
   }
@@ -146,7 +154,7 @@ window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
     }
     // Side streets, paths and benches fill the gaps between blocks.
     for(const s of sides){
-      const z=0,x=(roadX+7.82)*s;
+      const z=0,x=(roadX+(high?7.2:7.82))*s;
       fill('#475f83',x-3.43,z-1.6,6.86,3.2);
       fill('#9cacc6',x-3.32,z-1.46,6.64,2.92);
       for(let i=0;i<3;i++){
@@ -268,19 +276,19 @@ window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
       const z=k*8;
       if(river&&z<north)continue;
       if(!garden&&Math.abs(z)<17&&k!==0&&!(high&&z>12))
-        tower(s*(roadX+7.82+rand()),z,4.72+rand(),5.3,height(high?5:2),0);
+        tower(s*(roadX+(high?6.85+.5*rand():7.82+rand())),z,high?4.4+.86*rand():4.72+rand(),5.3,height(high?5:2),0);
       if(garden&&Math.abs(k)<4&&k!==0)tower(s*20,z,5,5.3,height(2),0);
-      tower(s*(34+rand()*3),z,6.1,5.7,height(k%3===0?(high?5:2):(high?10:4)),1);
+      tower(s*((high?35.4:34)+rand()*3),z,6.1,5.7,height(k%3===0?(high?5:2):(high?10:4)),1);
     }
     for(let k=-3;k<=3;k++){
       const x=k*8;
       const front=s<0?(river?-44:north-8):south+8;
       if(k%2||river) tower(x,front+(rand()-.5)*1.6,5.6+rand(),4.9,height(high?6:2),0);
-      if(!(river&&s<0))tower(x+1.3,front+s*8.6,6.3,5.8,height(k%2?(high?11:5):(high?5:2)),1);
+      if(!(river&&s<0))tower(x+(high ? .12 : 1.3),front+s*(high&&s<0?6.4:8.6),6.3,5.8,height(k%2?(high?11:5):(high?5:2)),1);
     }
     for(let k=-6;k<=6;k++){
       const h=height((high?9:river?3:4)+(k%3===1?6:1));
-      tower(k*7.7,s*(49+rand()*2),5.2+rand(),4.8,h,2);
+      tower(k*7.7,s*((high&&s<0?50:49)+rand()*2),5.2+rand(),4.8,h,2);
       if(Math.abs(k)<6&&(!river||k>=-2))tower(s*(46+rand()*2),k*7.7,5.4,5.2,height((high?10:4)+(k%2?5:0)),2);
     }
   }

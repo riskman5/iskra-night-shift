@@ -29,6 +29,21 @@ function sample(stops,distance){
   }
   return stops.at(-1).x;
 }
+// The return leg from the left rail crosses the foot switch. Find the
+// nearest point on that segment so a slow frame can't skip the contact.
+function switchContact(path){
+  if(path.length!==3||path[1].x>0)return 0;
+  const a=path[1],b=path[2],dx=b.x-a.x,dz=b.z-a.z;
+  const u=clamp(((hintPoint.x-a.x)*dx+(hintPoint.z-a.z)*dz)/(dx*dx+dz*dz),0,1);
+  const x=a.x+dx*u,z=a.z+dz*u;
+  return hypot(x-hintPoint.x,z-hintPoint.z)<.52?start-z:0;
+}
+function ballHeight(d,contact){
+  const high=.204+.27*abs(sin(d*.77))+.37*sin(PI*d/(start-end));
+  if(!contact)return high;
+  const weight=max(0,1-abs(d-contact)/1.34);
+  return high+(.342-high)*weight*weight;
+}
 const markup=`<style>
 #linkCall{--h:#ffde72;--s:0 2px 6px #090e24,0 1px 12px #0e113cbd;border:none;position:fixed;inset:0;margin:0;max-width:none;max-height:none;width:100%;height:100%;background:#11132a;color:#fff;padding:0;overflow:hidden;font:500 clamp(15px,1.3vw,19px)/1.24 system-ui,sans-serif;touch-action:none;user-select:none;outline:0}
 #linkCall *,#linkCall *::before{box-sizing:border-box}
@@ -460,7 +475,9 @@ function open({done,skin=0,sound=false,reduce=false}){
   const p={x:0,z:4.69,heading:PI,speed:0},at=new T.Vector3(),eye=new T.Vector3();
   const axis={x:0,y:0};
   const trained=safe(()=>!!JSON.parse(localStorage.getItem('iskra.canteen.v1'))?.gymMedal,false);
-  let round=safe(()=>[1,2].includes(+localStorage.getItem(save))?+localStorage.getItem(save):0,0);
+  const progress=safe(()=>Number(localStorage.getItem(save)),0);
+  let round=progress===3?2:[1,2].includes(progress)?progress:0;
+  let shortcut=progress===3,contact=0,photographed=false,shutter=false;
   let mode='intro',age=0,time=0,slope=0,stops,throwSlope=0,misses=0,sideHold=0,held=0;
   let iris=0,opened=false,door=0,leading=false,drag=null,stick=null,tap=null;
   let burstAge=8,pulse=0,burstX=0,burstZ=0,missAt=0,blocked=false,hitRail=false,won=false;
@@ -474,10 +491,11 @@ function open({done,skin=0,sound=false,reduce=false}){
   }};
   const setStage=(n)=>{
     round=n;dialog.dataset.round=String(round);
-    safe(()=>n===0?localStorage.removeItem(save):localStorage.setItem(save,String(n)));
+    if(n===0){shortcut=false;photographed=false}
+    safe(()=>n===0?localStorage.removeItem(save):localStorage.setItem(save,shortcut&&n===2?'3':String(n)));
     w.gongs.forEach(({post},i)=>post.visible=i===n);
     w.banks.forEach(b=>b.visible=n===1);w.blocker.visible=n===1;
-    w.door.visible=w.pad.visible=n===2;
+    w.door.visible=n===2;w.pad.visible=n>=1;
     w.hitLight.position.set(targets[n],1,n===2?-5.62:-3.24);
     heading(['Верни снежок','Обойди подарок','Шагни в экран'][n]);
     misses=0;slope=0;
@@ -500,9 +518,10 @@ function open({done,skin=0,sound=false,reduce=false}){
       w.ball.position.set(0,.202,start);
     }
     if(m==='walk'){
-      opened=trained;door=0;w.leaves.forEach((f,i)=>f.position.x=(i?1:-1)*1.49);
+      opened=trained||shortcut;door=0;w.leaves.forEach((f,i)=>f.position.x=(i?1:-1)*1.49);
       w.screen.visible=false;w.pad.visible=!trained;
-      if(trained)text('Павел · Теперь я страхую. Иди к колоколу!');
+      if(shortcut){w.pad.scale.setScalar(1);w.pad.position.y=-.088;text('Снежок нажал на педаль! Проход открыт')}
+      else if(trained)text('Павел · Теперь я страхую. Иди к колоколу!');
       else text(touch?'Иди стиком или коснись пола':'WASD · Иди в Петербург прямо через экран');
       action('К цели','F');
     }
@@ -530,7 +549,13 @@ function open({done,skin=0,sound=false,reduce=false}){
     hud.hidden=true;overlay.hidden=false;
     $('.lcShadow small').textContent=win?'Москва ↔ Петербург':'Сквозной созвон';
     $('.lcShadow h2').textContent=win?'Слышно в обоих городах':'Пауза';
-    $('.lcShadow p').textContent=win?'Колокольчик попал в праздничную открытку. В Москве услышат твой звон в полночь.':'Можно вернуться позже. Пройденные этапы сохраняются на этом устройстве.';
+    $('.lcShadow p').textContent=win?('Колокольчик попал на открытку. '+(photographed?'Посмотри свой рикошет в Т-Кадре.':shortcut?'Ты открыл ворота одним ударом!':'А если попасть в педаль от левого борта?')):
+      !round?'Продолжи бросок или выйди в меню.':
+      safe(()=>{
+        const value=Number(localStorage.getItem(save));
+        return value===(round===2&&shortcut?3:round);
+      },false)?'Можно вернуться позже. Пройденные этапы сохраняются на этом устройстве.':
+      'Браузер не сохранил этот этап. Если выйдешь, его придётся пройти снова.';
     buttons[0].textContent=win?'Ещё раз':'Продолжить';buttons[1].textContent='Выйти';
     buttons[0].focus({preventScroll:true});
   }
@@ -554,7 +579,35 @@ function open({done,skin=0,sound=false,reduce=false}){
     throwSlope=slope;stops=pathFor(slope);
     blocked=round===1&&abs(sample(stops,start+.61))<1.38;
     hitRail=false;missAt=blocked?start-.08:start-end;
+    contact=round===1&&!blocked?switchContact(stops):0;
+    if(round===1)w.pad.position.y=0;
     change('throw');audio.play(235,.13,.24,0,.26);text('');
+  }
+  // Photograph the first frame of the successful impact, after rendering it.
+  // Store one frame and its 3D path in image coordinates, separate from the six posts.
+  function captureShot(){
+    const left=!!contact,error=Math.round(100*abs(sample(stops,start-end)-targets[1]));
+    const key='iskra.link.reel.1';
+    const old=safe(()=>JSON.parse(localStorage.getItem(key)));
+    const grade=(left?100:0)-error;
+    if(old&&old.v===1&&Number.isFinite(old.grade)&&old.grade>=grade&&old.img?.startsWith('data:image/jpeg;base64,')&&old.trail?.length===57)return;
+    const c=document.createElement('canvas'),g=c.getContext('2d');
+    const height=min(canvas.height,Math.round(canvas.width*1.1));
+    const top=clamp(Math.round(.556*canvas.height-height*.5),0,canvas.height-height);
+    const scale=min(1,768/max(canvas.width,height));
+    c.width=Math.round(canvas.width*scale);c.height=Math.round(height*scale);
+    g.drawImage(canvas,0,top,canvas.width,height,0,0,c.width,c.height);
+    const point=new T.Vector3(),trail=[];
+    for(let i=0;i<=56;i++){
+      const d=(start-end)*i/56;
+      point.set(sample(stops,d),ballHeight(d,contact),start-d).project(camera);
+      trail.push([Math.round(5000*(1+point.x)),Math.round((5000*(1-point.y)*canvas.height-10000*top)/height)]);
+    }
+    const img=c.toDataURL('image/jpeg',.84);
+    if(img.length<1000||img.length>210000)return;
+    const data={v:1,grade,left,error,trail,img,at:Date.now()};
+    localStorage.setItem(key,JSON.stringify(data));
+    photographed=true;
   }
   function guide(){
     const a=pathFor(slope),limit=round===1&&abs(sample(a,start+.61))<1.38?start-.11:start-end;
@@ -567,6 +620,12 @@ function open({done,skin=0,sound=false,reduce=false}){
     w.guides.instanceMatrix.needsUpdate=true;
     w.cursor.position.set(sample(a,limit),.46,start-limit+.105);
     w.flare.position.copy(w.cursor.position);
+    if(round===1){
+      const cross=limit===start-end&&switchContact(a);
+      w.pad.scale.setScalar(cross&&!reduce?1.09+.055*sin(7*time):1);
+      if(cross)text('Левый борт · Попробуй нажать на педаль снежком');
+      else if(tip.textContent.startsWith('Левый борт'))text(helper());
+    }
     w.cursor.scale.setScalar(reduce?1:1+.07*sin(time*4));
   }
   function walk(dt){
@@ -603,7 +662,7 @@ function open({done,skin=0,sound=false,reduce=false}){
       heading('Последний звонок');text('Ударь в колокол рогами');action('Позвонить');
     }else{
       heading(p.z>0?'Шагни в экран':opened?'Иди к колоколу':'Открой ворота');
-      if(!trained||age>4){
+      if((!trained&&!shortcut)||age>4){
         if(p.z<=0)text(opened?'Теперь к колоколу за воротами':'Встань на золотую педаль слева');
         else text(touch?'Иди стиком или коснись пола':'WASD · Иди в Петербург прямо через экран');
       }
@@ -632,13 +691,20 @@ function open({done,skin=0,sound=false,reduce=false}){
       if(stops.length>2&&z<=stops[1].z&&!hitRail){
         hitRail=true;audio.play(970,.12,.17);burst(stops[1].x,stops[1].z);
       }
-      ball.position.set(x,.204+.27*abs(sin(dist*.77))+.37*sin(PI*dist/(start-end)),z);
+      if(contact&&start-ball.position.z<contact&&dist>=contact){
+        w.pad.position.y=-.088;w.pad.scale.setScalar(1);
+        audio.play(670,.085,.29);audio.play(980,.058,.24,.08);
+        burst(sample(stops,contact),start-contact);
+      }
+      ball.position.set(x,ballHeight(dist,contact),z);
       if(dist>=missAt){
         burst(x,z);
         if(!blocked&&abs(x-targets[round])<.57){
-          change('strike');audio.chime(round);text(round?'Петербург · Дверь открыта. Проходи!':'Петербург · Слышим! Теперь от борта.');
+          if(round===1){shortcut=!!contact;shutter=true}
+          change('strike');audio.chime(round);
+          text(shortcut?'Педаль и колокол одним ударом!':round?'Петербург · Дверь открыта. Проходи!':'Петербург · Слышим! Теперь от борта.');
         }else{
-          misses++;change('miss');audio.play(154,.14,.26,0,.34);
+          w.pad.position.y=0;w.pad.scale.setScalar(1);misses++;change('miss');audio.play(154,.14,.26,0,.34);
           const hint=round===0?'Наведи кольцо на золотой край колокола':
             (blocked?'Целься в синий борт справа':'Посмотри, куда уходит линия после отскока');
           text(hint);
@@ -828,6 +894,7 @@ function open({done,skin=0,sound=false,reduce=false}){
     const dt=last?min(.06,(now-last)/1000):0;last=now;
     if(paused||document.hidden)return;
     physics(dt);view(dt);renderer.render(scene,camera);
+    if(shutter){shutter=false;safe(captureShot)}
   }
   try{
     document.body.append(dialog);dialog.showModal();dialog.focus({preventScroll:true});

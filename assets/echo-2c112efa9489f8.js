@@ -922,13 +922,18 @@ function open({done,skin=0,sound=true,reduce=false}){
   on(window,'keydown',e=>{
     if(e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
     e.stopImmediatePropagation();
-    if(e.code==='Enter'&&e.target?.tagName==='BUTTON')return;
+    if((e.key==='Enter'||e.code==='Space')&&e.target?.tagName==='BUTTON'){
+      if(e.repeat)e.preventDefault();
+      return;
+    }
     e.preventDefault();if(e.repeat)return;
     audio.enable();
     if(e.code==='Escape')close();
     else if(e.code==='KeyR')rewind();
     else if(['KeyE','Enter','Space'].includes(e.code))use();
-    else if(/^Key[WASD]$|^Arrow/.test(e.code)){waypoint=approach=null;held.add(e.code)}
+    else if(/^Key[WASD]$|^Arrow/.test(e.code)){
+      root.focus({preventScroll:true});waypoint=approach=null;held.add(e.code);
+    }
   });
   on(window,'keyup',e=>{e.stopImmediatePropagation();held.delete(e.code)});
   on(window,'blur',e=>{if(e.target===window)stop()});
@@ -938,6 +943,7 @@ function open({done,skin=0,sound=true,reduce=false}){
   on(root,'pointerdown',audio.enable);on(root,'contextmenu',e=>e.preventDefault());
   on(canvas,'pointerdown',e=>{
     if(e.button||drag!==null)return;
+    root.focus({preventScroll:true});
     drag=e.pointerId;canvas.setPointerCapture(drag);destination(e);
   });
   on(canvas,'pointermove',e=>{if(e.pointerId===drag)destination(e)});

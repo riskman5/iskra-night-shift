@@ -93,7 +93,7 @@ window.iskraAfterhours=(()=>{
       main.focus({preventScroll:true});
     }
     function finish(ok,text){
-      if(ok)window.iskraMilestone?.(runner?'runner':'throw');
+      if(ok&&runner)window.iskraMilestone?.('runner');
       show(ok?'win':'loss',ok?(runner?'Платёж прошёл!':'Всё по долям!'):(runner?'Новый забег?':'Ещё попытка?'),text,'Сыграть ещё');
     }
     function begin(){
@@ -314,7 +314,11 @@ window.iskraAfterhours=(()=>{
       function shatter(a){
         if(a.dead)return;
         a.dead=true;
-        if(a.kind==='tile'){hits++;report();if(hits===4)delay=.56}
+        if(a.kind==='tile'){
+          hits++;report();
+          // At 4/4 the shot is won, even if the player leaves during the falling pieces.
+          if(hits===4){delay=.56;window.iskraMilestone?.('throw')}
+        }
         pop(X(a.x),Y(a.y),a.kind==='tile'?'#5595ff':'#ffb461',18);
         pop(X(a.x),Y(a.y),white,6);
       }

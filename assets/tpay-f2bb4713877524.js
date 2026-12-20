@@ -103,6 +103,10 @@ window.iskraTPay = function(a) {
   floor.restore();
   // Keep the tiles small enough for close, near-plane clipping on mobile.
   const terrazzo=new T.Mesh(new T.PlaneGeometry(16.76,17.64,16,16),material(floor));
+  // Only extend the last row of tiles to the partition, keeping the
+  // payment lines and central shield aligned with the two counters.
+  const edge=terrazzo.geometry.attributes.position;
+  for(let i=0;i<edge.count;i++)if(edge.getY(i)>8.8)edge.setY(i,9.02);
   terrazzo.rotation.x=-pi/2;scene.add(terrazzo);
   box(0,4.35,0,17,.15,18,onyx);
   for(let i=-16;i<=16;i++)box(.5*i,4.21,0,.048,.12,17.45,slate);
@@ -302,7 +306,7 @@ window.iskraTPay = function(a) {
   sign(-3.21,1.89,8.422,2.49,.337,'Эквайринг','#fff3dc','transparent',pi);
 
   // The teller stands against the gap between the two transaction tracks.
-  const boardStart=scene.children.length;
+  const boardStart=scene.children.length,shelves=[];
   const panel=sheet(1536,648);
   rounded(0,2.074,-8.21,6.43,2.81,.26,slate,.123);
   rounded(0,2.074,-8.074,6.316,2.71,.05,brass,.037);
@@ -311,19 +315,21 @@ window.iskraTPay = function(a) {
   for(const s of [-1,1]){
     for(let i=0;i<10;i++){
       const x=s*(3.28+.085*i),bottom=.426+.12*i;
-      box(x,2.09,-8.23,.049,4.1,.145,oak);
+      box(x,2.05,-8.23,.049,4.1,.145,oak);
       box(x,2.13,-8.147,.016,4.08-2*bottom,.024,i%3?filament:yellow);
     }
     // Small lantern shelves fixed to the slats, clear of the walkway.
     const x=3.69*s;
-    rounded(x,1.498,-7.956,.949,.082,.391,onyx,.032);
+    shelves.push(rounded(x,1.498,-7.956,.949,.082,.391,onyx,.032));
     box(x,1.492,-7.757,.875,.024,.016,filament);
-    firTree(x,1.539,-7.947,.912);
     gift(x+s*.318,1.54,-7.863,.194,0xb52532);
     gift(x-s*.302,1.54,-7.887,.159,0xe69f39);
     box(s*1.87,.372,-8.21,.13,.75,.212,onyx);
   }
   a.compress(boardStart);
+  // Needles and lights are batched later in world space. Build the whole
+  // tree on its final shelf, including the pot and trunk.
+  for(const shelf of shelves)firTree(shelf.position.x,1.539,-7.947,.60);
   function board(state){
     const g=panel,W=g.canvas.width,H=g.canvas.height;
     const bg=g.createLinearGradient(0,0,W,H);

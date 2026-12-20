@@ -41,6 +41,11 @@ window.iskraKadr=(()=>{
 #kadr h2{margin:0 0 6px;font-size:21px;font-weight:650;letter-spacing:-.04em}
 #kadr p{margin:5px 0 8px;overflow-wrap:anywhere}
 #kadr .line{gap:6px;padding:0 12px}
+#kadr .bankShot{position:relative;display:grid;place-items:center;background:#101322}
+#kadr .bankShot>*{position:static;inset:auto;transform:none;display:block;grid-area:1/1;min-width:0;width:100%;height:auto;max-height:47dvh;object-fit:contain}
+#kadr .bankShot canvas{pointer-events:none}
+#kadr .bankShot+.line{flex-wrap:wrap;justify-content:space-between}
+#kadr .bankShot+.line button{padding-inline:4px;display:inline-flex;align-items:center;gap:4px}
 #kadr .line button[aria-pressed=true]{color:#e34454}
 #kadr .line button[aria-pressed=true] svg{fill:currentColor}
 #kadr button svg{fill:none;width:21px;height:21px}
@@ -78,6 +83,7 @@ window.iskraKadr=(()=>{
 #kadr .mini img{width:62px;height:62px;border-radius:8px}
 @media(max-width:500px){#kadr[open]{width:100%;height:100dvh;border:none;border-radius:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
 @media(max-height:650px){#kadr .photo{width:min(100%,51dvh);margin:auto}#kadr header{padding-block:1px}#kadr .bar{padding-block:1px}}
+#kadr img.from-camera{aspect-ratio:auto;width:100%;height:auto;max-height:58dvh;object-fit:contain;background:#10131a}
 </style><header></header><main tabindex="-1"></main><nav></nav>`;
     const q=s=>panel.querySelector(s),header=q('header'),body=q('main'),nav=q('nav');
     document.body.append(panel);panel.showModal();live=true;
@@ -133,12 +139,103 @@ window.iskraKadr=(()=>{
         b.insertAdjacentHTML('beforeend',icon('spring'));
       }
     }
+    // One photograph per device. The curve is the actual camera projection of
+    // the best bank shot. Never create a second game renderer inside the phone.
+    function showReplay(){
+      let play;
+      try{play=JSON.parse(localStorage.getItem('iskra.link.reel.1'))}catch{return}
+      if(!play||play.v!==1||typeof play.img!=='string'||play.img.length>210000||
+          !/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(play.img)||
+          !Number.isInteger(play.error)||play.error<0||play.error>57||
+          !Array.isArray(play.trail)||play.trail.length!==57||
+          !play.trail.every(p=>Array.isArray(p)&&p.length===2&&p.every(q=>Number.isInteger(q)&&Math.abs(q)<30000)))return;
+      node('div','meta','<b>И</b><div><b>Лучший рикошет</b><small>Сквозной созвон · Москва → Петербург</small></div>');
+      const card=node('div','bankShot'),still=node('img','', '',card),path=node('canvas','', '',card);
+      still.alt=play.left?'Попадание в педаль и колокол':'Рикошет в колокол';
+      const actions=node('div','line');
+      const watch=button(actions,'Показать траекторию',()=>trace(true),'↻ Повторить','lift');
+      watch.disabled=true;
+      const save=button(actions,'Сохранить кадр',()=>{
+        const c=document.createElement('canvas'),g=c.getContext('2d');
+        c.width=path.width;c.height=path.height;
+        trace(false);
+        g.drawImage(still,0,0);g.drawImage(path,0,0);
+        const a=document.createElement('a');
+        a.href=c.toDataURL();a.download='Искра — Рикошет.png';a.click();
+      },icon('save')+' Сохранить','lift');
+      save.disabled=true;
+      const copy=node('div','caption');
+      node('p','',play.left?'Одним ударом нажимаю педаль и звоню в колокол!':'Попадание от правого борта. А слева получится зацепить педаль?',copy);
+      node('small','',play.error?'От центра колокола — '+play.error+' см':'В самый центр!',copy);
+      let frame;
+      const g=path.getContext('2d');
+      function trace(moving){
+        cancelAnimationFrame(frame);
+        const start=performance.now(),w=path.width,h=path.height,s=Math.min(w,h)/420;
+        const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function tick(now){
+          if(!card.isConnected||panel.hidden)return;
+          const n=moving&&!quiet?Math.min(56,Math.max(0,Math.floor((now-start)/33))):56;
+          g.clearRect(0,0,w,h);
+          g.lineCap='round';g.lineJoin='round';
+          g.beginPath();
+          let x,y;
+          for(let i=0;i<=n;i++){
+            const p=play.trail[i];x=p[0]*w/10000;y=p[1]*h/10000;
+            if(i)g.lineTo(x,y);else g.moveTo(x,y);
+          }
+          g.strokeStyle='#130e28a8';g.lineWidth=5*s;g.stroke();
+          g.strokeStyle='#ffdd50';g.lineWidth=2.3*s;g.stroke();
+          g.beginPath();g.arc(x,y,6*s,0,Math.PI*2);g.fillStyle='white';g.fill();
+          g.strokeStyle='#ffbd00';g.lineWidth=1.5*s;g.stroke();
+          if(n<56)frame=requestAnimationFrame(tick);
+        }
+        tick(start);
+      }
+      still.onload=()=>{
+        if(!card.isConnected||!still.naturalWidth||Math.max(still.naturalWidth,still.naturalHeight)>768)return;
+        path.width=still.naturalWidth;path.height=still.naturalHeight;
+        trace(false);save.disabled=watch.disabled=false;
+      };
+      still.src=play.img;
+    }
     function feed(saved=false,published=false){
       start(saved?'saved':'feed',saved?'Избранное':'Т-Кадр',saved?()=>feed():null);
       if(published)node('div','notice','Запись опубликована в игре · Задание выполнено').setAttribute('role','status');
       if(!posts.length&&!saved){
         const task=node('section','task','<small>ЗАДАНИЕ ОТ РЕДАКЦИИ</small><h2>Портрет с талисманом</h2><p>В двух офисных лаунжах поселились талисманы. Найди одного, сделай совместный снимок и опубликуй его здесь.</p>');
         button(task,'Выбрать фотозону',placesList,null,'primary');
+      }
+      if(!saved&&!published){
+        let print;
+        try{print=JSON.parse(localStorage.getItem('iskra.office.print.1'))}catch{}
+        if(print&&typeof print.jpeg==='string'&&print.jpeg.length<=1150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(print.jpeg)){
+          node('div','meta','<b>И</b><div><b>Искра</b><small>Из камеры · '+(print.city==='spb'?'Санкт-Петербург':'Москва')+'</small></div>');
+          const still=photo(print.jpeg);
+          still.alt=print.light?'Снимок с бенгальским огнём':'Снимок из офиса';
+          still.classList.add('from-camera');
+          const line=node('div','bar');
+          button(line,'Скачать снимок из офиса',()=>{
+            const a=document.createElement('a');a.href=print.jpeg;a.download='Искра-офис.jpg';a.click();
+          },'Скачать');
+          button(line,'Убрать снимок из Т-Кадра',()=>{
+            try{localStorage.removeItem('iskra.office.print.1');feed()}
+            catch{node('div','notice','Не удалось убрать снимок')}
+          },'Убрать');
+          node('div','caption','<p>'+(print.light?'На длинной выдержке даже 31 декабря длится чуть дольше.':'Всё началось с гостевого пропуска.')+'</p>');
+        }
+        let finch;
+        try{finch=localStorage.getItem('iskra.garden.finch.1')}catch{}
+        if(finch&&finch.length<1400000&&finch.startsWith('data:image/jpeg;base64,')){
+          node('div','meta','<b>И</b><div><b>Искра</b><small>Зимний сад · Москва</small></div>');
+          photo(finch).alt='Искра и снегирь';
+          const line=node('div','bar');
+          button(line,'Скачать снимок со снегирём',()=>{
+            const a=document.createElement('a');a.href=finch;a.download='Искра и снегирь.jpg';a.click();
+          },'Скачать');
+          node('div','caption','<p>Пока стояла у фонаря, меня приняли за ветку.</p>');
+        }
+        showReplay();
       }
       if(saved&&!posts.some(p=>p.saved))node('p','inset','Сохраняй любимые снимки закладкой под фото.');
       for(const post of posts.filter(p=>!saved||p.saved)){
@@ -162,7 +259,7 @@ window.iskraKadr=(()=>{
         if(release)bring(line,post,img,'line');
         else if(route&&!away){
           const n=9-post.floor;
-          button(line,'К фотозоне на '+n+' этаже',()=>{exit();route(n)},icon('pin')+'К '+(n===4?'лисёнку':'медвежонку'),'lift');
+          button(line,'К фотозоне на '+n+'-м этаже',()=>{exit();route(n)},icon('pin')+'К '+(n===4?'лисёнку':'медвежонку'),'lift');
         }
         const text=node('div','caption');
         node('p','','',text).textContent=String(post.caption||'');

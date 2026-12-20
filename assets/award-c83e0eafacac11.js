@@ -98,7 +98,21 @@
       if(auto&&elapsed>8){el.close();return}
       if(!reduce)frame=requestAnimationFrame(draw);
     }
-    button.onclick=()=>el.close();
+    button.onclick=event=>{
+      // On a phone the new-shift button can lie directly under this one.
+      const result=auto && event.detail && document.getElementById('result');
+      if(result){
+        const guard=new AbortController();
+        const absorb=next=>{
+          if(Math.hypot(next.clientX-event.clientX,next.clientY-event.clientY)<12){
+            next.preventDefault();next.stopImmediatePropagation();
+          }
+        };
+        for(const name of ['pointerdown','click'])result.addEventListener(name,absorb,{capture:true,signal:guard.signal});
+        setTimeout(()=>guard.abort(),190);
+      }
+      el.close();
+    };
     const resize=()=>{fit();if(reduce)draw(performance.now())};
     el.onclose=()=>{
       cancelAnimationFrame(frame);window.removeEventListener('resize',resize);

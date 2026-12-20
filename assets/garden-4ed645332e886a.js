@@ -146,8 +146,8 @@ window.iskraGarden={court,open(opts={}){
   background:linear-gradient(#050c2096,transparent 17%,transparent 80%,#050c2096)
 }
 #garden .cue{
-  position:absolute;top:49%;width:100%;text-align:center;pointer-events:none;
-  color:var(--gold);font:580 clamp(17px,min(5vw,3.3vh),32px)/1.1 Onest,Arial,sans-serif;
+  position:absolute;top:calc(max(14px,2.4vh,env(safe-area-inset-top)) + 46px);left:var(--side);pointer-events:none;
+  color:var(--gold);font:580 clamp(15px,min(4.5vw,2.8vh),24px)/1.1 Onest,Arial,sans-serif;
   text-shadow:var(--shade),0 0 3px #010817
 }
 #garden :is(header,footer){
@@ -198,7 +198,6 @@ window.iskraGarden={court,open(opts={}){
 #garden h2:before{content:"";display:block;width:1.12em;height:2px;background:var(--gold);margin-bottom:.49em}
 #garden p{font-weight:450;line-height:1.37;margin:.86em 0;white-space:pre-line;text-wrap:pretty}
 #garden section button{display:inline-flex;padding:0 .27em;margin:.55em 1.15em 0 0}
-@media(max-aspect-ratio:3/4){#garden .cue{top:58%}}
 @media(max-width:580px){
   #garden header{gap:0}
   #garden output{gap:.44em;font-size:14px}
@@ -215,17 +214,17 @@ window.iskraGarden={court,open(opts={}){
   #garden aside{padding:18px var(--side)}
   #garden section{width:min(37em,100%)}
   #garden p{font-size:14px;line-height:1.27}
-  #garden .cue{top:45%}
+  #garden .cue{top:calc(max(5px,env(safe-area-inset-top)) + 44px)}
 }
 </style>`+'<canvas aria-label="Искра внизу, Павел на дальней половине корта"></canvas>'+
     '<header><output aria-label="Счёт"><span>Искра</span><b>0</b><i aria-hidden="true"></i><b>0</b><span>Павел</span></output>'+
     '<button aria-label="Как играть">?</button><button aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M7 4h2v16H7zM15 4h2v16h-2z"/></svg></button>'+
     '<button aria-label="Выйти из сада"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></header>'+
     '<footer><b></b><button hidden>Свеча</button><button class="primary">Подать</button></footer>'+
-    '<aside hidden><section><h2></h2><p></p><button class="primary"></button><button>Выйти</button></section></aside>';
+    '<aside hidden><section><h2></h2><p></p><button class="primary"></button><button hidden>Сыграть с профи</button><button>Выйти</button></section></aside>';
   document.body.append(root);root.showModal();
   const el=q=>root.querySelector(q);
-  const [help,pause,exit,lob,hit,again,leave]=root.querySelectorAll('button');
+  const [help,pause,exit,lob,hit,again,expert,leave]=root.querySelectorAll('button');
   const [own,away]=root.querySelectorAll('output b');
   const shade=el('aside'),hint=el('footer b'),canvas=opts.world?.renderer.domElement||el('canvas');
   const previous=canvas.parentElement,call=document.createElement('span');
@@ -512,6 +511,7 @@ window.iskraGarden={court,open(opts={}){
   const model=opts.world?match3D(opts.world):null;
   let a=0,b=0,rally=0,phase,hold=0,finger,aim,buffer=0,high=false,status='',message='',until=0;
   let startY,depthStart,depthAim;
+  let pro=false,unlocked=!!window.iskraLife?.found('padel');
   let audio;
   function tone(f,length,volume,to=f){
     if(!audio||audio.state!=='running'||document.hidden)return;
@@ -522,7 +522,7 @@ window.iskraGarden={court,open(opts={}){
   }
   function note(label,life=.9){message=label;until=clock+life}
   function update(){
-    root.dataset.phase=phase;
+    root.dataset.phase=phase;root.dataset.mode=pro?'pro':'normal';
     own.textContent=a;away.textContent=b;
     hit.textContent=phase==='serve'?'Подать':'Удар';
     lob.hidden=phase!=='play';
@@ -551,6 +551,9 @@ window.iskraGarden={court,open(opts={}){
     const armed=timed&&(finger!=null||buffer>0&&ball.time<buffer+lead);
     return {dx,near,timed,armed};
   }
+  function markerScale(shot){
+    return !reduced&&shot.near&&shot.timed?1+.24*clamp((ball.time-lead)/prepare,0,1):1;
+  }
   function intercept(){
     ball.time=(ball.to.y-ball.y)/ball.vy;
     const end=ball.x+ball.vx*ball.time;
@@ -562,11 +565,13 @@ window.iskraGarden={court,open(opts={}){
     const left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD');
     const steer=Number(right)-Number(left)||(finger!=null?Math.sign(ball.x-hero.x):0);
     const direction=(me&&steer)||(receiver.x>=0?-1:1);
+    const cross=me&&!serve&&!loft&&abs(ball.x)>1&&Math.sign(ball.x)!==direction;
     const target=serve?-Math.sign(hero.x)*1.95:
       me?direction*(loft?3.16:4.7):
+      pro?direction*[4.5,2.4,4.76,3.55][((a+b)*3+(rally-1)/2)%4]:
       rally===1?direction*[4.82,2.4,3.88,-3.3,4.82][(a+b)%5]:direction*[2.1,4.76,3.54,1.4][(a+b+rally)%4];
     const landing=me?(serve?14.6:loft?16.1:15.1):4.9;
-    const t=serve?1.12:me?(loft?1.55:1.01)-.032*(hero.y-2.4):1.19-min(.21,rally*.022);
+    const t=serve?1.12:me?(loft?1.55:1.01)-.032*(hero.y-2.4):pro?1.1-min(.13,rally*.022):1.19-min(.21,rally*.022);
     const vx=(target-ball.x)/t,vy=(landing-ball.y)/t;
     Object.assign(ball,{vx,vy,vz:gravity*t/2-ball.z/t,age:0,bounces:0,to:receiver});
     intercept();
@@ -574,7 +579,9 @@ window.iskraGarden={court,open(opts={}){
     if(!model)from.side=from.reach<0?-1:1;
     phase='play';rally++;buffer=0;until=0;
     if(volley)note('С лёта!',.46);
-    tone(loft?485:329,.126,.112,102);tone(137,.138,.07,64);
+    else if(cross)note('По диагонали!',.45);
+    if(!serve)flash(me?(cross?'#ffe16a':'#fffad9'):'#bce7ff',true);
+    tone(loft?485:cross?415:329,.126,.112,102);tone(137,.138,.07,64);
     trail.length=0;update();
   }
   function finish(win,reason){
@@ -584,7 +591,7 @@ window.iskraGarden={court,open(opts={}){
     note(reason,hold);
     tone(win?587:262,.33,.06,win?880:174);
     update();
-    if(a===5)window.iskraMilestone?.('padel');
+    if(a===5&&!unlocked){unlocked=true;window.iskraMilestone?.('padel')}
     if(phase==='over')show('result');
   }
   function action(loft){
@@ -605,9 +612,9 @@ window.iskraGarden={court,open(opts={}){
     body.dx=(x-body.x)/dt;body.x=x;
     body.swing=max(0,body.swing-dt);
   }
-  function flash(color){
+  function flash(color,impact=false){
     if(reduced)return;
-    if(model)ripples[0]={x:ball.x,y:ball.z,z:10-ball.y,t:clock,color};
+    if(model)ripples[0]={x:ball.x,y:ball.z,z:10-ball.y,t:clock,color,impact};
     else ripples.push({x:X(ball.x,ball.y),y:Y(ball.y,ball.z),t:clock,color});
   }
   function step(dt){
@@ -627,9 +634,13 @@ window.iskraGarden={court,open(opts={}){
       hero.dy=(y-hero.y)/dt;hero.y=y;
       if(me&&hero.dy)intercept();
     }
-    const delay=rally===1?.06:.22;
-    const goal=me?0:ball.age<delay?pavel.x:ball.where;
-    move(pavel,goal,me?2.45:max(2,3.34-.18*max(0,rally-3)),dt);
+    // Pavel guards the line, then anticipates a cross on the next exchange.
+    // He shifts before contact, so his open corner is visible to the player.
+    const delay=rally===1?.06:pro?.14:.22;
+    const guard=pro?clamp(ball.where*(rally%4===2?.46:-.46),-1.75,1.75):0;
+    const goal=me?guard:ball.age<delay?pavel.x:ball.where;
+    const chase=pro?max(2.6,4.1-.24*max(0,rally-3)):max(2,3.34-.18*max(0,rally-3));
+    move(pavel,goal,me?2.45:chase,dt);
     buffer=max(0,buffer-dt);
     ball.age+=dt;ball.time-=dt;
     const prev=ball.y;
@@ -761,6 +772,7 @@ window.iskraGarden={court,open(opts={}){
     function guide(shot){
       cue.position.set(clamp(ball.where-clamp(ball.where,-.66,.66),-4.15,4.15),.067,10-hero.y+.27);
       cue.material.color.setHex(shot.near&&shot.timed?0xfffbe0:0xffba24);
+      cue.scale.setScalar(markerScale(shot));
       mark.visible=!shot.near||shot.armed;
       if(!mark.visible)return;
       const side=Math.sign(shot.dx),check=shot.near;
@@ -904,7 +916,6 @@ window.iskraGarden={court,open(opts={}){
       axis+=(wanted-axis)*(1-Math.exp(-4.2*dt));camera.position.x=axis;
       camera.updateMatrixWorld();
       pointerScale=point.set(axis+1,0,10-hero.y).project(camera).x*mid;
-      call.style.top=hero.y>3.85?'70%':'';
       cue.visible=coming&&ball.time>-late;
       if(cue.visible)guide(shot);else mark.visible=false;
       spot.visible=aura.visible=orb.visible=live||serve;
@@ -936,8 +947,9 @@ window.iskraGarden={court,open(opts={}){
       if(glint.visible){
         const age=(clock-f.t)/.32;
         glint.position.set(f.x,f.y+.054,f.z);
-        glint.rotation.set(f.y<.09?PI/2:0,abs(f.x)>4.99&&f.y>=.09?PI/2:0,0);
-        glint.scale.setScalar(.23+.91*age);
+        if(f.impact)glint.quaternion.copy(camera.quaternion);
+        else glint.rotation.set(f.y<.09?PI/2:0,abs(f.x)>4.99&&f.y>=.09?PI/2:0,0);
+        glint.scale.setScalar(f.impact?.19+.48*age:.23+.91*age);
         glint.material.color.set(f.color);glint.material.opacity=1-age;
       }
       renderer.render(scene,camera);
@@ -955,21 +967,24 @@ window.iskraGarden={court,open(opts={}){
     }
     return {fit,render,dispose,aim:x=>(x-mid)/pointerScale+axis};
   }
-  function centerLine(label,y,size,color='#ffdf6e'){
+  function scoreLine(label,y,size,color='#ffdf6e'){
     c.save();c.shadowColor='#081831';c.shadowBlur=6;c.shadowOffsetY=2;
-    text(label,mid,y,size,color);c.restore();
+    c.textAlign='left';c.textBaseline='top';c.fillStyle=color;
+    c.font='600 '+size+'px Onest,Arial,sans-serif';c.fillText(label,max(16,W*.028),y);c.restore();
   }
   function draw(dt=0){
     const live=phase==='play',coming=live&&ball.to===hero;
     const shot=coming&&strike();
-    const moveTip=model?'WASD  Движение':'← →  Движение';
-    const label=phase==='serve'? (touch?'Веди Искру пальцем к метке':moveTip+'   ·   Пробел  Удар   ·   ↑  Свеча'):
+    const moveTip=model?'WASD — движение':'← → — движение';
+    const label=phase==='serve'? (touch?'После подачи веди Искру к метке':'Пробел — подать   ·   '+moveTip+'   ·   ↑ — свеча'):
       phase==='point'?message:coming&&ball.time>-late?
-        (shot.armed&&shot.near?'Удар готов':touch?'Веди к метке':!shot.near?(shot.dx>0?'К метке →':'← К метке'):'Пробел  Удар'):
-        (touch?'Веди Искру пальцем':moveTip+'   ·   Пробел  Удар');
+        (!shot.near?(touch?'Веди к метке':shot.dx>0?'К метке →':'← К метке'):
+         shot.armed?'Удар готов':touch?'Удерживай палец':shot.timed?'Пробел — удар':'Дождись белой метки'):
+        (touch?'Веди Искру пальцем':moveTip+'   ·   ↑ — свеча');
     if(hint.textContent!==label)hint.textContent=label;
-    const subtitle=phase==='serve'?'Падел до 5 очков':phase==='point'||phase==='over'?status:
-      until>clock?message:shot&&shot.near&&shot.timed&&!shot.armed?'Бей!':'';
+    const canHit=shot&&shot.near&&shot.timed&&!shot.armed;
+    const subtitle=phase==='serve'?(pro?'Профи · до 5 очков':'Падел до 5 очков'):phase==='point'||phase==='over'?status:
+      until>clock&&!(canHit&&message==='Ещё шанс!')?message:canHit?'Бей!':'';
     if(model){
       if(call.textContent!==subtitle)call.textContent=subtitle;
       model.render(live,coming,dt,shot);
@@ -986,11 +1001,11 @@ window.iskraGarden={court,open(opts={}){
     }
     if(coming&&ball.time>-.109){
       const x=X(clamp(ball.where-Math.sign(ball.where)*.66,-4.15,4.15),hero.y),y=Y(hero.y)+5*scale;
-      const r=unit*.60,ready=abs(ball.where-hero.x)<1.27;
+      const r=unit*.60*markerScale(shot),ready=shot.near&&shot.timed;
       c.beginPath();c.ellipse(x,y,r,.24*r,0,0,tau);
       c.fillStyle=ready?'#ffdc5277':'#10144973';c.fill();
       c.strokeStyle=ready?'#fffbd8':'#ffce44';c.lineWidth=3*scale;c.stroke();
-      if(!ready){
+      if(!shot.near){
         const d=Math.sign(ball.where-hero.x);
         poly([[x-d*.21*r,y-.16*r],[x+d*.16*r,y],[x-d*.21*r,y+.16*r]],null,'#ffec86',3*scale);
       }
@@ -1018,7 +1033,7 @@ window.iskraGarden={court,open(opts={}){
       c.strokeStyle=f.color;c.lineWidth=3*scale;c.stroke();c.globalAlpha=1;
     }
     const size=clamp(min(W*.048,H*.031),14,30);
-    if(subtitle)centerLine(subtitle,Y(subtitle===status?7:8),size*(subtitle===status?1.45:subtitle==='Бей!'?1.13:1),phase==='serve'?'#fff':undefined);
+    if(subtitle)scoreLine(subtitle,H<490?49:max(14,H*.024)+46,min(size,24),phase==='serve'?'#fff':undefined);
   }
   function frame(now){
     if(closed)return;
@@ -1036,13 +1051,15 @@ window.iskraGarden={court,open(opts={}){
     const result=kind==='result',teach=kind==='help';
     shade.hidden=false;call.hidden=el('header').inert=el('footer').inert=true;
     el('h2').textContent=result?(a>b?'Искра победила!':'Павел победил'):teach?'Падел в зимнем саду':'Пауза';
-    el('p').textContent=result?a+' : '+b+'   ·   '+(a>b?'Павел зовёт на реванш.':'Попробуй направлять мяч в свободный угол.'):
+    el('p').textContent=result?a+' : '+b+'   ·   '+(pro?(a>b?'Победа над профи!':'Попробуй сменить угол удара.'):a>b?'В режиме «Профи» Павел прикрывает линию. Попробуй ударить по диагонали.':'Попробуй направлять мяч в свободный угол.'):
       (touch?'Веди Искру к золотой метке. Удерживай палец до удара. Мяч слева от Искры полетит в левый угол, справа — в правый.':
-       'Веди Искру к метке стрелками ← → или A и D. При подсказке «Бей!» нажми пробел. Удерживай направление, чтобы целиться в угол.')+
+       'Веди Искру к метке стрелками ← → или A и D. Когда метка побелеет, нажми пробел. Держи направление для удара в нужный угол или отпусти, чтобы Искра выбрала свободный.')+
       (model?'\n\n'+(touch?'Веди пальцем вверх к сетке или вниз к задней линии.':'W — к сетке, S — назад.')+' У сетки можно бить с лёта.':'')+
       '\n\n'+(touch?'Кнопка «Свеча»':'Стрелка ↑')+' отправит мяч по высокой дуге. Играй от стекла после отскока от пола. Успей до второго отскока!'+
       '\n\nДля победы набери 5 очков.';
-    again.textContent=result?'Реванш':phase==='serve'?'К подаче':'Продолжить';
+    expert.hidden=!unlocked||!(result||teach&&!pro&&phase==='serve'&&!a&&!b);
+    expert.textContent=pro?'Реванш с профи':'Сыграть с профи';
+    again.textContent=result?(pro?'Обычная партия':'Реванш'):phase==='serve'?'К подаче':'Продолжить';
     again.focus({preventScroll:true});
   }
   function resume(){
@@ -1099,7 +1116,8 @@ window.iskraGarden={court,open(opts={}){
   pause.onclick=toggle;help.onclick=()=>show('help');
   root.oncancel=e=>{e.preventDefault();toggle()};
   hit.onclick=()=>action(false);lob.onclick=()=>action(true);
-  again.onclick=()=>{if(phase==='over')a=b=0;resume()};
+  again.onclick=()=>{if(phase==='over'){pro=false;a=b=0}resume()};
+  expert.onclick=()=>{pro=true;a=b=0;if(phase==='serve')ready();resume()};
   window.addEventListener('keydown',down,true);window.addEventListener('keyup',up,true);
   window.addEventListener('resize',resizeGame);document.addEventListener('visibilitychange',hidden);
   window.addEventListener('blur',suspend);

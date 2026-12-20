@@ -57,30 +57,42 @@ function path(f,start,end,horns){
   const corners=f===3?[[-2.08,-2.75],[.55,5.15],[.7,14.8],[3.4,-2.75],[-4.92,-6.06],[4.92,-6.06],
     [-4.92,-15.92],[4.92,-15.92]]:[[-2.35,3.8],[2.35,3.8],[-2.35,.2],[2.35,.2],[-2.32,-3.22],[-2.32,-7.72],[-.8,-4.8],[.8,-4.8],[-.8,-6.6],[.8,-6.6],[3.02,-7.55],[3.02,-9.71],[3.02,-12.1],[0,-12.1],[-5.58,-12.12],[5.58,-12.12],[0,-14.67]];
   if(horns)corners.push(...horns.corners);
-  return waypoints(start,end,corners,(x,z)=>free(f,x,z)&&!horns?.blocks(x,z));
-}
-function waypoints(start,end,corners,pass){
-  const nodes=[start,...corners.map(([x,z])=>({x,z})),end];
-  const visible=(a,b)=>{
+  const pass=(x,z)=>free(f,x,z)&&!horns?.blocks(x,z);
+  return waypoints(start,end,corners,(a,b)=>{
     const steps=Math.ceil(dist(a,b)*12);
     for(let i=1;i<steps;i++)if(!pass(a.x+(b.x-a.x)*i/steps,a.z+(b.z-a.z)*i/steps))return false;
     return true;
-  };
-  const costs=nodes.map(()=>Infinity),prev=[],visited=new Set();costs[0]=0;
-  while(visited.size<nodes.length){
-    let u=-1;
-    nodes.forEach((v,j)=>{if(!visited.has(j)&&(u<0||costs[j]<costs[u]))u=j});
-    if(!isFinite(costs[u]))return null;
+  });
+}
+function waypoints(start,end,corners,visible){
+  if(visible(start,end))return [end];
+  // A* on the visibility graph. Straight-line distance is a lower bound even
+  // if the next wall forces a detour.
+  const nodes=[start,...corners.map(([x,z])=>({x,z})),end];
+  const costs=nodes.map(()=>Infinity),left=nodes.map(v=>dist(v,end));
+  const prev=[],visited=new Uint8Array(nodes.length);
+  costs[0]=0;
+  for(;;){
+    let u=-1,best=Infinity;
+    for(let i=0;i<nodes.length;i++){
+      if(visited[i])continue;
+      const estimate=costs[i]+left[i];
+      if(estimate<best){best=estimate;u=i}
+    }
+    if(u<0)return null;
     if(u===nodes.length-1){
       const route=[];
       while(u){route.unshift(nodes[u]);u=prev[u]}
       return route;
     }
-    visited.add(u);
-    nodes.forEach((v,j)=>{
-      const d=costs[u]+dist(nodes[u],v);
-      if(!visited.has(j)&&d<costs[j]&&visible(nodes[u],v)){prev[j]=u;costs[j]=d}
-    });
+    visited[u]=1;
+    for(let j=1;j<nodes.length;j++){
+      if(visited[j])continue;
+      const d=costs[u]+dist(nodes[u],nodes[j]);
+      if(d<costs[j]&&d+left[j]<costs[nodes.length-1]&&visible(nodes[u],nodes[j])){
+        prev[j]=u;costs[j]=d;
+      }
+    }
   }
 }
 let active=false;
@@ -96,10 +108,17 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   document.body.append(loading);
   loading.showModal();active=true;
   window.dispatchEvent(new Event('iskra:duelopen'));
-  let closed=false;
+  const entry=new AbortController();
+  let closed=false,probe;
+  function releaseProbe(){
+    if(probe)probe.getExtension('WEBGL_lose_context')?.loseContext();
+    probe=null;
+  }
   function close(){
     if(closed)return;
     closed=true;active=false;
+    entry.abort();
+    releaseProbe();
     loading.close();loading.remove();
     window.dispatchEvent(new Event('iskra:duelclose'));
     if(origin?.isConnected)origin.focus({preventScroll:true});
@@ -109,6 +128,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     const sources=files[garage?'drift':'garden'].slice();
     const canvas=document.createElement('canvas');
     const webgl=!flat&&window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+    probe=webgl;
     if(curling||webgl&&!garage)sources.push(files.curling);
     if(webgl){
       if(!window.iskraInteriorKit)sources.push(files.engine);
@@ -123,15 +143,18 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(webgl&&!garage)await window.iskraCourtKit();
     if(closed)return;
     if(webgl&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
-    loading.close();
     const opts={sound,skin,floor,close,curling,flat:!webgl};
-    if(webgl&&(!garage||!direct))window.iskraPromenade({...opts,canvas,garage,direct,waypoints});
-    else {
-      if(webgl)webgl.getExtension('WEBGL_lose_context')?.loseContext();
+    if(webgl&&(!garage||!direct)){
+      probe=null; // The promenade now owns the GL context, including on cancellation.
+      await window.iskraPromenade({...opts,canvas,garage,direct,waypoints,signal:entry.signal,
+        present(){loading.close()}});
+    }else {
+      loading.close();releaseProbe();
       (garage?window.iskraDrift:curling?window.iskraCurling:window.iskraGarden).open(opts);
     }
   }catch(error){
     if(closed)return;
+    releaseProbe();
     console.warn('Загрузка площадки',error);
     loading.firstChild.textContent='Не удалось открыть площадку.';
     const retry=document.createElement('button');retry.textContent='Повторить';
@@ -254,18 +277,26 @@ function open(opts={}){
   const originFloor=opts.fromFloor;
   const destination={3:'Дринкит и столовая',4:'Долями',5:'T-Pay'};
   // A direct link and a completed ride have no direction of travel.
-  loading.querySelector('small').textContent='Москва　/　'+floor+' этаж';
-  loading.querySelector('strong').textContent=destination[floor];
-  const preview=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
-  const shot=originFloor&&!reduced?files.sky:preview[opts.entry==='drinkit'?'drinkit':names[floor][0]];
-  loading.style.backgroundImage='url("'+shot+'")';
-  dlg.dataset.mode='loading';
+  function showDestination(to,from,entry){
+    const preview=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
+    const shot=from&&!reduced?files.sky:preview[entry==='drinkit'?'drinkit':names[to][0]];
+    loading.querySelector('small').textContent='Москва　/　'+to+' этаж';
+    loading.querySelector('strong').textContent=destination[to];
+    loading.style.backgroundImage='url("'+shot+'")';
+    dlg.dataset.mode='loading';loading.hidden=false;
+  }
+  showDestination(floor,originFloor,opts.entry);
   function refresh(){dirty=true}
-  function stop(){
-    keys.clear();p.stride=0;refresh();joystick=look=null;axisX=axisY=0;
+  const layout=matchMedia('(orientation: landscape)');
+  function clearGesture(){
+    joystick=look=null;axisX=axisY=0;
     el('Stick').firstChild.style.transform='';
+  }
+  function stop(){
+    keys.clear();p.stride=0;refresh();clearGesture();
     route=null;
   }
+  function hidden(){if(document.hidden)pause()}
   function pause(){
     stop();
     if(ready)update(true);
@@ -277,6 +308,8 @@ function open(opts={}){
     window.removeEventListener('keydown',down,true);
     window.removeEventListener('keyup',up,true);
     window.removeEventListener('blur',pause);
+    document.removeEventListener('visibilitychange',hidden);
+    layout.removeEventListener('change',clearGesture);
     window.removeEventListener('resize',resize);
     canvas.removeEventListener('webglcontextlost',lostContext);
     dlg.close();dlg.remove();view?.dispose();
@@ -369,6 +402,7 @@ function open(opts={}){
     stop();callOnArrival=false;
     Object.assign(p,point(key),{yaw:pi,pitch:.07,facing:pi,shot:key,framed:true,focus:1});
     showLift('calling');sound('click');
+    if(window.iskraCabin&&!reduced)view?.prepare('cabin');
     if(!view||reduced)openDoors();
     update(true);
   }
@@ -483,7 +517,7 @@ function open(opts={}){
         [via+' · '+total,()=>{
           const receipt=wallet.payDrink(drink.slot);
           if(!receipt)return drinkMenu();
-          const perk=trial?'Осталось '+price(receipt.balance)+'.':'В следующем забеге будет дополнительный рывок.';
+          const perk=trial?'Осталось '+price(receipt.balance)+'.':receipt.note||'В следующем забеге будет дополнительный рывок.';
           tell(drink.name+' готов! Чек № '+receipt.number+' на '+price(receipt.total)+'. '+perk,[
             ['Забрать с собой',()=>{}],['В столовую',toCanteen]
           ]);
@@ -685,8 +719,10 @@ function open(opts={}){
       const receipt=wallet.pay(cart,id);
       if(!receipt)return checkout();
       paid=receipt;
+      if(receipt.resumed){cart=receipt.cart;tray=fork=true}
       updateTray();update(true);
-      const detail=trial?'На прогулку осталось '+price(receipt.balance)+'.':'Бонусных забегов с четвёртой жизнью · '+receipt.bonus+'.';
+      const detail=receipt.resumed?'Обед уже оплачен в другой вкладке. Поднос у тебя.':
+        trial?'На прогулку осталось '+price(receipt.balance)+'.':receipt.note||'Бонусных забегов с четвёртой жизнью · '+receipt.bonus+'.';
       say('Чек № '+receipt.number+'   /   '+label,'Оплачено '+price(receipt.total)+'. '+detail,[
         ['К столику у окна',()=>walk('table')],['Продолжить прогулку',()=>{}]
       ]);
@@ -699,7 +735,7 @@ function open(opts={}){
     if(!paid)return toCanteen();
     const earned=wallet.finishMeal(paid.number);
     paid=null;cart=0;tray=fork=false;updateTray();update(true);
-    say('Столик у окна',earned?'Обед в хорошей компании. Кешбэк 50 ₽ уже в кошельке.':'Спасибо за обед!',[
+    say('Столик у окна',wallet.note||(earned?'Обед в хорошей компании. Кешбэк 50 ₽ уже в кошельке.':'Спасибо за обед!'),[
       ['Заглянуть в Долями',()=>travel(4)],['К лифту',lift],['Остаться на этаже',()=>{}]
     ]);
   }
@@ -938,9 +974,15 @@ function open(opts={}){
     showLift();
     if(to!==floor&&[3,4,5].includes(to)){
       ready=false;
-      try{await Promise.all(roomFiles(files,to).map(load))}
-      catch{
+      // Reduced motion still gets an interruptible transfer, without the
+      // animated ride. A held request must never leave the old lift on screen.
+      if(view&&reduced)showDestination(to);
+      try{
+        await Promise.all(roomFiles(files,to).map(load));
+        if(!closed&&view&&reduced)await view.prepare(to);
+      }catch{
         if(closed)return;
+        loading.hidden=true;
         ready=true;waitOutside();
         say('Лифт','Не удалось загрузить этаж',[['Повторить',()=>travel(to,next,done)],back]);return;
       }
@@ -955,6 +997,14 @@ function open(opts={}){
     if(floor===to||!view||reduced||!beginTrip(floor,to,arriveAt)){
       if(floor!==to)sound('arrival');
       arriveAt();
+    }else if(!done&&[3,4,5].includes(to)){
+      // The arriving room owns its lights, callbacks and meshes. The lift
+      // continues drawing in this context until its doors can actually open.
+      loaded=false;
+      await view.prepare(to);
+      if(closed)return;
+      loaded=true;
+      if(!ride)arriveAt();
     }
   }
   function lostContext(){
@@ -1238,6 +1288,8 @@ function open(opts={}){
   window.addEventListener('keydown',down,true);
   window.addEventListener('keyup',up,true);
   window.addEventListener('blur',pause);
+  document.addEventListener('visibilitychange',hidden);
+  layout.addEventListener('change',clearGesture);
   window.addEventListener('resize',resize);
   document.body.append(dlg);dlg.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -1256,7 +1308,9 @@ function open(opts={}){
       beginTrip(originFloor,floor,()=>enter(floor,opts.entry));
     frame=requestAnimationFrame(tick);
   });
-  Promise.all([rooms,start]).then(()=>{
+  Promise.all([rooms,start]).then(async()=>{
+    if(closed)return;
+    if(view)await view.prepare(floor);
     if(closed)return;
     loaded=true;
     if(!ride)enter(floor,opts.entry);
@@ -1277,12 +1331,23 @@ async function special(name,sound=true,skin=0,after){
   const loading=document.createElement('dialog');
   const label=name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
+  // Keep the keyboard in this dialog, including pause and retry states.
+  function cycle(e){
+    if(e.key!=='Tab'||e.altKey||e.ctrlKey||e.metaKey)return;
+    const dialog=e.currentTarget;
+    const buttons=[...dialog.querySelectorAll('button:enabled')].filter(b=>b.getClientRects().length);
+    const first=buttons[0],last=buttons[buttons.length-1];
+    if(first&&(e.target===dialog||e.target===(e.shiftKey?first:last))){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+  }
+  loading.addEventListener('keydown',cycle);
   document.body.append(loading);loading.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
   let closed=false;
   function done(won){
     if(closed)return;
-    closed=true;active=false;loading.remove();
+    closed=true;active=false;loading.close();loading.remove();
     window.dispatchEvent(new Event('iskra:duelclose'));
     if(won)window.iskraMilestone?.(name);
     after?.(won);
@@ -1311,6 +1376,7 @@ async function special(name,sound=true,skin=0,after){
       episode[name].open({
         done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
       });
+      document.querySelector('#echo[open],#linkCall[open],#parallax23[open]')?.addEventListener('keydown',cycle);
     }catch(error){
       if(closed)return;
       if(!loading.open)loading.showModal();

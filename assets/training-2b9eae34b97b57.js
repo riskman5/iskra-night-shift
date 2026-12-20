@@ -1310,6 +1310,7 @@ window.iskraTraining=function(env){
       function finish(){
         ending=rest;const steam=ending==="steam";
         rest="";change("done");stage=4;state.mode="idle";state.t=0;state.hop=0;
+        env.syncWallet?.();
         prize=!paid&&!zi.gymMedal;
         if(prize){zi.gymMedal=1;paid=true;oa(500,13);}
         persist();refresh();progress();options();

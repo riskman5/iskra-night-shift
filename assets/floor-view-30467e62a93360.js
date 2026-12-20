@@ -6,15 +6,21 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.autoUpdate=false;
   renderer.shadowMap.type=1;
-  const camera=new T.PerspectiveCamera(64,1,.035,180);
+  // One WebGL context, one actor and at most one room besides the cabin.
+  // Leave the room intact until a different floor is actually requested.
   const logo=new Image();
-  let dispenser,doorPose,district,horns,booth;
   logo.src=files.logo;
+  const hero=kit.walker();
+  const room=layer(),lift=layer();
+  let active=room;
+  function layer(){
+  const camera=new T.PerspectiveCamera(64,1,.035,180);
+  let dispenser,doorPose,district,horns,booth;
   let board, meal, kiosks, cabin, cup;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
+  let current=null,building=null,promise=null,needShadow=true;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
   // over furniture, so turning at a wall never puts the lens in Iskra's head.
-  const hero=kit.walker();
   const pivot=.63;
   const foot=new T.Vector3();
   let contact,feet,neck,limits,defaultFov,boom=0,previous=-1;
@@ -28,8 +34,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   };
   function fit(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
-    renderer.setPixelRatio(Math.min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h))));
-    renderer.setSize(w,h,false);
+    const ratio=Math.min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h)));
+    if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+      renderer.setDrawingBufferSize(w,h,ratio);
     camera.aspect=w/h;
     defaultFov=Math.min(74,Math.max(54,65-13*(camera.aspect-1)));
     camera.fov=defaultFov;
@@ -50,6 +57,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     4:[
       [-10,10,8.35,12,4],[-10,10,-23,-19,4],
       [-12,-7.95,-20,9,4],[7.95,12,-20,9,4],...window.iskraFloors.walls,
+      // Allow the near plane to pass the light strips inside the doorway.
+      [1.84,2.04,-9.23,-8.81,4],[4,4.2,-9.23,-8.81,4],
       [-7,-2.92,.74,3.24,1.92],[2.92,7,.74,3.24,1.92],
       [-8,-2.82,-7.23,-3.79,2.7],[-.38,.38,-6.04,-5.36,1.8],
       [4.51,6.17,-8.4,-7.15,2.3]
@@ -86,8 +95,15 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     const dt=t-previous;
     boom=previous<0||dt<=0||dt>.45?distance:Math.min(distance,boom+(distance-boom)*(1-Math.exp(-dt*9)));
     previous=t;
-    const rise=Math.min(2.5,Math.sqrt(radius*radius-boom*boom));
-    camera.position.set(p.x+dx*boom,pivot+rise,p.z+dz*boom);
+    const cx=p.x+dx*boom,cz=p.z+dz*boom;
+    let rise=Math.min(2.5,Math.sqrt(radius*radius-boom*boom));
+    // When the boom retracts at a jamb, ease the lens under the lounge
+    // lintel. Use the camera position so backing out works as well.
+    if(limits===barriers[4]&&rise>1.91){
+      const d=Math.max(0,Math.abs(cz+9.02)-.42,Math.abs(cx-3.02)-1.38);
+      if(d<1)rise=Math.min(rise,1.91+.59*d*d*(3-2*d));
+    }
+    camera.position.set(cx,pivot+rise,cz);
     // Leave room under the hooves for the controls, and above for the route.
     const lead=(talking ? (portrait ? .18 : .265) : (portrait ? .049 : .117))*Math.min(1,boom/1.65);
     camera.rotation.set(lead-Math.atan2(rise,boom),-azimuth,0,'YXZ');
@@ -158,7 +174,6 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     key.shadow.camera.updateProjectionMatrix();
     key.shadow.bias=-.00022;
     key.shadow.normalBias=.012;
-    renderer.shadowMap.needsUpdate=true;
     scene.add(key);
     const rim=new T.DirectionalLight(0xa2c6ff,1.15);
     rim.position.set(-7,4,-3);scene.add(rim);
@@ -209,7 +224,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     camera.position.set(obj.position.x-side*(.83+.58*lift),1.08+lift*1.14,obj.position.z+(small?1.38:1.04)+1.2*lift);
     camera.lookAt(obj.position.x,obj.position.y-.035,obj.position.z);
   }
-  function make(floor){
+  function* assemble(floor){
     note=null;
     release();board=meal=kiosks=cup=null;
     const id=version, materials=new Map(), geometries=new Map(), batches=new Map();
@@ -434,9 +449,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     function passage(){
       const pay=floor===5, ink=pay?0x242631:0x453951;
       const light=new T.MeshBasicMaterial({color:pay?0xffde81:0xffead5});
-      box(-3.52,1.985,-9.02,10.92,4,.135,ink);
-      box(6.54,1.985,-9.02,4.88,4,.135,ink);
-      box(3.02,3.54,-9.02,2.16,1.08,.14,ink);
+      const top=pay?4.31:4;
+      for(const [x,w] of [[-3.52,10.92],[6.54,4.88]])box(x,top/2-.015,-9.02,w,top,.135,ink);
+      box(3.02,(top+3)/2,-9.02,2.16,top-3,.14,ink);
       box(3.02,-.029,-8.93,2.18,.06,.55,0x7f725c);
       box(3.02,3.04,-9.02,2.34,.14,.29,0x775039);
       for(const s of [-1,1]) {
@@ -451,9 +466,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       scene.add(machine);
       dispenser=vending;
     }
-    if(!cabin)buildRoom();
-    function buildRoom(){
-      exterior();
+    if(!cabin)yield* buildRoom();
+    function* buildRoom(){
+      exterior();yield;
       const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint,shaft,compress};
       const crew=(...args)=>{
         if(args[0]==='asya'||args[0]==='vera')colleague={x:args[1],z:args[2],yaw:args[3]};
@@ -461,27 +476,27 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         if(typeof animate==='function')callbacks.push(animate);
       };
       if(floor===3){
-        cup=window.iskraCorridor(a);
-        meal=window.iskraCanteen(a);
-        crew('barista',2.65,9.4,-1.34);
-        crew('cashier',2.69,-8.55,1.43);
+        cup=window.iskraCorridor(a);yield;
+        meal=window.iskraCanteen(a);yield;
+        crew('barista',2.65,9.4,-1.34);yield;
+        crew('cashier',2.69,-8.55,1.43);yield;
         crew('cook',-2.64,-12.03,-1.84);
       }else if(floor===5){
-        kiosks=window.iskraTPay(a);
-        crew('rita',-4.65,2,1.35);
-        crew('anton',4.65,2,-1.35);
+        kiosks=window.iskraTPay(a);yield;
+        crew('rita',-4.65,2,1.35);yield;
+        crew('anton',4.65,2,-1.35);yield;
         crew('vera',0,-5.7,.1);
       }else{
-        board=window.iskraDolyame(a);
-        crew('mira',-4.65,2,1.35);
-        crew('lev',4.65,2,-1.35);
+        board=window.iskraDolyame(a);yield;
+        crew('mira',-4.65,2,1.35);yield;
+        crew('lev',4.65,2,-1.35);yield;
         crew('asya',0,-5.7,.1);
       }
       landing();
       if(floor===4||floor===5){
-        window.iskraArcades.cabinet(a,floor);
-        passage();
-        booth=window.iskraWing(a,floor);
+        window.iskraArcades.cabinet(a,floor);yield;
+        passage();yield;
+        booth=window.iskraWing(a,floor);yield;
       }
       // Classify individual parts before batching. A shared cube batch can
       // span the floor, the chair legs and the ceiling in a single room.
@@ -527,8 +542,56 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     contact=shadow(0,0,0,.43,.76,.51);
     neck=shadow(0,0,0,.34,.34,.35);
     feet=hero.userData.legs.map(()=>shadow(0,0,0,.12,.15,.78));
+  }
+  function select(floor){
+    if(current===floor)return;
+    current=floor;needShadow=true;
+    building=assemble(floor);promise=null;
+  }
+  function make(floor){
+    select(floor);
+    if(building){
+      for(const _ of building){} // early skip or synchronous fallback
+      building=null;
+    }
     scene.add(hero);
+    doorPose?.(0);
+    renderer.shadowMap.needsUpdate=!cabin&&needShadow;
+    needShadow=false;
     fit();
+  }
+  function prepare(floor){
+    select(floor);
+    if(promise||!building)return promise;
+    const job=building;
+    const defer=()=>new Promise(resolve=>setTimeout(resolve,0));
+    const valid=()=>!disposed&&job===building;
+    return promise=(async()=>{
+      // Keep input, loading controls and the real cabin responsive while
+      // the restaurant, office, staff and furniture are assembled.
+      do{
+        await defer();
+        if(!valid())return;
+      }while(!job.next().done);
+      if(renderer.extensions.has("KHR_parallel_shader_compile")){
+        // Start compilation now. Poll renderer-owned programs only while
+        // the scene is current, never a disposed material after a quick exit.
+        renderer.compile(scene,camera);
+        renderer.compile(hero,camera,scene);
+        await defer();
+        if(!valid())return;
+        const until=performance.now()+8000;
+        while(performance.now()<until&&renderer.info.programs?.some(p=>p.isReady&&!p.isReady())){
+          await new Promise(resolve=>setTimeout(resolve,16));
+          if(!valid())return;
+        }
+      }
+      building=null;
+    })().catch(error=>{
+      if(!valid())return;
+      current=null;building=null;
+      console.warn('Подготовка этажа будет повторена при входе',error);
+    });
   }
   function ride(actor,t,number,direction,open,progress,to){
     // Wide, steady three-quarter view. Follow at shoulder height on tall
@@ -566,9 +629,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     for(const animate of callbacks)animate(t,p.tumble);
     renderer.render(scene,camera);
   }
-  function dispose(lost=false){
-    disposed=true;release();renderer.dispose();
-    if(!lost)renderer.forceContextLoss();
+  function dispose(){
+    disposed=true;building=null;release();
   }
   // Photograph the live scene at full resolution before the drawing buffer is recycled.
   function photo(p,angle=0) {
@@ -588,6 +650,21 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     try{return canvas.toDataURL('image/jpeg',.9)}
     finally{renderer.setPixelRatio(prev);fit();render(p,0)}
   }
-  return {make,fit,render,ride,dispose,photo,get horns(){return horns},get booth(){return booth},doors:t=>doorPose?.(t),
+  return {make,fit,prepare,render,ride,dispose,photo,get horns(){return horns},get booth(){return booth},doors:t=>doorPose?.(t),
     vend:opts=>dispenser.open({...opts,renderer}),get colleague(){return colleague},payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
+  }
+  const layerAt=floor=>floor==='cabin'?lift:room;
+  return {
+    make(floor){active=layerAt(floor);active.make(floor)},
+    prepare:floor=>layerAt(floor).prepare(floor),
+    fit:()=>active.fit(),render:room.render,ride:lift.ride,photo:room.photo,
+    doors:value=>active.doors(value),
+    get horns(){return active.horns},get booth(){return active.booth},get colleague(){return active.colleague},
+    vend:room.vend,payments:room.payments,serve:room.serve,design:room.design,
+    dispose(lost=false){
+      lift.dispose();room.dispose();
+      renderer.dispose();
+      if(!lost)renderer.forceContextLoss();
+    }
+  };
 };

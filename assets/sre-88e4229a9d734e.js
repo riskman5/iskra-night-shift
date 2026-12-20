@@ -136,6 +136,14 @@
   #sreDuty p {font-size:17px}
   #sreDuty button {font-size:15px}
 }
+@media (max-height:680px) {
+  #sreDuty[data-stage] .sreLayout {row-gap:1.45dvh}
+  #sreDuty[data-stage] .sreMetric {margin:.44em 0 .24em}
+  #sreDuty[data-stage] .sreBlocks {margin:.44em 0;gap:.5em}
+  #sreDuty[data-stage] .sreTrack {margin-top:.22em}
+  #sreDuty[data-stage] .srePlot {margin:.66em 0 .3em}
+  #sreDuty[data-stage] .sreCaption {margin-top:.5em}
+}
 `;
 
   // One minute per sample. The threshold is a service objective, never a timer.
@@ -162,7 +170,7 @@
     },
     {
       title:'Трасса перевода', detail:'trace',
-      line:'На старой версии проверка занимает 90 мс. Новую получают 10% клиентов. Как им помочь?',
+      line:'Проверка в v41 заняла 90 мс. На v42 уже 10% клиентов. Как им помочь?',
       options:['Увеличить время ожидания','Вернуть трафик на v41'],answer:1,
       hint:'Клиенту придётся ждать ещё дольше. Сначала вернём быстрый ответ, потом разберёмся в коде.'
     },
@@ -268,9 +276,9 @@
         <div class="sreTrack" style="--length:${100*amount/max}%;--left:${100*start/max}%"></div></div>`;
     }).join('');
     board.insertAdjacentHTML('beforeend',`
-      <div class="sreMetric">${trace?'v42 · один запрос':'В очереди'} <strong>${trace?'1 840 мс':'+35 в минуту'}</strong></div>
+      <div class="sreMetric">${trace?'v42 · весь запрос':'В очереди'} <strong>${trace?'1 840 мс':'+35 в минуту'}</strong></div>
       <div class="sreBlocks">${bars}</div>
-      <div class="sreRow">${trace?'v41 · тот же сценарий':'21:59 · обработчики'}<b>${trace?'296 мс':'4 → 1'}</b></div>
+      <div class="sreRow">${trace?'v41 · весь запрос':'21:59 · обработчики'}<b>${trace?'296 мс':'4 → 1'}</b></div>
       ${trace?'':'<div class="sreRow">22:01 · пуш принят<b>в очереди</b></div>'}`);
   }
 

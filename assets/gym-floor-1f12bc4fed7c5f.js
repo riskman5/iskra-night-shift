@@ -294,10 +294,16 @@ window.iskraGymFloor=(()=>{
     let ax=0,ay=0,stick=null,drag=null,active=false,auto=false,goal='',near='',city=false;
     let speed=6,runTime=0,distance=0,age=0,report="",turnTo=null;
     pad.hidden=!touch;
+    const layout=matchMedia('(orientation: landscape)');
+    function clearGesture(){
+      stick=drag=null;ax=ay=0;pad.firstChild.style.transform='';
+    }
     function reset(){
-      held.clear();stick=drag=turnTo=null;auto=false;ax=ay=0;pad.firstChild.style.transform='';
+      held.clear();turnTo=null;auto=false;clearGesture();
     }
     function enable(value){
+      if(value)layout.addEventListener('change',clearGesture);
+      else layout.removeEventListener('change',clearGesture);
       active=value;hud.hidden=!value;reset();
       if(!value){p.speed=0;p.running=false}
     }

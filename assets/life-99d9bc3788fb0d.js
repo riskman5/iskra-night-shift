@@ -4,15 +4,33 @@
 const $=id=>document.getElementById(id);
 let api=null;
 const key='iskra.discoveries.v1';
-let earned=new Set();
-try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a))earned=new Set(a.filter(s=>typeof s==='string'))}catch{}
+const earned=new Set();
+const discoveriesPending=new Set();
+function mergeDiscoveries(){
+  let raw;
+  try{raw=localStorage.getItem(key)}catch{return false}
+  earned.clear();
+  try{
+    const list=JSON.parse(raw);
+    if(Array.isArray(list))for(const id of list)if(typeof id==='string')earned.add(id);
+  }catch{}
+  for(const id of discoveriesPending)earned.add(id);
+  return true;
+}
+function saveDiscoveries(){
+  // Retain a first win in memory on quota errors. Never overwrite an unreadable profile.
+  if(!discoveriesPending.size||!mergeDiscoveries())return;
+  try{localStorage.setItem(key,JSON.stringify([...earned]));discoveriesPending.clear()}catch{}
+}
+mergeDiscoveries();
 const phases=['desk','depart','svo','call','tennis','team','heat','record','return','led','home','roof','done'];
 
 const prizeIds=['runner','throw','pulse','split','drift','pool','yoga','curling','padel','photo','liminal','aftertime'];
 const milestone=id=>{
-  if(earned.has(id))return;
-  earned.add(id);
-  try{localStorage.setItem(key,JSON.stringify([...earned]))}catch{}
+  mergeDiscoveries();
+  if(earned.has(id)){saveDiscoveries();return}
+  earned.add(id);discoveriesPending.add(id);
+  saveDiscoveries();
   if(prizeIds.includes(id))api?.reward(id);
   refresh();
 };
@@ -38,15 +56,95 @@ async function award(auto=false){
     window.iskraAward(window.iskraInteriorKit.T,auto);
   }catch(e){console.warn('Награда',e)}
 }
-window.iskraLife={found:id=>earned.has(id),
+let globeBusy=false;
+async function globe(trigger){
+  if(globeBusy||$('giftGlobe')||!trigger?.isConnected)return;
+  const state=api.state(),t=progress(state);
+  if(t.story<t.total)return;
+  const name=trigger.textContent,from=trigger.closest('dialog');
+  globeBusy=true;trigger.textContent='Открываем…';
+  let failed=false;
+  try{
+    await window.iskraFloors.load(window.iskraFloorFiles.globe);
+    if(!trigger.isConnected||(from?!from.open:$('victory').hidden)||!trigger.getClientRects().length)return;
+    window.iskraGlobe(window.iskraInteriorKit.T,{
+      percent:t.percent,origami:state.origami,drift:t.done('drift'),
+      chime:api.chime,leave(){if(trigger.isConnected)trigger.focus({preventScroll:true})}
+    });
+  }catch(e){
+    console.warn('Снежный шар',e);failed=true;
+  }finally{
+    globeBusy=false;
+    trigger.textContent=failed?'Открыть шар ещё раз':name;
+  }
+}
+// Keep the wallet object stable for both training modes. Never replace a
+// newer save with an old tab's snapshot, or a valid save with default data.
+function openWallet(key){
+  const data={money:2000,lunch:0,cups:0,tickets:0};
+  const temporary='Кошелёк не сохранён. Изменения действуют до выхода.';
+  let raw,dirty=false,note='';
+  function pull(){
+    if(dirty)return false;
+    try{
+      const latest=localStorage.getItem(key);
+      if(latest===raw){note='';return false}
+      const next=latest===null?{money:2000}:JSON.parse(latest);
+      if(!Number.isSafeInteger(next?.money)||next.money<0)throw Error();
+      for(const field of ['lunch','cups','tickets']){
+        if(next[field]===undefined)next[field]=0;
+        if(!Number.isSafeInteger(next[field])||next[field]<0)throw Error();
+      }
+      if(Array.isArray(next.receipts)){
+        for(const row of next.receipts)
+          if(Number.isSafeInteger(row?.number)&&row.number>next.tickets)next.tickets=row.number;
+      }
+      // The active Santa quest holds this array by reference.
+      if(Array.isArray(data.santa)){
+        const slots=Array.isArray(next.santa)?next.santa.slice(0,6):[];
+        data.santa.splice(0,data.santa.length,...slots);
+        next.santa=data.santa;
+      }
+      for(const field of Object.keys(data))delete data[field];
+      for(const field of Object.keys(next))if(field!=='__proto__')data[field]=next[field];
+      raw=latest;note='';return true;
+    }catch{note=temporary;return false}
+  }
+  function save(){
+    dirty=true;
+    try{
+      if(raw===undefined||localStorage.getItem(key)!==raw){
+        note=raw===undefined?temporary:'Кошелёк изменился в другой вкладке. Здесь изменения только до выхода.';
+        return false;
+      }
+      const next=JSON.stringify(data);
+      localStorage.setItem(key,next);raw=next;dirty=false;note='';return true;
+    }catch{note=temporary;return false}
+  }
+  pull();
+  return {data,pull,save,get note(){return note}};
+}
+window.iskraLife={globe,openWallet,found:id=>earned.has(id),
   resetEpisodes(){for(const k of ['iskra.parallax.1','iskra.echo.1','iskra.link.1','iskra.kadr.stage.1'])try{localStorage.removeItem(k)}catch{}},
   attach(h){api=h},snack:()=>api?.snack(),pace:dt=>api?.pace(dt)??1,
   returnOffice:()=>api?.returnOffice(),percent:()=>progress(api.state()).percent,energy,refresh,award};
 window.iskraMilestone=milestone;
+window.addEventListener('pagehide',saveDiscoveries);
+window.addEventListener('storage',e=>{
+  if(e.key===key||e.key===null){
+    if(e.newValue===null)discoveriesPending.clear();
+    mergeDiscoveries();
+  }
+  if(e.key==='iskra.canteen.v1'||e.key===null)api?.syncWallet();
+  if(e.key===key||e.key===null)refresh();
+});
 // A modal owns the keyboard even when it opens above a phone or the route planner.
 for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
   const dlg=[...document.querySelectorAll('#atlas[open],#market[open],#prize[open],#kadr[open]')].at(-1);
   if(!dlg)return;
+  if(dlg.id==='prize' && e.repeat && ['Enter','NumpadEnter','Space','Escape'].includes(e.code)){
+    e.preventDefault();e.stopImmediatePropagation();return;
+  }
   if(e.code==='Escape'&&type==='keydown'&&dlg.id!=='kadr'){e.preventDefault();dlg.querySelector('[data-close]').click()}
   e.stopImmediatePropagation();
 },true);
@@ -119,7 +217,9 @@ function progress(s){
   const old={duty:record('iskra.duty.v1')>0,feature:record('iskra.snow.release.1')===6,
     training:record('iskra.mentor.lessons.v1')===3,vinyl:record('iskra.lobby.turntable.1')===1,
     drive:record('iskra.car.best')>0,bags:awards&5,plane:awards&10};
-  const done=id=>!!(s.history[id]||earned.has(id)||old[id]);
+  // A paid first win also proves completion if saving the discovery list failed.
+  const paid=Array.isArray(s.discoveryPay)?s.discoveryPay:[];
+  const done=id=>!!(s.history[id]||earned.has(id)||old[id]||(prizeIds.includes(id)&&paid.includes(id)));
   const count=a=>a.reduce((n,[id])=>n+Number(done(id)),0);
   const total=steps.length,extra=count(tasks),found=count(secrets);
   const percent=Math.floor(100*(story+extra+found)/(total+tasks.length+secrets.length));
@@ -140,6 +240,8 @@ const gear=[
   ['laptop',2700,'Личный ноутбук','Удалённое дежурство с Машей и +20% к выплатам за ИТ-дежурство и первую фичу','M9 39V13h42v26M4 40h52l-4 6H8zM27 26h6m-3 0v5']
 ];
 function shop(fromAtlas){
+  mergeDiscoveries();
+  api.syncWallet();
   const d=dialog('market','Т-Шоп');
   function render(note=''){
     const s=api.state();
@@ -149,12 +251,16 @@ function shop(fromAtlas){
         const have=s.items.includes(id),low=s.money<cost;
         return '<article><svg viewBox="0 0 60 60"><path d="'+path+'"/></svg><div><h3>'+title+'</h3><p>'+hint+'</p>'+
           (have&&id==='laptop'?'<button data-remote>Открыть дежурство</button>':'<button data-buy="'+id+'" '+(have||low?'disabled':'')+'>'+(have?'Куплено':low?'Не хватает '+rub(cost-s.money):'Купить за '+rub(cost))+'</button>')+'</div></article>'
-      }).join('')+'<p role="status">'+(note||'За первое прохождение новых игр и фотоквеста начисляется по 150 ₽. '+(s.paid?'Премия за повышение уже на счёте.':'За повышение получишь ещё 1 000 ₽.')+'')+'</p>';
+      }).join('')+'<p role="status">'+(s.walletNote||note||'За первое прохождение новых игр и фотоквеста начисляется по 150 ₽. '+(s.paid?'Премия за повышение уже на счёте.':'За повышение получишь ещё 1 000 ₽.')+'')+'</p>';
   }
   d.addEventListener('click',e=>{
     if(e.target.closest('[data-remote]')){d.close();fromAtlas?.close();api.navigate('remote');return}
     const item=gear.find(g=>g[0]===e.target.dataset.buy);
-    if(item&&api.buy(item[0],item[1])){render(item[2]+' · покупка на '+rub(item[1])+' сохранена.');d.querySelector('[data-close]').focus({preventScroll:true})}
+    if(item){
+      const bought=api.buy(item[0],item[1]);
+      render(bought?item[2]+' · покупка на '+rub(item[1])+' сохранена.':'Баланс обновлён. Деньги не списаны.');
+      d.querySelector('[data-close]').focus({preventScroll:true});
+    }
   });
   // Direct links run without a campaign wallet. Settle those prizes on the next shop visit.
   const credit=prizeIds.reduce((sum,id)=>sum+(earned.has(id)?api.reward(id):0),0);
@@ -206,6 +312,7 @@ function chart(s,t,site,filter){
   return svg+'<g stroke="none" font-size="14" font-weight="600" letter-spacing="2" fill="#bed1ea"><text x="55" y="23">МОСКВА</text><text x="378" y="23">ПЕТЕРБУРГ</text></g></svg>'+pins;
 }
 function atlas(){
+  api.syncWallet();
   const s=api.state(),t=progress(s),d=dialog('atlas','Карта событий');
   const remaining=[...tasks,...secrets].filter(([id])=>!t.done(id));
   let site=path[t.story]||remaining[0]?.[1]||'office',filter='all';
@@ -217,7 +324,16 @@ function atlas(){
   function show(){
     for(const el of d.querySelectorAll('[data-filter]'))el.setAttribute('aria-pressed',el.dataset.filter===filter);
     d.querySelector('.aMap').innerHTML=chart(s,t,site,filter);
-    const route=(id,label,loc=site)=>{
+    const place=loc=>(north(loc)?'Петербург':'Москва')+' · '+sites[loc][2];
+    const clue=(id,text)=>t.story===t.total&&id==='liminal'&&t.done('plane4')&&t.done('plane5')
+      ?'На третьем этаже войди в лифт. Нажми «− − / Нет сигнала» и найди дверь «Выход».':text;
+    const route=(id,label,loc=site,goal)=>{
+      if(t.story===t.total&&!s.playing){
+        if(goal==='fast'||goal==='coffee'){
+          id=goal==='fast'?'planFast':'planCoffee';label='Выбрать рейс';
+        }
+        if(id==='clubDoor'&&!window.club25?.unlocked()){id='deskBtn';label='К диско в офис'}
+      }
       const locked=id==='clubDoor'&&!window.club25?.unlocked()||id!=='story'&&(s.playing&&(north(loc)!==s.north||id==='incidentMap'&&!['roof','home'].includes(s.phase))||$('chooser')&&!$('chooser').hidden&&($(id)?.disabled||$(id)?.hidden));
       if((id==='globe'||id==='turbo')&&s.playing)return '<small>Из главного меню · смена сохранится</small>';
       return '<button data-go="'+id+'" data-at="'+loc+'" '+(locked?'disabled':'')+'>'+(locked?(s.playing&&north(loc)!==s.north?'После перелёта':'Откроется позже'):label+' →')+'</button>';
@@ -225,7 +341,7 @@ function atlas(){
     let html='';
     if(filter==='story'||filter==='all'&&(site===path[t.story]||!path[t.story]&&site==='office')){
       html+='<article class="aLead"><small>'+(t.story===t.total?'Готово':'◆ Сюжет · обязательно')+'</small><h3>'+main+'</h3><p>'+(t.story===t.total?(remaining.length?'Поищи пропущенные задания и находки на карте.':'Вся команда встретила праздник вместе.'):(s.goal?.[1]||'Подготовь праздник в Москве, запиши открытку в Петербурге и вернись к команде.'))+'</p>'+
-        (t.story===t.total?'<button data-award>Посмотреть награду →</button>':route('story',s.playing?'К цели':'Продолжить смену'))+'</article>';
+        (t.story===t.total?'<button data-globe>Снежный шар →</button><button data-award>Посмотреть награду →</button>':route('story',s.playing?'К цели':'Продолжить смену'))+'</article>';
     }
     if(filter==='story'){
       html+=steps.map((step,i)=>'<button data-stage="'+path[i]+'" class="aStep '+(i===t.story?'aActive':'')+'">'+(i<t.story?'✓ ':i===t.story?'◆ ':'◇ ')+step+'</button>').join('');
@@ -234,16 +350,16 @@ function atlas(){
       const [,,name,dest]=sites[site];
       if(filter==='all')html+='<article><small>'+(north(site)?'Петербург':'Москва')+'</small><h3>'+name+'</h3>'+route(dest,'Перейти')+'</article>';
       if(filter==='all'&&t.story===t.total&&remaining.length&&remaining[0][1]===site){
-        const [,,label,hint,go]=remaining[0];
-        html+='<article class="aLead"><small>Путь к 100%</small><h3>'+label+'</h3><p>'+hint+'</p>'+route(go||dest,'К заданию')+'</article>';
+        const [id,loc,label,hint,go]=remaining[0];
+        html='<article class="aLead"><small>Путь к 100% · '+place(loc)+'</small><h3>'+label+'</h3><p>'+clue(id,hint)+'</p>'+route(go||dest,'К заданию',loc,id)+'</article>'+html;
       }
       if(filter==='all'&&site==='office'){
         for(const [id,title,hint] of [['link','Сквозной созвон','Верни снежок в Петербург через экран переговорной.'],['echo','Вторая Искра','Поднимись к часам и сыграй вместе со своим отражением.'],['parallax','Пересменка','Шагни в прошлое и оставь в переговорной послание из света.']]){
           html+='<article class="'+(earned.has(id)?'aDone':'')+'"><small>'+(earned.has(id)?'✓ На открытке':'Дополнительная история')+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+route(id+'Start','Начать')+'</article>';
         }
       }
-      html+=events.filter(a=>filter!=='all'||t.story!==t.total||a!==remaining[0]).sort(([a],[b])=>Number(t.done(a))-Number(t.done(b))).map(([id,loc,title,hint,go])=>'<article class="'+(t.done(id)?'aDone':'')+'"><small>'+(t.done(id)?'✓ Выполнено':secrets.some(a=>a[0]===id)?'✧ Находка':'◇ По желанию')+' · '+sites[loc][2]+'</small><h3>'+title+'</h3><p>'+hint+'</p>'+
-        (go||filter!=='all'?route(go||sites[loc][3],'Перейти',loc):'')+'</article>').join('');
+      html+=events.filter(a=>filter!=='all'||t.story!==t.total||a!==remaining[0]).sort(([a],[b])=>Number(t.done(a))-Number(t.done(b))).map(([id,loc,title,hint,go])=>'<article class="'+(t.done(id)?'aDone':'')+'"><small>'+(t.done(id)?'✓ Выполнено':secrets.some(a=>a[0]===id)?'✧ Находка':'◇ По желанию')+' · '+(t.story===t.total&&!t.done(id)?place(loc):sites[loc][2])+'</small><h3>'+title+'</h3><p>'+clue(id,hint)+'</p>'+
+        (go||filter!=='all'||t.story===t.total&&!t.done(id)?route(go||sites[loc][3],'Перейти',loc,id):'')+'</article>').join('');
     }
     if(t.percent===100&&filter==='all'&&site==='office')html='<article class="aLead"><h3>Все искры собраны</h3><p>Обе команды на связи. В городе больше нет белых пятен.</p></article>'+html;
     list.innerHTML=html;list.scrollTop=0;
@@ -257,6 +373,7 @@ function atlas(){
     if(b.go){d.close();api.navigate(b.go,north(b.at))}
     if('shop'in b){shop(d);$('market').addEventListener('close',()=>{d.querySelector('[data-shop] span').textContent=' · '+rub(api.state().money)},{once:true})}
     if('award'in b)award();
+    if('globe'in b)globe(btn);
   });
   show();d.showModal();d.querySelector('[data-close]').focus();
 }

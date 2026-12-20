@@ -769,12 +769,12 @@ window.iskraArena=function(canvas,game,isHost,onEvent){
   function ignore(e){return e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.target?.closest?.("input,textarea,select,[contenteditable=true]")}
   const arrows=["KeyA","ArrowLeft","KeyD","ArrowRight","KeyW","ArrowUp","KeyS","ArrowDown"];
   listen(window,"keydown",e=>{
-    if(ignore(e)||!arrows.includes(e.code))return;
+    if(canvas.inert||ignore(e)||!arrows.includes(e.code))return;
     if(tennis&&arrows.indexOf(e.code)>3)return;
-    e.preventDefault();e.stopPropagation();keys.add(e.code);
+    e.preventDefault();e.stopPropagation();if(!e.repeat)keys.add(e.code);
   },true);
   listen(window,"keyup",e=>{keys.delete(e.code)},true);
-  listen(window,"blur",()=>{keys.clear();pointer=-1});
+  listen(window,"blur",releaseInput);
   function sample(delta){
     const dt=stepTime(delta),key=i=>+(keys.has(arrows[i])||keys.has(arrows[i+1]));
     const dx=key(2)-key(0),dy=key(6)-key(4);
@@ -806,10 +806,13 @@ window.iskraArena=function(canvas,game,isHost,onEvent){
   for(const name of ["pointerup","pointercancel","lostpointercapture"]){
     listen(canvas,name,e=>{if(pointer===e.pointerId)pointer=-1});
   }
-  function destroy(){
-    gone=true;listeners.forEach(f=>f());keys.clear();
+  function releaseInput(){
+    keys.clear();
     try{if(pointer>=0)canvas.releasePointerCapture(pointer)}catch{}
-    pointer=-1;canvas.style.touchAction=oldTouch;
+    pointer=-1;
+  }
+  function destroy(){
+    gone=true;listeners.forEach(f=>f());releaseInput();canvas.style.touchAction=oldTouch;
     background=null;sprites.length=sparks.length=trail.length=0;
   }
   const persp=tennis?.00026:.00012;
@@ -1251,7 +1254,16 @@ window.iskraArena=function(canvas,game,isHost,onEvent){
     p[1].y=predict.y=clamp(auth.p[3],-446,-48);
     sparks.length=trail.length=0;
   }
-  return {sample,step,snapshot,receive,draw,destroy,restoreInput};
+  // Solo practice uses the same bat, collisions, serve and score. The
+  // opponent reacts after the ball nears the net and can miss the corners.
+  function practice(dt){
+    const returning=b.vy<0&&b.y<85;
+    const edge=(rally+score[0]+score[1])%3===0?-38:38;
+    const aim=returning?b.x+edge:0;
+    const x=p[1].x+limit(aim-p[1].x,(returning?390:170)*dt);
+    return [clamp(.5-x/(2*span)),.5];
+  }
+  return {sample,step,snapshot,receive,draw,destroy,releaseInput,restoreInput,practice};
 };
 })();
 
@@ -1446,16 +1458,16 @@ window.iskraKicker=function(canvas,game,isHost,onEvent){
   const arrows=["KeyA","ArrowLeft","KeyD","ArrowRight"];
   function boost(){target[1]=(target[1]+1/1024)%1}
   listen(window,"keydown",e=>{
-    if(ignore(e))return;
+    if(canvas.inert||ignore(e))return;
     if(e.code==="Space"||e.code==="KeyW"||e.code==="ArrowUp"){
       if(e.target?.closest?.("button"))return;
       if(!e.repeat)boost();
-    }else if(arrows.includes(e.code))keys.add(e.code);
+    }else if(arrows.includes(e.code)){if(!e.repeat)keys.add(e.code)}
     else return;
     e.preventDefault();e.stopPropagation();
   },true);
   listen(window,"keyup",e=>{keys.delete(e.code)},true);
-  listen(window,"blur",()=>{keys.clear();pointer=-1});
+  listen(window,"blur",releaseInput);
   function sample(delta){
     const dt=stepTime(delta),key=i=>+(keys.has(arrows[i])||keys.has(arrows[i+1]));
     target[0]=clamp(target[0]+(key(2)-key(0))*dt*1.5);
@@ -1495,10 +1507,13 @@ window.iskraKicker=function(canvas,game,isHost,onEvent){
   for(const name of ["pointerup","pointercancel","lostpointercapture"]){
     listen(canvas,name,e=>{if(pointer===e.pointerId)pointer=-1});
   }
-  function destroy(){
-    gone=true;listeners.forEach(f=>f());keys.clear();
+  function releaseInput(){
+    keys.clear();
     try{if(pointer>=0)canvas.releasePointerCapture(pointer)}catch{}
-    pointer=-1;canvas.style.touchAction=oldTouch;
+    pointer=-1;
+  }
+  function destroy(){
+    gone=true;listeners.forEach(f=>f());releaseInput();canvas.style.touchAction=oldTouch;
     background=null;sprites.length=sparks.length=trail.length=0;
   }
   const persp=.00009;
@@ -2000,7 +2015,7 @@ window.iskraKicker=function(canvas,game,isHost,onEvent){
     }
     c.globalAlpha=1;
   }
-  return {sample,step,snapshot,receive,draw,destroy,restoreInput};
+  return {sample,step,snapshot,receive,draw,destroy,releaseInput,restoreInput};
 };
 })();
 </script>
@@ -2094,7 +2109,7 @@ function dropBoard(){
   $('court').hidden=$('hold').hidden=$('shade').hidden=true;$('deck').hidden=false;
   document.body.classList.remove('play','popped');
 }
-let recovering=false,lagged=false,countdown=0,finalState=null,pass='';
+let training=false,recovering=false,lagged=false,countdown=0,finalState=null,pass='';
 function savedSeat(write=false){
   if(host||!room)return '';
   const key='iskra-seat24/'+room.slice(0,16);
@@ -2117,7 +2132,7 @@ function savedSeat(write=false){
 }
 function stopWaiting(){recovering=false;clearInterval(countdown)}
 function release(){
-  stopWaiting();finalState=null;wins=[0,0];
+  stopWaiting();training=false;finalState=null;wins=[0,0];
   epoch++;wire?.close();wire=null;dropBoard();round=0;phase='menu';$('ping').hidden=true;
 }
 function menu(){
@@ -2132,6 +2147,8 @@ function exit(){
   location.replace(new URL('./',location.href).href);
 }
 function lobby(tag,title,text){
+  $('poster').hidden=$('lead').hidden=false;
+  $('sharing').after($('actions'));
   dropBoard();$('menu').hidden=true;$('lobby').hidden=false;$('sharing').hidden=true;
   $('poster').classList.toggle('cupMode',inCup());$('poster').classList.toggle('green',game==='kicker');$('poster').classList.toggle('blue',game==='hockey');$('poster').querySelector('use').setAttribute('href','#'+(mode||game));
   $('duelTag').textContent=tag;$('title').textContent=title;$('lead').textContent=text;
@@ -2147,12 +2164,18 @@ function create(g){
   release();host=true;pickMode(g);
   room=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');connect();
 }
+function train(){
+  release();
+  host=true;training=true;pickMode('tennis');
+  buttons('actions');start();
+}
+const solo=['Теннис с компьютером',train];
 function connect(){
   release();phase='connecting';
   lobby(host?'Пригласить коллегу':'Подключение',roomName(),host?'Отправь ссылку одному коллеге. Оставь эту вкладку открытой.':rule());
   if(!/^https?:/.test(href)||!window.isSecureContext||!crypto.subtle){
     message('Для игры вдвоём нужна страница с HTTPS.');
-    buttons('actions',['Открыть онлайн',()=>window.open('https://iskra-night-shift.riskman31.chatgpt.site/duel.html','_blank','noopener'),true],['Назад',menu]);
+    buttons('actions',['Открыть онлайн',()=>window.open('https://riskman5.github.io/iskra-night-shift/duel.html','_blank','noopener'),true],solo,['Назад',menu]);
     return;
   }
   $('sharing').hidden=!host;$('share').hidden=!navigator.share;
@@ -2165,8 +2188,13 @@ function connect(){
   wire=window.iskraWire({host,room,game:mode,pass,event:(type,data)=>{
     if(token!==epoch)return;
     if(type==='status'){
-      message(({starting:'Подключаемся…',waiting:'Стол открыт. Ждём коллегу…',dialing:'Устанавливаем связь с коллегой…',offline:'Сервер связи недоступен. Попробуй другую сеть или две вкладки в одном браузере.'})[data],data==='waiting');
-      if(data==='offline')buttons('actions',['Повторить',connect,true],['К столам',menu]);
+      message(({starting:'Подключаемся…',waiting:'Стол открыт. Ждём коллегу…',dialing:'Устанавливаем связь с коллегой…',offline:host?'Сервер связи недоступен. Сыграй без сети или открой ссылку ниже в соседней вкладке.':'Сервер связи недоступен. Сыграй без сети или повтори попытку.'})[data],data==='waiting');
+      if(data==='offline'){
+        $('poster').hidden=true;$('lead').hidden=true;
+        $('duelTag').textContent='Игротека';
+        $('sharing').before($('actions'));
+        buttons('actions',solo,['Повторить',connect,true],['К столам',menu],['В игру',exit]);
+      }
     }else if(type==='open'){
       connection=data;savedSeat(true);ready();
     }else if(type==='recover'){
@@ -2202,7 +2230,7 @@ function waiting(until){
   function refresh(){
     const remaining=Math.max(0,Math.ceil((until-Date.now())/1000));
     const prefix=host?'Соперник может вернуться по прежней ссылке из того же браузера.':'Восстанавливаем связь автоматически.';
-    $(gameVisible?'popMsg':'notice').textContent=prefix+' Осталось '+remaining+' с.';
+    $(gameVisible?'popMsg':'notice').textContent=prefix+' До закрытия стола '+remaining+' с.';
   }
   refresh();countdown=setInterval(refresh,500);
 }
@@ -2254,15 +2282,18 @@ function end(reason){
   lobby(roomName(),({timeout:'Время ожидания истекло',busy:'Стол уже занят',left:'Коллега вышел',lost:'Связь прервалась',offline:'Стол недоступен',expired:'Время вышло'})[reason]||'Матч завершён',
     final+(host?'Открой новый стол, чтобы сыграть ещё раз.':reason==='busy'?'Попроси новую ссылку у коллеги.':'Проверь, что у коллеги открыта вкладка с этим столом.'));
   if(reason==='offline'||reason==='lost')message('Некоторые офисные сети блокируют WebRTC. Попробуйте другую сеть.');
-  buttons('actions',host?['Новая ссылка',()=>create(mode),true]:['Повторить',connect,true],['К столам',menu],['В игру',exit]);
+  const fallback=['offline','lost','timeout','expired'].includes(reason)?[solo]:[];
+  buttons('actions',host?['Новая ссылка',()=>create(mode),true]:['Повторить',connect,true],...fallback,['К столам',menu],['В игру',exit]);
 }
 function pop(title,text,...actions){
+  arena?.releaseInput();$('board').inert=true;
   document.body.classList.add('popped');$('shade').hidden=false;
   $('popTag').textContent=name()+'  ·  '+me+' : '+them;
   $('seriesNote').textContent=inCup()||phase==='result'||round>1?summary(tally()):'';
   $('popTitle').textContent=title;$('popMsg').textContent=text;buttons('popActs',...actions);$('popTitle').focus({preventScroll:true});
 }
 function hidePop(){
+  $('board').inert=false;
   document.body.classList.remove('popped');$('shade').hidden=true;$('board').focus({preventScroll:true});
 }
 function tell(t,v){return wire?.send({t,r:round,v})}
@@ -2291,7 +2322,7 @@ function start(resuming=false){
   paused=vote=otherVote=exiting=false;remote=[.5,.7];lastCount=sentAt=stamp=0;
   $('deck').hidden=true;$('court').hidden=$('hold').hidden=false;document.body.classList.add('play');
   $('home').textContent=$('away').textContent='0';
-  $('foot').textContent=gameHint();
+  $('foot').textContent=training?'С компьютером · До 5 очков':gameHint();
   $('rule').textContent=tip();$('ticker').hidden=false;$('digit').textContent='3';
   arena=(game==='kicker'?window.iskraKicker:window.iskraArena)($('board'),game,host,chime);
   hidePop();frame=requestAnimationFrame(tick);
@@ -2315,20 +2346,24 @@ function tick(time){
     lagged=false;lastCount=0;$('ticker').hidden=true;$('rule').textContent=tip();
   }
   const input=arena.sample(dt);
-  if(host)arena.step(dt,input,remote);
+  if(host)arena.step(dt,input,training?arena.practice(dt):remote);
   const s=arena.snapshot();
-  if(time-sentAt>=39||!sentAt||s.winner!==-1){
+  if(!training&&(time-sentAt>=39||!sentAt||s.winner!==-1)){
     if(!host)tell('i',input);else if(s.winner===-1)tell('s',s);else control('s',s);
     sentAt=time;
   }
   arena.draw(dt);paint(s);
 }
-function paint(s){
+function updateScore(s){
   const a=s.score[host?0:1],b=s.score[host?1:0];
   if(a!==me||b!==them){
     $('rule').textContent=a>me?'Твоё очко!':'Очко соперника';
     $('home').textContent=me=a;$('away').textContent=them=b;
+    if(paused)$('popTag').textContent=name()+'  ·  '+me+' : '+them;
   }
+}
+function paint(s){
+  updateScore(s);
   const n=Math.ceil(s.count);if(!n)$('ticker').hidden=true;
   if(lastCount!==n){lastCount=n;$('ticker').hidden=!n;$('digit').textContent=n;if(n)chime('count')}
   if(s.winner!==-1){
@@ -2337,6 +2372,8 @@ function paint(s){
   }
 }
 function result(){
+  if(training)return pop(me>them?'Победа!':'Победил компьютер','Тренировка окончена.',
+    ['Сыграть ещё',train,true],['К столам',menu],['В игру',exit]);
   const pair=tally(), done=finishedCup(pair), won=me>them;
   const next=labels[sport(nextTally())];
   const action=!inCup()?'Реванш':done?'Новый кубок':next+' →';
@@ -2356,6 +2393,10 @@ function result(){
 function pause(value,notify=true,leaving=false){
   if(phase!=='play')return;
   paused=value;exiting=leaving;stamp=0;
+  // A pause can arrive between a point and the next 39 ms state packet.
+  if(value&&host&&wire)control('s',arena.snapshot());
+  if(training)return value?pop(leaving?'Выйти из тренировки?':'Пауза','Теннис с компьютером',
+    ['Продолжить',()=>pause(false),true],['К столам',menu],['В игру',exit]):hidePop();
   if(notify&&!tell('pause',value))return wire.recover();
   if(!value)return hidePop();
   pop(leaving?'Выйти из матча?':'Пауза',leaving?'Игра завершится для обоих.':notify?'Продолжить может любой игрок.':'Коллега поставил игру на паузу.',
@@ -2388,12 +2429,22 @@ function read(m){
   if(!host&&m.t==='s'){
     arena.receive(m.v);
     // A point may have just been scored as the guest hit pause.
-    if(paused&&arena.snapshot().winner!==-1)paused=false;
+    const snapshot=arena.snapshot();
+    if(snapshot.winner!==-1)paused=false;
+    else updateScore(snapshot);
   }
 }
 $('hold').onclick=()=>pause(true);
 $('exit').onclick=()=>phase==='play'?pause(true,true,true):exit();
 document.addEventListener('keydown',e=>{
+  if(e.key==='Tab'&&!$('shade').hidden&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    const box=$('popActs'),first=box.firstElementChild,last=box.lastElementChild;
+    const active=document.activeElement;
+    if(first&&(!box.contains(active)||active===(e.shiftKey?first:last))){
+      e.preventDefault();(e.shiftKey?last:first).focus();
+    }
+    return;
+  }
   if(e.code!=='Escape')return;
   e.preventDefault();if(e.repeat)return;
   if(recovering)return menu();
