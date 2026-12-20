@@ -186,11 +186,13 @@ window.iskraVending=function(T){
   block(frame,night,0,1.04,-.22,1.26,2.02,.418,.044);
   for(const s of [-1,1]){
     block(frame,night,s*.59,1.04,.183,.08,2.01,.46,.017);
-    block(frame,yellow,s*.616,1.083,-.005,.028,1.783,.782,.012);
+    // Keep the side sheet 10 mm proud of the chassis, and the louvres
+    // another 6 mm beyond it. Coplanar faces flicker through the lounge door.
+    block(frame,yellow,s*.626,1.083,-.005,.028,1.783,.782,.012);
     block(frame,0x080f20,s*.425,.045,0,.204,.09,.63,.017);
     block(frame,0x28344a,s*.585,1.16,.403,.073,1.34,.039,.013);
     block(glints,0xffe890,s*.584,1.17,.423,.013,1.30,.006);
-    for(let j=0;j<13;j++)block(frame,0x354158,s*.614,.24+j*.027,-.17,.032,.011,.36);
+    for(let j=0;j<8;j++)block(frame,0x354158,s*.63,.25+j*.043,-.17,.032,.019,.36);
   }
   block(frame,night,0,1.92,.166,1.251,.26,.517,.028);
   block(frame,yellow,0,1.92,.366,1.24,.222,.12,.026);
@@ -222,9 +224,9 @@ window.iskraVending=function(T){
   block(frame,0x081521,.42,.799,.421,.18,.047,.016,.006);
   block(glints,yellow,.42,.795,.43,.127,.008,.001);
   // Recessed collection tray with a lip in front, plus the compressor grille.
-  block(frame,night,0,.165,.183,1.24,.247,.46,.025);
+  block(frame,night,0,.165,.183,1.24,.247,.45,.025);
   block(frame,0x29354b,0,.542,.188,1.21,.134,.45,.016);
-  block(frame,night,.423,.38,.187,.295,.26,.45);
+  block(frame,night,.423,.38,.187,.295,.26,.44);
   block(frame,0x080e1b,-.139,.382,.018,.842,.235,.097);
   block(frame,0x46546b,-.139,.285,.221,.84,.025,.351);
   block(frame,yellow,-.139,.306,.409,.84,.036,.034,.008);

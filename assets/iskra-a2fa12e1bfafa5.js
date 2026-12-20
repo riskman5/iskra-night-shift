@@ -32864,7 +32864,7 @@ varying vec3 softUV;
       const floorTexture=$n(f);
       const floor=panel(group,0,0,1.02,10.24,10.24,new nt({map:floorTexture,roughness:.635,metalness:.075}));
       floor.rotation.x=-rad;floor.receiveShadow=true;
-      window.iskraDistrict(window.iskraInteriorKit.T,group,moscow?17:5,!moscow);
+      window.iskraDistrict(window.iskraInteriorKit.T,group,moscow?2:5,!moscow);
       const glass=tn(1024,384);
       glass.fillStyle=moscow?"#40608220":"#19366236";glass.fillRect(0,0,1024,384);
       for(let i=0;i<490;i++){
@@ -32905,15 +32905,15 @@ varying vec3 softUV;
         box(hard,ink,s*5.06,1.6,1,.23,3.2,9);
         for(let i=0;i<63;i++){
           const z=i*.139-3.23;
-          box(walnut,moscow?(i%5?0x396964:0x285854):(i%5?0x976947:0x8e6446),4.929*s,1.62,z,.078,3.18,.091);
+          box(walnut,moscow?(i%5?0x665348:0x493a36):(i%5?0x976947:0x8e6446),4.929*s,1.62,z,.078,3.18,.091);
         }
         box(steel,ink,s*4.8,.087,.93,.18,.174,8.6);
-        box(glow,moscow?0x76e6cd:sun,4.703*s,.12,.93,.016,.018,8.6);
+        box(glow,moscow?0xffba57:sun,4.703*s,.12,.93,.016,.018,8.6);
         for(const z of [-2.72,-.85,1,2.9,4.78])
           box(glow,moscow?0xffcf87:snow,4.882*s,1.64,z,.018,3.17,.029);
         // Suspended amber-edged wayfinding boards.
         const label=tn(1024,236);
-        label.fillStyle=moscow?"#082c31":"#151a25";label.fillRect(0,0,1024,236);
+        label.fillStyle=moscow?"#18253b":"#151a25";label.fillRect(0,0,1024,236);
         P6(label,47,38,156);
         if(moscow){
           OJ(label,253,137,"МОСКВА",131,"#fff1cc");
@@ -33003,7 +33003,7 @@ varying vec3 softUV;
       }
       // The refill counter and Pavel's personal stash.
       box(hard,ink,-.819,.523,-2.066,2.36,1.046,.584,.026);
-      for(let i=0;i<26;i++)box(walnut,moscow?0x31655e:0x98643d, -1.946+i*.09,.506,-1.766,.058,.863,.053);
+      for(let i=0;i<26;i++)box(walnut,moscow?0x4c5568:0x98643d, -1.946+i*.09,.506,-1.766,.058,.863,.053);
       box(hard,0x313945,-.819,1.047,-2.05,2.42,.074,.716,.027);
       box(glow,sun,-.819,.973,-1.725,2.292,.024,.03);
       box(steel,rubber,-.819,.56,-1.709,.97,.331,.097,.04);
@@ -33203,8 +33203,10 @@ varying vec3 softUV;
           left.rotation.y=right.rotation.y=split?rad:0;
         }
       }
+      const wing=window.iskraGymFloor.build({T:window.iskraInteriorKit.T,parent:group,moscow,
+        box,rod,cyl,ball,put,flush,panel,tn,texture:$n,shadow:j0,hard,steel,glow,walnut,bench,pressRack,pressBar,bar});
       update({mode:"idle"});
-      return {group,update};
+      return {group,wing,update};
     }
     // Pavel's gym. Hand grips, bench and feet use the same local frame as
     // the skin. Segment lengths match the original two-bone solver.
@@ -64555,7 +64557,7 @@ const journey = (() => {
     })();
 
     function makeTrainingRoom(moscow){
-      const world=new L0(),camera=new d0(43,1,.052,55);
+      const world=new L0(),camera=new d0(43,1,.052,110);
       world.environment=e.environment; world.environmentIntensity=.28;
       world.background=new ze(0x182031);
       const key=new Oi(0x92c5ff,2.23),fill=new Oi(0xb5ceff,1.06);
@@ -64580,8 +64582,10 @@ const journey = (() => {
         lamp.position.set(-1.29,2.76,1.68);
         lamp.color.setHex(0xffe7c8);
         lamp.intensity=9.3;lamp.distance=5.9;
-        key.target.position.set(0,.26,0);
-        key.position.set(-4.2,9.7,-4.1);
+        const z=set.wing.visible?Math.round(m.position.z*8)/8:0;
+        key.target.position.set(0,.26,z);
+        key.position.set(-4.2,9.7,z-4.1);
+        if(z>4){lamp.position.set(.9,2.77,7.63);lamp.intensity=8.4;lamp.distance=8}
       }};
       const shots={
         // Camera, aim, height and minimum width of the action in metres.
@@ -64632,26 +64636,68 @@ const journey = (() => {
             seated.pose(t,value,targets);
             const portrait=aspect<1.04;
             lens.aspect=aspect;
-            const size=Math.max(2.23,3.17/aspect),dist=3.76;
+            const size=Math.max(2.16,(portrait?3.16:3.12)/aspect),dist=3.76;
             lens.position.set(-.35+.055*Math.sin(t*.57),1.37,dist);
-            focus.set(portrait?-.025:-.29,.89,.06);
+            focus.set(portrait?-.025:-.29,.91,.06);
             lens.lookAt(focus);
             lens.fov=2*Math.atan(.5*size/dist)*180/Math.PI;
             lens.setViewOffset(M,k,0,k*(portrait?.085:.047),M,k);
           }
+          // Close-ups reuse the office context. The adaptive office scale can
+          // fall below one physical pixel per CSS pixel on a slow frame.
+          const normal=scaleForScene(M,k,Bi,to);
+          const detail=Math.max(normal,Math.min(Bi?1.72:1.28,Math.sqrt((Bi?1280000:2200000)/(M*k))));
+          if(i.getPixelRatio()!==detail)i.setPixelRatio(detail);
           i.setRenderTarget(null);
           i.render(scene,lens);
           return targets;
         };
       }
-      function restore(){
+      function restore(leaving=false){
+        const normal=scaleForScene(M,k,Bi,to);
+        const scale=leaving?normal:Math.max(normal,Math.min(Bi?1.32:1.04,Math.sqrt((Bi?864000:1470000)/(M*k))));
+        if(i.getPixelRatio()!==scale)i.setPixelRatio(scale);
         if(m.parent!==world)world.add(m);
         if(actor.body.parent!==world){
           world.add(actor.body);actor.body.geometry=outfit;
         }
       }
+      function explore(p,dt){
+        restore();clock+=dt;
+        const run=p.running,angle=p.yaw;
+        const px=run?-2.81:p.x,pz=run?10.43:p.z;
+        m.visible=true;m.position.set(px,run?.301:.018,pz);
+        m.rotation.set(0,run?Math.PI:p.face,0,"YXZ");m.scale.setScalar(.54);
+        goatShadow.position.set(px,run?.284:.02,pz);
+        Dl(m,clock,p.speed,0,Sl);Oe(clock,p.speed);
+        actor.pose(clock,false,m.position,2,actor);actor.elapsed=clock;actor.shadow.visible=false;
+        set.update({mode:"walk"});set.wing.visible=true;set.wing.userData.belt(run?p.belt:0,run?Math.round(p.speed*16):0);
+        set.wing.userData.slide(p.doors);set.wing.userData.clock();set.wing.userData.pack(p.mask);
+        camera.clearViewOffset();camera.aspect=M/k;
+        camera.fov=Math.max(58,Math.min(83,73-12*(camera.aspect-1)));
+        camera.userData.gymLens=.46;camera.userData.gymFocus=3.3;
+        if(run){
+          camera.position.set(-.37,1.44,11.83);
+          focus.set(-2.87,.81,10.17);
+        }else{
+          // Boom shortens before the wall. Keep the head above the lower screen edge.
+          const sx=-Math.sin(angle),sz=Math.cos(angle);
+          let distance=camera.aspect<.82?2.45:2.16;
+          if(Math.abs(sx)>.001)distance=Math.min(distance,((sx<0?-4.44:4.44)-px)/sx);
+          if(Math.abs(sz)>.001)distance=Math.min(distance,((sz<0?-2.91:(p.doors===1&&Math.abs(px+sx*distance)<.88?15.06:12.74))-pz)/sz);
+          if(pz>12.5&&Math.abs(sx)>.001)distance=Math.min(distance,((sx<0?-.92:.92)-px)/sx);
+          distance=Math.max(0,distance);
+          const height=1.69+Math.sin(p.pitch)*.64;
+          camera.position.set(px+sx*distance,height,pz+sz*distance);
+          focus.set(px-sx*1.63,height-Math.tan(p.pitch)*(distance+1.63),pz-sz*1.63);
+          m.visible=distance>.39;
+        }
+        camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+        set.wing.userData.reflect(i,world,camera);
+        draw(clock,"play",false,"");
+      }
       function render(state,dt){
-        restore();
+        restore();set.wing.visible=false;goatShadow.position.y=.024;
         clock+=dt;
         const pop=state.hop||0, mode=state.mode;
         m.visible=true;
@@ -64678,7 +64724,7 @@ const journey = (() => {
         camera.position.set(a+drift,b+.35*drift,c);
         camera.lookAt(focus);
         // Focus on the lifter. Keep the spotter and the weights legible.
-        camera.userData.gymLens=mode==="sip"?4.85:mode==="idle"?4.15:mode==="press"?2.3:3.1;
+        camera.userData.gymLens=mode==="sip"?2.38:mode==="idle"?1.5:mode==="press"?1.48:1.75;
         camera.userData.gymFocus=camera.position.distanceTo(focus)-(mode==="sip"?.08:.02);
         const size=Math.max(height,width/aspect);
         camera.fov=2*Math.atan(.5*size/camera.position.distanceTo(focus))*180/Math.PI;
@@ -64692,10 +64738,10 @@ const journey = (() => {
             world.remove(set.group);set=interior(city);world.add(set.group);moscow=city;
           }
           origin=m.parent;world.add(m);(bt?U0.draw:Ee).rest();clock=0;},
-        render,
+        render,explore,
         // A missing optional prop script must not strand the player mid-workout.
         detail:window.iskraGymBag&&window.iskraShaker&&window.iskraSauna&&window.iskraSteamPose?detail:null,
-        leave(){restore();draw.rest();origin.add(m);origin=null;}
+        leave(){restore(true);set.wing.userData.rest();draw.rest();origin.add(m);origin=null;}
       };
     }
 
@@ -64988,7 +65034,7 @@ const journey = (() => {
         get contact(){return is}, resetClock(){Ie=performance.now()},
         talk: open=>Vl(open), inMoscow:()=>!z1(),
         canTrain: moscow=>!journey.playing() || moscow !== z1(),
-        pool:()=>window.iskraFloors.special("pool",tl,Sl),
+        pool:after=>window.iskraFloors.special("pool",tl,Sl,after),
         takeLift(stop,moscow) {
           if (journey.playing() && moscow === z1()) return;
           if (moscow) { arriveFromVisit(stop,true); return; }

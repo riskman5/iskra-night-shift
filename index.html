@@ -3088,11 +3088,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #gym:focus{outline:none}
 #gym[data-phase=mix] #workScene{touch-action:none;cursor:grab}
 #gym[data-phase=mix] #workChoices button:before{content:"↔"}
-#workLift{position:absolute;inset:0;z-index:2;--door:1;pointer-events:none}
-#workLift:before,#workLift:after{content:"";position:absolute;top:0;bottom:0;width:50.1%;background:repeating-linear-gradient(#ffffff04 0 1px,#0000 1px 3px),linear-gradient(112deg,#161725,#514e56 30%,#272736 52%,#45404c 71%,#181924);box-shadow:inset -2px 0 #12101b,inset -4px 0 #ffe6b645,inset 0 6vh 8vh -8vh #ffc362;transform:translateX(calc(-100% * var(--door)))}
-#workLift:after{right:0;transform:scaleX(-1) translateX(calc(-100% * var(--door)))}
-#workLift span{position:absolute;left:50%;top:40%;z-index:1;transform:translate(-50%,-50%);padding:.26em .6em;border-radius:.2em;color:#ffdf73;background:#0e0e19;font:600 clamp(32px,7vh,65px) Unbounded,Onest,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px #0807188c,inset 0 1px 1px #ffdc8599;text-shadow:0 0 14px #ffa30077;opacity:calc(1 - var(--door))}
-#workLift span:before{content:"↓";margin-right:.45em}
 #gym[data-phase=spot] #workChoices button:before{content:"!";outline:3px solid transparent;box-shadow:0 0 0 2px #11111d,0 0 12px #f7bb138c}
 #gym:is([data-phase=spot],[data-phase=lockout]) #workChoices button{position:relative;justify-content:flex-start;min-width:170px;min-height:60px;padding-left:9px;font-size:clamp(20px,3vh,28px);user-select:none;-webkit-touch-callout:none}
 #gym[data-phase=spot] #workChoices button:active:before{transform:scale(.82)}
@@ -3104,7 +3099,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 #gymCity{padding-right:10px;border-right:1px solid #fff6;color:#fff}
 #chooser .officeMap .roomEntry:is(#gymMap,#gymMoscow){flex:0 0 auto;min-height:46px;display:flex;align-items:center;gap:11px;padding:10px 12px;text-align:left;font-size:clamp(15px,1.3vw,18px);font-weight:700;color:#fff9ef;border:1px solid #ffdc8463;background:linear-gradient(107deg,#242237,#393156);text-shadow:none}
-#chooser .officeMap #gymMoscow.roomEntry{background:linear-gradient(107deg,#113333,#16504d)}
+#chooser .officeMap #gymMoscow.roomEntry{background:linear-gradient(107deg,#1d273b,#293852)}
 #chooser .officeMap .roomEntry:before{content:"";display:inline-block;width:26px;height:20px;background-color:#ffdc60;clip-path:polygon(0 41%,10% 41%,10% 18%,20% 18%,20% 5%,30% 5%,30% 41%,70% 41%,70% 5%,80% 5%,80% 18%,90% 18%,90% 41%,100% 41%,100% 59%,90% 59%,90% 82%,80% 82%,80% 95%,70% 95%,70% 59%,30% 59%,30% 95%,20% 95%,20% 82%,10% 82%,10% 59%,0 59%)}
 #chooser .officeMap .roomEntry:after{content:"с Павлом";display:block;position:static;margin-left:auto;transform:none;color:#ffdb6d;font-size:14px;letter-spacing:0}
 #chooser .officeMap .roomEntry:hover,#chooser .officeMap .roomEntry:focus-visible{box-shadow:inset 0 0 0 2px #ffdb6d}
@@ -3788,11 +3783,57 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 <link rel="stylesheet" href="./assets/arcades-3545aa2b4e059e.css">
 <link rel="stylesheet" href="./assets/routes-dce7ad5665ffec.css">
 <link rel="stylesheet" href="./assets/pause-34a0511a7dc07a.css">
-<script defer src="./assets/gym-bag-4080fdacc0f515.js"></script>
+<script defer src="./assets/gym-bag-985d7fbfa74f93.js"></script>
 <script defer src="./assets/shaker-c941136d053dfd.js"></script>
-<script defer src="./assets/sauna-172bf94bc62e30.js"></script>
-<script defer src="./assets/steam-pose-8cbd696758e39b.js"></script>
-<script src="./assets/training-299850c398df21.js"></script>
+<script defer src="./assets/sauna-23605e94199c48.js"></script>
+<script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
+<script src="./assets/gym-floor-b01054bd7541ea.js"></script>
+<script src="./assets/training-82a056a21b7be3.js"></script>
+<style>
+/* Floor two — controls float over the playable scene. */
+#gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
+  --bottom:max(4vh,20px,env(safe-area-inset-bottom));text-shadow:0 1px 5px #030414,0 1px 14px #000b}
+#gymWalk:active{cursor:grabbing}
+#gymWalk [hidden],#gymWalk[hidden],#gym[data-phase=walk] :is(#gymTrack,#gymConsole,#gymCounter){display:none!important}
+#gym[data-phase=walk]{touch-action:none;background:linear-gradient(180deg,#0407196e,transparent 23%,transparent 73%,#080d1a96)}
+#gym[data-phase=walk] .gymHeader{pointer-events:none;z-index:1;max-width:calc(100% - var(--pad)*2 - 156px)}
+#gym[data-phase=walk] #gymHeading{font:600 clamp(17px,2.2vw,25px)/1.18 Onest,Arial,sans-serif;letter-spacing:0}
+#gym[data-phase=walk] #gymMenu button{border:0;background:none;filter:drop-shadow(0 1px 3px #000)}
+#gymWalk button{border:none;border-radius:0;background:none;box-shadow:none;padding:.25em;
+  color:white;min-height:44px;min-width:44px;text-shadow:inherit;font:580 clamp(15px,1.3vw,19px)/1.3 Onest,sans-serif}
+#gymWalk button:hover,#gymWalk button:focus-visible{color:#ffdc92;filter:none}
+#gymWalk button:focus-visible{outline:2px solid #fff9da;outline-offset:3px}
+#gymWalkGo,#gymWalkHelp{position:absolute;bottom:var(--bottom)}
+#gymWalkHelp{left:var(--pad);pointer-events:none;font:500 clamp(14px,1.2vw,17px)/44px Onest,sans-serif}
+#gymWalkGo{right:var(--pad)}
+#gymWalkGo i{display:inline-block;width:15px;height:15px;background:#ffdd98;margin:0 10px 0 0;
+  clip-path:polygon(50% 0,95% 90%,50% 68%,5% 90%)}
+#gymWalk #gymWalkUse{position:absolute;bottom:calc(var(--bottom) + 52px);left:50%;transform:translateX(-50%);
+  white-space:nowrap;font-size:clamp(17px,1.6vw,23px);border-bottom:2px solid #ffd189}
+#gymWalkPad{position:absolute;bottom:var(--bottom);left:var(--pad);width:116px;height:116px;border-radius:50%;
+ border:1px solid #fffc;touch-action:none;background:#05091520}
+#gymWalkPad i{position:absolute;inset:32%;border-radius:50%;background:#fffaddbf;pointer-events:none}
+#gymWalkPace{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);white-space:nowrap;
+ display:flex;gap:15px;align-items:center;font-size:18px;font-variant-numeric:tabular-nums}
+#gymWalk #gymWalkPace button{font-size:29px}
+#gymWalkPad:not([hidden])~#gymWalkHelp{bottom:calc(var(--bottom) + 132px);line-height:1.3}
+@media(max-width:700px){
+ #gymWalk #gymWalkUse{bottom:calc(var(--bottom) + 160px)}
+ #gym[data-running=true] #gymWalk #gymWalkUse{bottom:calc(var(--bottom) + 60px)}
+ #gym[data-phase=walk] .gymLabel svg{display:none}
+ #gym[data-phase=walk] .gymLabel{flex-wrap:wrap;font-size:11px;gap:4px}
+ #gym[data-phase=walk] #gymHeading{font-size:16px}
+ #gym[data-phase=walk] .gymHeader{max-width:calc(100% - var(--pad)*2 - 125px)}
+ #gym[data-phase=walk] #gymMenu{gap:0}
+ #gym[data-phase=walk] #gymMenu button{width:39px;height:42px}
+ #gymWalkHelp{font-size:12px}
+ #gym[data-running=true] #gymWalkHelp{display:none}
+}
+@media(max-height:460px){
+ #gymWalk #gymWalkUse{bottom:calc(var(--bottom) + 49px)}
+ #gymWalkPad{width:96px;height:96px}#gymWalkHelp{display:none}
+}
+</style>
 <style>
 #gym[data-phase=balance] #workChoices{flex-direction:row;gap:12px}
 #gym[data-phase=balance] #workChoices button{justify-content:center;min-height:48px;min-width:102px;padding:8px 0;border-bottom:1px solid currentColor}
@@ -5774,7 +5815,7 @@ window.canPlay3D = () => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-fb2ad9d0fec287.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-a2fa12e1bfafa5.js';
  document.head.append(startLink);
 }
 
@@ -5937,7 +5978,6 @@ window.iskraMenu = function(library){
  <canvas id="workScene" aria-hidden="true" hidden></canvas>
  <div id="gymCurtain"></div>
  <div id="gymBoard">
-  <div id="workLift" hidden aria-hidden="true"><span>17</span></div>
   <div class="gymHeader">
    <div class="gymLabel">
     <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 10h3V6h3V3h4v7h8V3h4v3h3v4h3v4h-3v4h-3v3h-4v-7h-8v7H8v-3H5v-4H2z"/></svg>
@@ -5964,6 +6004,7 @@ window.iskraMenu = function(library){
   <span>Сборы и повторы сохраняются автоматически</span>
   <div id="gymStops" role="group" aria-label="Выбери этаж" hidden></div>
   <button class="gold" id="gymResume">Продолжить</button>
+  <button id="gymRoam" hidden>Вернуться в зал</button>
  </div>
 </section>
 <div class="screen" id="hud" hidden>
@@ -10854,7 +10895,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-fb2ad9d0fec287.js',bytes:4893224};
+ const engine={url:'./assets/iskra-a2fa12e1bfafa5.js',bytes:4896317};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
@@ -10928,7 +10969,7 @@ window.iskraStartLite = function(){
    level5:'./assets/tpay-e08a4fc27484b3.js',level4:'./assets/dolyame-7a1866420f142c.js',
    lunch:['./assets/canteen-768dc12271310f.js','./assets/corridor-8eee7981312502.js'],
    crew:'./assets/crew-7e1992d39d63de.js',arcades:'./assets/arcades-de3669870555ed.js',
-   yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-96f1fd933f9c46.js',wing:'./assets/wing-93b67885c973c4.js',
+   yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-93b67885c973c4.js',
    kadr:'./assets/kadr-8367c515029076.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    aftertime:'./assets/aftertime-251d92ebfe452d.js'
  };

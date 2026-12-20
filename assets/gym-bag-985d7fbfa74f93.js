@@ -1,5 +1,5 @@
-// Pavel's desk on floor 17. Distances are in metres from the middle of the worktop.
-window.iskraGymBag = function(T, scene) {
+// The same duffel and loose kit are visible on the locker bench and in the close-up.
+window.iskraGymBag = function(T, scene, shelf=false) {
   const {PI, sin, cos, abs, min, max} = Math, tau=2*PI;
   const navy=0x191d29, slate=0x39435b, trim=0x8795a8, yellow=0xffc326, cream=0xf6efe1;
   const batches=new Map(), up=new T.Vector3(0,1,0);
@@ -54,45 +54,19 @@ window.iskraGymBag = function(T, scene) {
     return part(scene,new T.PlaneGeometry(w,d),shade.clone(),x,.0006,z,-PI/2);
   }
 
-  // A city panorama behind the window and a string of warm bulbs.
-  const skyline=paint(2048,1024,c=>{
-    const sky=c.createLinearGradient(0,0,0,640);
-    ["#091332","#304975","#ed967b"].forEach((col,i)=>sky.addColorStop(i*.5,col));
-    c.fillStyle=sky;c.fillRect(0,0,2048,1024);
-    for(let j=0;j<3;j++){
-      for(let x=0;x<2048;){
-        const w=35+random()*84, y=328+j*100+random()*235;
-        c.fillStyle=["#394668","#222f4d","#11182d"][j];c.fillRect(x,y,w,1024-y);
-        c.fillStyle="#09092250";c.fillRect(x,y,w*.18,1024-y);
-        c.fillStyle="#ff7151";c.fillRect(x+5,y-5,4,4);
-        for(let i=x+9;i<x+w-7;i+=12)for(let k=y+12;k<920;k+=14)if(random()<.36){
-          c.fillStyle=random()>.6?"#97c7db99":"#f2bc7ce5";c.fillRect(i,k,6,6);
-        }
-        x+=w;
+  if(!shelf){
+    scene.background=new T.Color(0x15213d);
+    box(scene,navy,0,.4,-1.067,6,2.1,.1);
+    for(let i=-5;i<=5;i++){
+      const x=i*.51;
+      for(const row of [0,1]){
+        const y=.003+row*1.12;
+        box(scene,(i+2*row+4)%5===0?0xc68a35:0x374458,x,y,-.983,.494,1.102,.154,.014);
+        box(scene,navy,x+.133,y+.06,-.895,.087,.18,.053,.012);
+        box(scene,cream,x+.133,y+.112,-.867,.031,.013,.008);
+        for(let k=0;k<4;k++)box(scene,navy,x,y+.34+k*.034,-.898,.235,.014,.025,.004);
       }
     }
-  });
-  scene.background=new T.Color(0x15213d);
-  part(scene,new T.PlaneGeometry(6.6,3.3),skyline,0,.1,-1.47);
-  for(let i=-2;i<=2;i++)box(scene,navy,i*.93+.36,0,-1,.032,4,.06);
-  box(scene,slate,0,-.076,-.992,6,.05,.08);
-  const cable=t=>[3*t-1.5,.394+.079*cos(5*PI*t),-.795];
-  cord(scene,navy,.002,72,cable);
-  const bulbs=[];
-  const flare=paint(64,64,c=>{
-    const g=c.createRadialGradient(32,32,0,32,32,32);
-    g.addColorStop(0,"#fff9b9");g.addColorStop(.15,"#ffbe4877");g.addColorStop(1,"#ff822400");
-    c.fillStyle=g;c.fillRect(0,0,64,64);
-  },{transparent:true,depthWrite:false}),flares=[];
-  for(let i=0;i<=26;i++){
-    const [x,y,z]=cable(i/26);
-    box(scene,navy,x,y-.009,z,.008,.024,.009);
-    bulbs.push(new T.SphereGeometry(.012,10,8).translate(x,y-.026,z));
-    flares.push(new T.PlaneGeometry(.14,.14).translate(x,y-.026,z+.012));
-  }
-  part(scene,T.mergeGeometries(bulbs),new T.MeshBasicMaterial({color:0xffe6a1}));
-  part(scene,T.mergeGeometries(flares),flare);
-
   const wood=paint(1024,512,c=>{
     const g=c.createLinearGradient(0,0,0,512);
     g.addColorStop(0,"#955e46");g.addColorStop(.6,"#7f5244");g.addColorStop(1,"#412d31");
@@ -109,32 +83,16 @@ window.iskraGymBag = function(T, scene) {
   part(scene,new T.PlaneGeometry(2.6,1.3),wood,0,0,.154,-PI/2);
   box(scene,0x56352f,0,-.038,.154,2.6,.074,1.3,.018);
   box(scene,0x14182b,0,-.63,.24,4,.1,2);
-  const display=paint(512,288,c=>{
-    c.fillStyle="#0a182e";c.fillRect(0,0,512,288);
-    c.fillStyle="#cfe4f8";c.font="bold 21px Arial";c.fillText("МОНИТОРИНГ  /  17",100,40);
-    for(let j=0;j<2;j++) {
-      c.fillStyle="#142944";c.fillRect(16+j*247,62,233,208);
-      c.strokeStyle=j?"#ffbd50":"#39c9b8";c.lineWidth=3;c.beginPath();
-      for(let i=0;i<40;i++){
-        const x=22+247*j+i*5.6;
-        c.lineTo(x,132+26*sin(i*.4+j)+random()*20);
-        c.fillStyle=c.strokeStyle;c.fillRect(x,257,3,-random()*52);
-      }
-      c.stroke();
+    // The bench continues behind the water bottle and folded towel.
+    for(let j=0;j<3;j++){
+      box(scene,j===1?yellow:cream,-.68,.041+j*.068,-.025,.339,.069,.29,.023);
+      shadow(-.68,-.025,.64,.41);
     }
-  });
-  const monitor=group(scene,-.642,0,-.224);
-  monitor.rotation.y=.27;
-  box(monitor,navy,0,.009,0,.233,.018,.119,.008);
-  shadow(-.642,-.224,.416,.21);
-  box(monitor,slate,0,.107,-.031,.052,.194,.04);
-  box(monitor,navy,0,.246,0,.566,.32,.034,.013);
-  part(monitor,new T.PlaneGeometry(.542,.303),display,0,.247,.0172);
-  const keys=group(scene,-.595,0,.113); keys.rotation.y=.14;
-  box(keys,navy,0,.009,0,.402,.018,.121,.005);
-  for(let j=0;j<5;j++)for(let i=-9;i<=9;i++)box(keys,slate,i*.02,.02,(j-2)*.021,.018,.009,.018);
-  shadow(-.595,.117,.628,.193);
-
+    drum(scene,slate,.554,.14,-.138,.087,.28);
+    drum(scene,navy,.554,.29,-.138,.089,.023);
+    drum(scene,yellow,.554,.218,-.138,.088,.023);
+    shadow(.554,-.138,.33,.32);
+  }
 
   const bag=group(scene,0,0,-.157);
   shadow(0,-.157,.89,.438);
@@ -260,6 +218,10 @@ window.iskraGymBag = function(T, scene) {
   const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.65,metalness:.1});
   for(const [parent,parts] of batches)parent.add(new T.Mesh(T.mergeGeometries(parts),cloth));
   batches.clear();
+  if(shelf){
+    cup.position.set(-.165,0,.146);packet.position.set(-.018,0,.199);roll.position.set(.158,0,.13);
+    return mask=>{cup.visible=!(mask&1);packet.visible=!(mask&2);roll.visible=!(mask&4)};
+  }
   scene.add(new T.HemisphereLight(0xfff9f2,0xa9aed3,1.26));
   const key=new T.DirectionalLight(0xffd9af,1.95);
   key.position.set(-1.3,1.8,1.1);scene.add(key);
@@ -277,7 +239,6 @@ window.iskraGymBag = function(T, scene) {
   return (clock,mask,reduce,aspect,camera)=>{
     const wide=aspect>1;
     const drift=reduce ? 0 : .023*sin(clock*.46);
-    flare.opacity=.89+(reduce ? 0 : .09*sin(clock*1.41));
     camera.position.set(.06+drift,.55,1.082);
     camera.lookAt(0,.141,.01);
     const height=max(wide ? .655 : .724,(wide ? 1.13 : .70)/aspect);
