@@ -3845,8 +3845,8 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/life-2d8f99c4fd0067.js"></script>
-<script src="./assets/floors-179c65a4635990.js"></script>
+<script src="./assets/life-2571fe7b376a10.js"></script>
+<script src="./assets/floors-80b4063ae4d7c7.js"></script>
 </head><body>
 <script>
 /* Moscow midnight. Fixed greetings only, no identifiers or game state in the URL. */
@@ -5763,7 +5763,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|smash|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = () => {
   if(window.iskraLiteRoute)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -10830,7 +10830,11 @@ window.iskraStartLite = function(){
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
   if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
   if(location.hash==='#incident'){intro();visitIncident(false);return;}
-  if(['#liminal','#poolrooms','#pool'].includes(location.hash)){intro();window.iskraFloors.special(location.hash==='#pool'?'pool':'liminal',audio);return}
+  if(['#liminal','#poolrooms','#pool','#2359'].includes(location.hash)){
+    intro();
+    const room=location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
+    window.iskraFloors.special(room,audio);return
+  }
   if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
   if(location.hash==='#drinkit'){intro();visitBridge(false);return;}
   const floorLink=new Map([['#floor3',3],['#dolyame',4],['#tpay',5]]).get(location.hash);
@@ -10925,7 +10929,8 @@ window.iskraStartLite = function(){
    lunch:['./assets/canteen-768dc12271310f.js','./assets/corridor-8eee7981312502.js'],
    crew:'./assets/crew-7e1992d39d63de.js',arcades:'./assets/arcades-de3669870555ed.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-96f1fd933f9c46.js',wing:'./assets/wing-93b67885c973c4.js',
-   kadr:'./assets/kadr-8367c515029076.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-0e1eb65bd7be3e.js'
+   kadr:'./assets/kadr-8367c515029076.js',afterhours:'./assets/afterhours-2aa2973d5ca7df.js',pool:'./assets/pool-fd8216a442aff0.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   aftertime:'./assets/aftertime-251d92ebfe452d.js'
  };
  const sum=core.reduce((tot,entry)=>tot+entry.bytes,engine.bytes);
  const inflight=new Set();

@@ -632,7 +632,17 @@ window.iskraLiminal=(()=>{
       all.forEach(o=>o.dispose());
       scene.clear();
     }
-    return {scene,camera,build,thread,dispose,door};
+    function midnight(){
+      const g=materials.crt.image.getContext('2d');
+      g.fillStyle='#0c1525';g.fillRect(0,0,420,310);
+      g.textAlign='center';g.fillStyle='#ffd994';g.shadowColor='#fb922b';g.shadowBlur=16;
+      g.font='bold 112px Consolas, monospace';g.fillText('00:00',210,172);
+      g.font='bold 30px Consolas, monospace';g.fillText('С НОВЫМ ГОДОМ',210,235);
+      g.shadowBlur=0;g.fillStyle='#08132347';
+      for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
+      materials.crt.needsUpdate=true;
+    }
+    return {scene,camera,build,thread,dispose,door,midnight};
   }
   function hum(sound){
     const enabled=()=>typeof sound==='function'?sound():sound;
@@ -775,6 +785,8 @@ window.iskraLiminal=(()=>{
     const guide=q('.lGuide'),pointer=q('.lArrow'),length=q('.lGuide p'),path=q('.lPath'),turn=q('.lTurn'),pad=q('.lStick');
     const events=new AbortController(),on=(el,name,fn)=>el.addEventListener(name,fn,{capture:true,signal:events.signal});
     const audio=hum(sound),held=new Set(),p={x:0,z:location.hash==='#poolrooms'?-15.7:0};
+    let chapter=false,returned=!!window.iskraLife?.found('aftertime');
+    if(returned)view.midnight();
     let frame,last=0,age=0,travel=0,closed=false,escaped=false,fade=0,where=-1,show=false;
     let yaw=0,pitch=gallery.depthZone(p)?.113:0,look=null,stick=null,ax=0,ay=0,aligning=false,pace=0;
     pad.hidden=!touch;
@@ -817,8 +829,33 @@ window.iskraLiminal=(()=>{
       if(reduce){yaw=destination();pitch=0}
       else aligning=true;
     }
+    const atClock=()=>hypot(p.x+2.35,p.z+5.085)<2.78;
+    async function readClock(){
+      chapter=true;reset();audio.hide();cancelAnimationFrame(frame);
+      leave.hidden=true;tip.hidden=false;tip.textContent='Подключение к ночной смене…';
+      function resume(won,privateLine,error){
+        if(closed)return;
+        if(won){
+          returned=true;view.midnight();window.iskraMilestone?.('aftertime');
+          yaw=atan2(-2.35-p.x,p.z+5.085);pitch=-.095;
+        }
+        chapter=false;reset();fit();
+        if(!document.hidden)audio.show();
+        tip.hidden=false;
+        tip.textContent=error?'Связь прервалась. Попробуй ещё раз.':!won?'Найди освещённую дверь.':
+          privateLine?'«Спасибо, что остался на линии». Теперь на часах полночь.':'«Слышно на всех этажах!» Теперь на часах полночь.';
+        age=0;
+        frame=requestAnimationFrame(loop);
+      }
+      try{
+        await window.iskraFloors.load(window.iskraFloorFiles.aftertime);
+        if(closed)return;
+        window.iskraAftertime.open({shared:renderer,sound,reduce,done:resume});
+      }catch(e){console.warn('23:59',e);resume(false,false,true)}
+    }
     function exit(){
-      if(escaped)return;
+      if(escaped||chapter)return;
+      if(atClock())return readClock();
       if(gallery.landing(p)){
         // The stair at the far end of this doorway is on the ceiling.
         reset();p.x=7.21;p.z=-33.3;yaw=0;pitch=.47;place();
@@ -879,9 +916,12 @@ window.iskraLiminal=(()=>{
       const above=height+.41*min(1,height/.33);
       camera.position.set(p.x,1.42+above-.41*baths.depth(p)+.024*sway*sin(travel*4.2),p.z);
       const landing=gallery.landing(p);
-      leave.hidden=!landing&&where!==map.exit;
+      const monitor=atClock();
+      leave.hidden=!landing&&!monitor&&where!==map.exit;
       if(!leave.hidden){
-        const label=(landing?'Шагнуть в свет':'Выйти')+(touch?'':' · E');
+        const left=sin(atan2(-2.35-p.x,p.z+5.085)-yaw);
+        const arrow=!monitor||abs(left)<.45?'':left<0?'← ':'→ ';
+        const label=arrow+(monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):landing?'Шагнуть в свет':'Выйти')+(touch?'':' · E');
         if(leave.textContent!==label)leave.textContent=label;
       }
       camera.rotation.set(pitch,-yaw,sway*.009*sin(travel*2.1),'YXZ');
@@ -906,13 +946,13 @@ window.iskraLiminal=(()=>{
     function loop(now){
       const dt=last?min(.085,(now-last)/1000):0;last=now;
       if(!document.hidden)advance(dt);
-      if(closed)return;
+      if(closed||chapter)return;
       baths.render(renderer);
       renderer.render(scene,camera);
       frame=requestAnimationFrame(loop);
     }
     on(window,'keydown',e=>{
-      if(e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
+      if(chapter||e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
       e.stopImmediatePropagation();audio.unlock();
       if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
       e.preventDefault();
@@ -923,19 +963,19 @@ window.iskraLiminal=(()=>{
       else if(e.code==='KeyE'||e.code==='Enter')exit();
       else held.add(e.code);
     });
-    on(window,'keyup',e=>{e.stopImmediatePropagation();held.delete(e.code)});
+    on(window,'keyup',e=>{if(chapter)return;e.stopImmediatePropagation();held.delete(e.code)});
     on(window,'blur',e=>{if(e.target===window)reset()});
-    on(document,'visibilitychange',()=>{reset();if(document.hidden)audio.hide();else audio.show()});
-    on(window,'resize',fit);
+    on(document,'visibilitychange',()=>{if(chapter)return;reset();if(document.hidden)audio.hide();else audio.show()});
+    on(window,'resize',()=>{if(!chapter)fit()});
     on(root,'cancel',e=>{e.preventDefault();close()});
     on(root,'pointerdown',audio.unlock);
     on(abort,'click',close);on(path,'click',toggle);on(turn,'click',orient);on(leave,'click',exit);
     on(canvas,'pointerdown',e=>{
-      if(look||escaped)return;
+      if(chapter||look||escaped)return;
       canvas.setPointerCapture(e.pointerId);look={id:e.pointerId,x:e.clientX,y:e.clientY};aligning=false;
     });
     on(canvas,'pointermove',e=>{
-      if(e.pointerId!==look?.id)return;
+      if(chapter||e.pointerId!==look?.id)return;
       yaw+=(e.clientX-look.x)*4.3/max(360,root.clientWidth);
       pitch=clamp(pitch-(e.clientY-look.y)*2.1/root.clientHeight,-1.1,1.1);
       look.x=e.clientX;look.y=e.clientY;

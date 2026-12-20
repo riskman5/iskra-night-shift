@@ -1195,7 +1195,7 @@ async function special(name,sound=true,skin=0,after){
   const files=window.iskraFloorFiles;
   active=true;
   const loading=document.createElement('dialog');
-  const label=name==='pool'?'Бассейн':'Между этажами';
+  const label=name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
   document.body.append(loading);loading.showModal();
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -1227,7 +1227,8 @@ async function special(name,sound=true,skin=0,after){
       if(closed)return;
       if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
       loading.close();
-      (name==='pool'?window.iskraPool:window.iskraLiminal).open({
+      const episode={pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
+      episode[name].open({
         done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
       });
     }catch(error){

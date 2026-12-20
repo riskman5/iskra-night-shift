@@ -8,7 +8,7 @@ let earned=new Set();
 try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a))earned=new Set(a.filter(s=>typeof s==='string'))}catch{}
 const phases=['desk','depart','svo','call','tennis','team','heat','record','return','led','home','roof','done'];
 
-const prizeIds=['runner','throw','pulse','split','drift','pool','yoga','curling','padel','photo','liminal'];
+const prizeIds=['runner','throw','pulse','split','drift','pool','yoga','curling','padel','photo','liminal','aftertime'];
 const milestone=id=>{
   if(earned.has(id))return;
   earned.add(id);
