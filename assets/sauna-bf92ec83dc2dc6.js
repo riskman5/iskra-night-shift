@@ -209,7 +209,7 @@ window.iskraSauna=function(T,scene){
   box(light,0xffffff,0,.386,.244,5.55,.014,.026);
   for(let i=0;i<4;i++)slat(ash(),.59+i*.119,-.562,.114,.05);
   for(let x=-2.4;x<2.6;x+=.8){
-    timber(cedar(),x,.75,-.624,.084,.453,.062);
+    timber(cedar(),x,.75,-.644,.084,.453,.118);
     for(let i=0;i<4;i++)disk(matte,0x956746,x,.59+i*.119,-.536,.007,.004,pi/2);
   }
   box(light,0xffffff,0,.991,-.588,5.55,.012,.02);
@@ -416,7 +416,7 @@ window.iskraSauna=function(T,scene){
   const heat=point(0xff5115,hx,.587,hz,.184,.65);
   const embers=tint(0xee6330);
   shadow(hx,.003,hz,1.08,.94);
-  disk(metal,dark,hx,.09,hz,.256,.154);
+  disk(metal,dark,hx,.077,hz,.256,.154);
   disk(metal,0x302a31,hx,.343,hz,.264,.51);
   disk(embers,0xffffff,hx,.566,hz,.258,.128);
   for(let n=0;n<36;n++){
@@ -445,7 +445,7 @@ window.iskraSauna=function(T,scene){
   }
   // Guard rail between the hot metal and the bench.
   for(const z of [.342,.929]){
-    timber(0xd59f6b,-.667,.331,z,.654,.044,.05,0,0,pi/2);
+    timber(0xd59f6b,-.667,.327,z,.654,.044,.05,0,0,pi/2);
     shadow(-.667,.003,z,.173,.121);
     for(let i=0;i<3;i++)add(ball,metal,gold,-.632,.377+i*.113,z,.005,.009,.009);
   }

@@ -510,7 +510,7 @@ function midnightOffice({T,scene,reduce,touch}) {
             float ao=1.-.8*exp(-dot(screen,screen)*16.);
             ao*=1.-.72*exp(-max(abs(keyboard.x)-.185,0.)*23.-max(abs(keyboard.y)-.07,0.)*29.);
             ao*=1.-.94*exp(-abs(x+1.26)*7.-abs(z+6.3)*8.);
-            ao*=1.-.92*exp(-abs(x+1.69)*5.-abs(z+6.48)*6.);
+            ao*=1.-.92*exp(-abs(x+1.66)*5.-abs(z+5.95)*6.);
             outColor*=ao*(.93+.07*hash(floor(vec2(x*13.,z*517.))));
           #endif
           #ifdef CEILING
@@ -607,13 +607,13 @@ function midnightOffice({T,scene,reduce,touch}) {
       box(steel,x1,.35,z,.084,.7,1.07);
       box(charcoal,x1,.04,z,.11,.08,1.19);
       const xx=x+dir*.79;
-      box(charcoal,xx,.82,z-.27,.34,.036,.25);
+      box(charcoal,xx,.8225,z-.27,.34,.036,.25);
       box(steel,xx,.98,z-.32,.084,.32,.068);
       add(round,solid,0x151723,xx,1.21,z-.282,.685,.416,.069);
       add(sheet,monitor,z===-6&&s<0?0xcccccc:0x828297,xx,1.21,z-.245,.632,.355,1);
-      box(0x383c46,xx,.818,z+.29,.45,.023,.163);
-      for(let j=0;j<5;j++)box(steel,xx,.835,z+.229+j*.029,.41,.011,.021);
-      add(round,solid,steel,xx+.332,.828,z+.27,.06,.044,.11);
+      box(0x383c46,xx,.816,z+.29,.45,.023,.163);
+      for(let j=0;j<5;j++)box(steel,xx,.833,z+.229+j*.029,.41,.011,.021);
+      add(round,solid,steel,xx+.332,.8265,z+.27,.06,.044,.11);
       // Swivel chair.
       const chair=z+1.15;
       add(drum,solid,charcoal,xx,.28,chair,.074,.45,.074);
@@ -630,9 +630,9 @@ function midnightOffice({T,scene,reduce,touch}) {
         add(round,solid,charcoal,xx+.28*q,.7,chair,.082,.046,.255);
       }
     }
-    for(let i=0;i<4;i++)box(ivory,x,.81+i*.006,z+.11,.23,.004,.32,random()*.59);
-    add(drum,solid,0xa9a3a2,x,.863,z-.233,.095,.118,.095);
-    add(drum,solid,0x49332b,x,.924,z-.233,.084,.003,.084);
+    for(let i=0;i<4;i++)box(ivory,x,.8045+(i+.5)*.004,z+.11,.23,.004,.32,random()*.59);
+    add(drum,solid,0xa9a3a2,x,.8635,z-.233,.095,.118,.095);
+    add(drum,solid,0x49332b,x,.9225,z-.233,.084,.003,.084);
     const pillar=z+3.3;
     box(0xada7a4,s*4.78,1.75,pillar,.87,3.5,.71);
     for(let j=-4;j<=4;j++)box(0x856e67,s*4.296,1.75,pillar+j*.078,.095,3.5,.047);
@@ -654,12 +654,14 @@ function midnightOffice({T,scene,reduce,touch}) {
     const angle=j*.072;
     add(drum,receiver,charcoal,-1.422-.138*sin(angle),.816+max(0.,.145-j*.009),-6.397+.115*(1-cos(angle)),.016,.031,.016);
   }
-  add(drum,solid,steel,-1.69,.823,-6.48,.24,.048,.24);
-  add(drum,solid,steel,-1.69,1.096,-6.48,.025,.56,.025);
+  // Keep the entire shade clear of the monitor and its base clear of the phone cord.
+  const lampX=-1.66,lampZ=-5.95;
+  add(drum,solid,steel,lampX,.8285,lampZ,.24,.048,.24);
+  add(drum,solid,steel,lampX,1.096,lampZ,.025,.56,.025);
   const shade=new T.CylinderGeometry(.11,.232,.207,32);
-  add(shade,solid,0xcc8742,-1.69,1.39,-6.48,1,1,1);
-  add(drum,glow,0xffedb5,-1.69,1.282,-6.48,.463,.024,.463);
-  add(sheet,halo,0xffce81,-1.69,1.27,-6.217,1.13,.97,1);
+  add(shade,solid,0xcc8742,lampX,1.39,lampZ,1,1,1);
+  add(drum,glow,0xffedb5,lampX,1.282,lampZ,.463,.024,.463);
+  add(sheet,halo,0xffce81,lampX,1.27,lampZ+.263,1.13,.97,1);
   add(sheet,halo,0xff6611,-1.26,.932,-6.163,.58,.52,1);
   // A corridor of light replaces the next aisle after the call.
   add(cube,solid,0xb3a99b,0,1.75,-18.68,10.6,3.5,.14,0,0,0,exit);
@@ -1393,7 +1395,7 @@ function midnightMall({T,scene,camera,renderer,reduce,touch}) {
   }
   // Lacquered, fluted information counter with a taped message deck.
   const dz=-12.52;
-  pole(0,.52,dz,2,.98,.85,red);
+  pole(0,.505,dz,2,1.01,.85,red);
   for(let i=0;i<92;i++){
     const a=PI*i/46;
     pole(1.99*sin(a),.52,dz+.847*cos(a),.027,.88,.025,i%4===0?gold:0x641b26);
@@ -1453,11 +1455,11 @@ function midnightMall({T,scene,camera,renderer,reduce,touch}) {
       box(x,1.481-.414*i/14,-12.076+.112*i/14-.063*sin(a),.007,.038,.007,dark,0,.46*cos(a)-.23);
     }
   }
-  for(let j=0;j<6;j++)box(1.18,1.056+.011*j,-12.46,.39,.01,.49,j%2?cream:red,.05*j);
+  for(let j=0;j<6;j++)box(1.18,1.0485+.011*(j+.5),-12.46,.39,.011,.49,j%2?cream:red,.05*j);
     {
     const x=-1.24;
-    pole(x,1.08,-12.48,.15,.058,.15,brass);
-    pole(x,1.29,-12.48,.029,.38,.029,gold);
+    pole(x,1.0775,-12.48,.15,.058,.15,brass);
+    pole(x,1.29,-12.48,.029,.4,.029,gold);
     pole(x,1.519,-12.48,.18,.069,.18,0xf5c999);
     panel(x,1.474,-12.48,.22,.038,.16,0xffd69a);
   }

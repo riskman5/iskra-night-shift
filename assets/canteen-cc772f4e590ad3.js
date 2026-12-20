@@ -112,11 +112,11 @@ window.iskraCanteen = function (a) {
     for(let i=0;i<3;i++){
       const z=-5.15-i*5.7;
       sky(sx*8.88,2.11,z,5.46,2.56,-sx*pi/2);
-      box(sx*8.77,2.13,z,.10,2.63,.068,charcoal);
+      box(sx*8.86,2.13,z,.04,2.63,.068,charcoal);
       box(sx*8.76,3.43,z,.18,.12,5.55,charcoal);
-      box(sx*8.72,.81,z,.28,.10,5.55,oak);
+      box(sx*8.86,.81,z,.05,.10,5.55,oak);
     }
-    box(sx*8.82,.38,-11,.32,.76,17.92,oak);
+    box(sx*8.903,.38,-11,.144,.76,17.92,oak);
     for(let i=0;i<4;i++){
       const z=-2.35-i*5.72;
       box(sx*8.69,1.95,z,.30,3.9,.26,stone);
@@ -371,20 +371,20 @@ window.iskraCanteen = function (a) {
   // An open timber canopy frames the kitchen without hiding the people or the dishes.
   for(const x of [-3.52,3.52]) {
     for(const z of [-7.65,-14.35]) {
-      cyl(x,3.48,z,.022,.022,.8,charcoal,10);
+      cyl(x,3.49,z,.022,.022,.826,charcoal,10);
       cyl(x,3.085,z,.077,.077,.07,brass,12);
     }
     box(x,2.92,-11,.18,.30,6.91,oak);
-    box(x,2.752,-11,.065,.018,6.85,warm);
+    box(x,2.762,-11,.065,.018,6.85,warm);
   }
   for(const z of [-7.54,-14.46]){
     box(0,2.92,z,7.21,.30,.18,oak);
-    box(0,2.752,z,7.12,.018,.065,warm);
+    box(0,2.762,z,7.12,.018,.065,warm);
   }
   for(let x=-3.1;x<3.12;x+=.62) box(x,3.01,-11,.072,.10,6.88,oak);
   box(0,2.97,-7.40,3.85,.64,.14,spruce);
   sign(0,2.98,-7.319,3.55,.47,'СТОЛОВАЯ','#fff8ea','#254942');
-  box(0,2.665,-7.307,3.85,.024,.038,brass);
+  box(0,2.665,-7.312,3.85,.024,.038,brass);
 
   function garland(x1,x2,z,y) {
     const count=Math.ceil((x2-x1)*10);
@@ -901,11 +901,11 @@ window.iskraCanteen = function (a) {
   for(const s of [-1,1]) {
     const seat=modeller();
     for(const z of [-5.7,-10.6,-15.5]) {
-      const x=s*8.112;
+      const x=s*7.92;
       const isLunch=s===1&&z===-10.6;
-      box(s*8.515,.208,z,.524,.387,2.486,oak);
+      box(s*8.515,.20075,z,.524,.4015,2.486,oak);
       box(s*8.49,.082,z,.567,.016,2.467,brass);
-      a.rounded(s*8.74,.676,z,.215,.643,2.52,0x793f2c,.037);
+      a.rounded(s*8.725,.676,z,.192,.643,2.52,0x793f2c,.037);
       a.rounded(s*8.585,1.004,z,.122,.021,2.46,0xca825f,.009);
       a.rounded(s*8.479,.473,z,.601,.159,2.476,0xb56949,.047);
       for(let j=0;j<14;j++){
@@ -914,7 +914,7 @@ window.iskraCanteen = function (a) {
       }
       a.rounded(x,.757,z,.854,.076,1.455,stone,.034);
       seat.plinth(x,.681,z,.796,.047,1.379,.038,rim,.008);
-      seat.spin(x,.012,z,black,[[0,.289,.38],[.023,.297,.85],[.045,.262],[.051,.095],[.071,.078,.72,rim],[.093,.072,.85,rim],
+      seat.spin(x,0,z,black,[[0,.289,.38],[.023,.297,.85],[.045,.262],[.051,.095],[.071,.078,.72,rim],[.093,.072,.85,rim],
         [.117,.072,.69],[.582,.072],[.642,.113,.84],[.684,.22]],22);
       shade(x,z,.58,.624,0,.61);
       for(const d of [-.35,.35]){
@@ -973,6 +973,7 @@ window.iskraCanteen = function (a) {
     // Warm strings of festoon lights reflected in the windows behind the booths.
     for(let i=0;i<44;i++){
       const Z=-19.5+i*.386,Y=2.64-.30*Math.abs(Math.sin(i*pi/14));
+      if(i%14===0||i===43)seat.rod(s*8.585,Y,Z,s*8.585,3.9,Z,.008,black,5);
       seat.rod(s*8.585,Y,Z,s*8.585,2.64-.30*Math.abs(Math.sin((i+1)*pi/14)),Z+.386,.005,black,5);
       seat.rod(s*8.585,Y,Z,s*8.585,Y-.067,Z,.012,black,5);
       ball(s*8.585,Y-.084,Z,.029,.043,.029,warm);
@@ -1019,7 +1020,7 @@ window.iskraCanteen = function (a) {
   // the counter. Each portion stays in a group for the order mask.
   const lunch=new T.Group();
   lunch.visible=false;
-  lunch.position.set(8.10,.796,-10.62);
+  lunch.position.set(7.91,.796,-10.62);
   a.scene.add(lunch);
   const tableShadow=shade(0,0,.465,.582,0,.48),cutlery=new T.Group();
   lunch.add(tableShadow,cutlery);
@@ -1088,7 +1089,7 @@ window.iskraCanteen = function (a) {
     carrier.visible=!placed;
     cutlery.visible=fork;
     if(placed){
-      lunch.position.set(8.10,.796,-10.62);
+      lunch.position.set(7.91,.796,-10.62);
       lunch.scale.setScalar(1);
       lunch.rotation.y=0;
     }

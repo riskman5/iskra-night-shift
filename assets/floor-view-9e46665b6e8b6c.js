@@ -210,15 +210,24 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     const obj=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));
-    obj.position.set(side*5.08-.06,.72,-16.39);obj.rotation.y=side>0?Math.PI:0;
-    scene.add(obj);note={obj,side};
+    // Rest both ends of the keel on the round tabletop until launch.
+    const pitch=Math.atan2(tail[1]-nose[1],nose[0]-tail[0]);
+    const height=.5015-nose[0]*Math.sin(pitch);
+    scene.add(obj);note={obj,side,pitch,height};
+    restPlane();
+  }
+  function restPlane(){
+    const {obj,side,pitch,height}=note;
+    obj.position.set(side*5.08,height,-16.67);
+    obj.rotation.set(0,side>0?Math.PI:0,pitch);
   }
   function flight(v){
-    const {obj,side}=note;
+    const {obj,side,pitch,height}=note;
     const u=v*v*(3-2*v),lift=Math.sin(Math.PI*v);
-    obj.position.set(side*(5.08-10.16*u)-.06,.72+1.78*lift,-16.39+2.35*lift);
-    obj.rotation.y=(side>0?Math.PI:0)+side*.64*Math.cos(Math.PI*v);
-    obj.rotation.z=.51*Math.cos(Math.PI*v);obj.rotation.x=.46*Math.sin(2*Math.PI*v);
+    obj.position.set(side*(5.08-10.16*u),height+1.78*lift,-16.67+2.35*lift);
+    const bank=lift*Math.cos(Math.PI*v);
+    obj.rotation.y=(side>0?Math.PI:0)+side*.64*bank;
+    obj.rotation.z=pitch+.51*bank;obj.rotation.x=.46*Math.sin(2*Math.PI*v);
     const small=camera.aspect<.93;
     camera.clearViewOffset();camera.fov=small?58:45;camera.updateProjectionMatrix();
     camera.position.set(obj.position.x-side*(.83+.58*lift),1.08+lift*1.14,obj.position.z+(small?1.38:1.04)+1.2*lift);
@@ -470,15 +479,15 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     function* buildRoom(){
       exterior();yield;
       const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint,shaft,compress};
-      const crew=(...args)=>{
-        if(args[0]==='asya'||args[0]==='vera')colleague={x:args[1],z:args[2],yaw:args[3]};
-        const animate=window.iskraCrew(a,...args);
+      const crew=(role,x,z,yaw,floorY=floor===4?.0095:0)=>{
+        if(role==='asya'||role==='vera')colleague={x,z,yaw};
+        const animate=window.iskraCrew(a,role,x,z,yaw,floorY);
         if(typeof animate==='function')callbacks.push(animate);
       };
       if(floor===3){
         cup=window.iskraCorridor(a);yield;
         meal=window.iskraCanteen(a);yield;
-        crew('barista',2.65,9.4,-1.34);yield;
+        crew('barista',2.65,9.4,-1.34,.028);yield;
         crew('cashier',2.69,-8.55,1.43);yield;
         crew('cook',-2.64,-12.03,-1.84);
       }else if(floor===5){
@@ -620,10 +629,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     booth?.idle(t);
     if(note){
       if(p.paperFlight!=null)flight(p.paperFlight);
-      else{
-        note.obj.position.set(note.side*5.08-.06,.72+.03*Math.sin(2*t),-16.39);
-        note.obj.rotation.set(.08*Math.sin(2.6*t),note.side>0?Math.PI:0,.08);
-      }
+      else restPlane();
     }
     cup?.(p.cup);
     for(const animate of callbacks)animate(t,p.tumble);

@@ -284,6 +284,9 @@
         if(!items.length)return;
         const [car,spill]=T.trafficCar(style);
         spill.dispose();
+        // The traffic model has wheel-well masks extending 61 mm past the tyres.
+        const vertices=car.attributes.position;
+        for(let i=0;i<vertices.count;i++)if(vertices.getY(i)<0)vertices.setY(i,0);
         const cars=new T.InstancedMesh(car,mat,items.length);
         items.forEach(({x,z,yaw,paint},i)=>{
           obj.position.set(x,0,z);obj.rotation.y=yaw;obj.updateMatrix();
@@ -416,7 +419,7 @@
             const r=.461+.022*v,a=PI*u,b=z+r*cos(a);
             return [s*(flank(b,0)+.004),.427+r*sin(a),b];
           });
-          patch(hole,30,1,(u,v)=>[s*.748,.427+.49*sin(2*PI*u)*v,z+.49*cos(2*PI*u)*v]);
+          patch(hole,30,1,(u,v)=>[s*.748,Math.max(.21,.427+.49*sin(2*PI*u)*v),z+.49*cos(2*PI*u)*v]);
         }
         // The entire lower body follows the cut-out for each wheel.
         const stations=[-2.28,-2.25,-2.19,-2.12,-2.02];
@@ -759,6 +762,7 @@
           for(const row of [-1,1]){
             point(.4,4.66,lit,4.99,.052,.11,.17*row);
             point(row*4.8,4.6,0xb84329,.14,.15,segment*2.35);
+            point(row*4.8,4.767,0x18202d,.072,.258,.081);
           }
           point(.4,4.61,glow,10,2.2,1,.25);
         }
@@ -770,7 +774,8 @@
           place(stripe,x-side*cos(yaw)*.28,.39,z+side*sin(yaw)*.28,d,.29,1,yaw-side*PI/2);
           const outside=track.curve(s)*side<-.023;
           if(outside){
-            point(side*7.62,1.17,0x161b29,.17,1.48,.21);
+            point(side*7.62,.955,0x161b29,.17,1.91,.21);
+            point(side*7.49,1.52,0x161b29,.3,.085,.085);
             point(side*7.34,1.52,chevrons[side<0?1:0],3.08,.96,1,0,-side*1.14);
           }
           if(j%3===0){
@@ -1631,16 +1636,20 @@
         slab(side*15.862,y,0,.05,h,32,material);
         for(const x of span)slab(x,y,side*15.862,x?14.6:32,h,.05,material);
       }
-      for(let i=0;i<5;i++)tube(side*(6.37+i*.19),3.76,0,i===0?.092:.051,32,i<2?red:steel,'z');
+      for(let i=0;i<5;i++)tube(side*(6.37+i*.19),3.76,0,i===0?.092:.051,31.76,i<2?red:steel,'z');
+      for(const row of [-12,0,12]){
+        slab(side*6.72,3.655,row,1.08,.047,.09,ink);
+        for(const k of [-1,1])slab(side*6.72+.514*k,3.865,row,.042,.38,.09,ink);
+      }
       for(const z of [-12,-5.5,1.2,9.43]){
         const x=side*8.46;
-        slab(x,2.13,z,.88,4.26,.88,0x80889a);
+        slab(x,2.2275,z,.88,4.455,.88,0x80889a);
         slab(x,.81,z,.91,1.43,.91,accent);slab(x,.142,z,1.01,.285,1.01,ink);
         for(const k of [-1,1]){
-          label(x,2.16,z+k*.46,.617,.617,plates,k===1?0:PI);
+          label(x,2.16,z+k*.443,.617,.617,plates,k===1?0:PI);
           label(x,.51,z+k*.46,.91,.26,stripes,k===1?0:PI);
-          label(x+k*.46,2.16,z,.617,.617,plates,k*PI/2);
-          tube(x+side*.49,1.28,z+k*.47,.065,2.43,black);
+          label(x+k*.443,2.16,z,.617,.617,plates,k*PI/2);
+          tube(x+side*.49,1.2475,z+k*.47,.065,2.495,black);
         }
         shadow(x,z,3.6,3.6);wall(x,z,1.1,1.1);
       }
@@ -1660,7 +1669,7 @@
     }
     // The rolling gate at the far end opens onto this deck's closed course.
     slab(0,1.78,-15.65,7.88,3.56,.38,ink);
-    for(let i=0;i<17;i++)slab(0,.1+.193*i,-15.4,7.58,.176,.09,0x465269);
+    for(let i=0;i<17;i++)slab(0,.1+.193*i,-15.41,7.58,.176,.11,0x465269);
     for(const k of [-1,1]){
       slab(3.88*k,1.74,-15.37,.19,3.48,.21,amber);
       slab(4.34*k,1.15,-15.48,.43,2.3,.4,black);
@@ -1670,7 +1679,8 @@
       tube(k*3.76,.79,-14.5,.145,.12,black);wall(k*3.76,-14.5,.34,.34);
     }
     slab(0,3.45,-15.36,8.1,.13,.21,amber);
-    label(0,2.66,-15.29,3.55,.846,marker(map,track.name.toUpperCase(),4.2));
+    slab(0,2.66,-15.33,3.58,.876,.07,ink);
+    label(0,2.66,-15.292,3.55,.846,marker(map,track.name.toUpperCase(),4.2));
     const layout=map(768,512,(c,w,h)=>{
       c.fillStyle='#171d2a';c.fillRect(0,0,w,h);c.font='470 39px Unbounded,Onest,Arial';c.fillStyle='#f8f6f0';
       c.fillText('Трасса «'+track.name+'»',44,68);
@@ -1679,12 +1689,14 @@
       c.strokeStyle='#58677f';c.lineWidth=39;c.stroke();c.strokeStyle='#c4d7ec';c.lineWidth=6;c.stroke();
       const p=track.at(0);c.fillRect(p.z*7.9-10,p.x*4.83-24,20,48);
     });
-    label(-7.3,2.23,-15.68,4.31,2.8,layout);
+    slab(-7.3,2.23,-15.83,4.39,2.88,.112,ink);
+    label(-7.3,2.23,-15.771,4.31,2.8,layout);
     const stencil=map(768,512,c=>{
       c.fillStyle='#f6f4f2';c.font='560 468px Onest,Arial';c.textAlign='center';
       c.fillText('−'+deck,384,420);
     },true);
-    label(7.32,2.26,-15.68,4.1,2.73,stencil);
+    slab(7.32,2.26,-15.83,4.16,2.79,.112,ink);
+    label(7.32,2.26,-15.771,4.1,2.73,stencil);
     wall(0,-15.51,9.35,.56);
     // Side bays, wheel stops and backed-in cars. Leave some empty to explore.
     for(const side of [-1,1]){
@@ -1716,21 +1728,22 @@
     for(const side of [-1,1]){
       for(let j=0;j<4;j++)cone(side*(2.94+j*.48)+sin(j*1.6)*level*.72,-10.72+1.52*j);
       slab(side*6.39,.51,-10.65,2.2,1.02,1.18,ink,.054);wall(side*6.39,-10.65,2.2,1.18);
-      for(let n=0;n<6;n++)slab(side*6.39,.155+n*.147,-10.043,1.99,.118,.03,red);
+      for(let n=0;n<6;n++)slab(side*6.39,.155+n*.147,-10.046,1.99,.118,.03,red);
       slab(side*6.39,1.065,-10.65,2.35,.122,1.19,steel);
       for(let n=0;n<4;n++){
         const x=side*(5.635+n*.364);
-        slab(x,1.339,-10.65,.24,.46,.206,n===1?red:0x355d8c,.032);
+        slab(x,1.356,-10.65,.24,.46,.206,n===1?red:0x355d8c,.032);
         tube(x,1.609,-10.65,.077,.09,black);
-        slab(x,1.35,-10.542,.21,.157,.008,pearl);
+        slab(x,1.367,-10.544,.21,.157,.008,pearl);
       }
       shadow(side*6.39,-10.65,4.98,2.64);
       for(const x of [6.9,5.92]){
         const count=2+((side>0?1:0)+level+(x>6?1:0))%3;
         for(let i=0;i<count;i++){
-          const y=.158+.295*i;
-          tube(x*side,y,3.64,.45,.273,black);
+          const thickness=.273,y=thickness*(i+.5);
+          tube(x*side,y,3.64,.45,thickness,black);
           for(const j of [-1,1])tube(x*side,y+j*.061,3.64,.454,.037,0x232730);
+          if(i!==count-1)continue;
           tube(x*side,y+.14,3.64,.284,.017,steel);
           tube(x*side,y+.153,3.64,.228,.018,black);
         }
@@ -1742,14 +1755,15 @@
     slab(0,3.55,15.63,5.82,1.62,.76,ink);
     slab(0,1.4,17.73,2.9,2.8,.12,steel);
     slab(0,1.48,17.645,2.56,2.54,.06,0x8c98a7);
-    label(0,1.66,17.56,.54,.54,plates,PI);
+    label(0,1.66,17.61,.54,.54,plates,PI);
     slab(0,.042,16.56,2.88,.085,2.36,0x2d3b52);
     slab(0,2.73,16.56,2.88,.1,2.36,white);
     tube(0,1.07,17.5,.04,2.78,pearl,'x');
     for(const s of [-1,1]){
       slab(s*2.15,1.38,15.17,1.52,2.76,.18,ink);
       slab(s*1.45,1.42,16.63,.118,2.84,2.21,steel);
-      slab(s*1.34,1.48,17.576,.048,2.52,.06,white);
+      slab(s*1.34,1.48,17.61,.048,2.52,.124,white);
+      for(const z of [15.86,17.31])tube(s*1.31,1.07,z,.027,.19,pearl,'x');
       tube(s*1.22,1.07,16.58,.04,1.91,pearl,'z');
       const door=new T.Group();scene.add(door);doors.push(door);
       door.position.set(s*.676,0,15.39);
@@ -1758,7 +1772,7 @@
       box(door,-s*.627,1.35,-.078,.016,2.61,.031,pearl);
       slab(1.48*s,1.42,15.285,.16,2.84,.32,pearl);
       slab(1.595*s,1.48,15.27,.048,2.96,.122,white);
-      label(s*2.236,2.02,15.06,.61,.61,plates,PI);
+      label(s*2.236,2.02,15.076,.61,.61,plates,PI);
     }
     slab(0,2.8,15.291,3.05,.172,.313,pearl);
     slab(0,.026,15.15,3.04,.052,.75,steel);
@@ -1774,7 +1788,7 @@
     for(const s of [-1,1])slab(1.867+s*.016,1.29,14.919,.049,.011,.007,white).rotation.z=-s*.78;
     for(const [x,y] of [[0,0],[0,1],[1,1],[0,2]])
       tube(1.855+x*.026,1.055+y*.026,14.992,.008,.015,pearl,'z');
-    label(0,3.292,15.22,1.62,.535,marker(map,'ЛИФТ',3),PI);
+    label(0,3.292,15.246,1.62,.535,marker(map,'ЛИФТ',3),PI);
     wall(0,15.55,5.99,.79);
     const man=window.iskraNikita.actor(T);
     const face=.33;

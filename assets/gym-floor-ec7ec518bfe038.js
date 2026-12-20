@@ -63,12 +63,14 @@ window.iskraGymFloor=(()=>{
     box(hard,navy,0,1.34,15.46,2.48,2.73,.17);
     box(hard,iron,0,2.64,14.23,2.47,.112,2.62);
     box(glow,beam,0,2.572,14.23,1.48,.036,1.61);
-    for(let i=0;i<13;i++)box(walnut,wood,-1.088+.181*i,1.24,15.32,.174,2.53,.1);
+    for(let i=0;i<13;i++)box(walnut,wood,-1.088+.181*i,1.25,15.32,.174,2.482,.12);
+    box(hard,navy,0,1.65,15.254,1.24,.27,.03);
     label(moscow?'02   МОСКВА':'ПЕТЕРБУРГ',0,1.65,15.236,1.22,.25,PI,'#ffe79d');
     for(const s of [-1,1]){
       box(hard,slate,3.13*s,1.6,13.33,3.88,3.2,.26);
       box(steel,slate,1.14*s,1.32,14.3,.15,2.64,2.3);
-      box(glow,beam,1.033*s,1.33,15.198,.029,2.45,.036);
+      box(glow,beam,1.044*s,1.33,15.198,.051,2.45,.036);
+      for(const z of [13.58,15.06])box(steel,edge,1.031*s,.927,z,.09,.04,.04);
       box(steel,edge,.975*s,.927,14.32,.058,.06,1.84,.016);
       const leaf=new T.Group();room.add(leaf);leaves.push(leaf);
       for(const [x,w,c] of [[.5,.992,0x8993a2],[.018,.027,slate],[.925,.013,silver]]){
@@ -87,21 +89,23 @@ window.iskraGymFloor=(()=>{
     for(const s of [-1,1]){
       const x=s*5.06;
       box(hard,navy,x,1.6,9.39,.23,3.2,7.78);
+      box(steel,iron,s*4.88,.085,9.36,.108,.17,7.8);
       box(glow,bright,s*4.82,.14,9.36,.018,.02,7.8);
       for(let j=0;j<51;j++)box(walnut,j%3?wood:0xa36c4b,s*4.924,1.6,5.58+j*.15,.078,3.2,.109);
-      for(let j=0;j<19;j++)box(walnut,j%3?wood:0x965839,s*(1.59+j*.18),1.6,13.13,.14,3.2,.1);
+      for(let j=0;j<19;j++)box(walnut,j%3?wood:0x965839,s*(1.59+j*.18),1.6,13.14,.14,3.2,.13);
+      box(steel,iron,s*1.36,1.6,13.1,.283,3.2,.213);
       box(glow,beam,s*1.41,1.62,13,.027,3.13,.033);
       // Sauna and pool entrances, recessed glazed panels and long pulls.
       const tone=s===1?blue:0xf7923d,z=7.36;
-      box(steel,iron,4.72*s,1.35,z,.29,2.7,2.22,.025);
+      box(steel,iron,4.75*s,1.35,z,.35,2.7,2.22,.025);
       for(const d of [-1,1]){
         box(hard,s>0?0x224466:0x63442e,s*4.544,1.16,z+d*.475,.095,2.31,.93,.018);
         box(steel,iron,4.49*s,1.4,z+d*.49,.037,1.39,.54,.016);
         box(glow,tone,4.461*s,1.4,z+d*.49,.017,1.32,.465);
         for(let i=0;i<7;i++)box(hard,navy,4.444*s,1.08+i*.086,z+d*.49,.023,.027,.475);
-        for(const y of [.72,1.39])box(steel,edge,s*4.39,y,z+d*.135,.203,.027,.031);
+        for(const y of [.72,1.39])box(steel,edge,s*4.39,y,z+d*.135,.226,.027,.031);
         cyl(steel,silver,4.285*s,1.06,z+d*.135,.023,.87,10);
-        box(glow,tone,4.52*s,1.3,z+d*1.05,.05,2.55,.025);
+        box(glow,tone,4.54*s,1.3,z+d*1.05,.09,2.55,.025);
       }
       label(s<0?'САУНА':moscow?'БАССЕЙН':'ДУШЕВЫЕ',4.564*s,2.49,z,1.48,.29,-s*half,s<0?'#ffd495':'#a9d8ff');
       contact(4.4*s,z,2.3,3.6);
@@ -110,15 +114,16 @@ window.iskraGymFloor=(()=>{
     }
     box(steel,iron,0,2.63,12.98,2.25,.42,.39,.024);
     label(moscow?'02   ЛИФТ':'ЛИФТ',0,2.62,12.77,1.28,.26,PI,'#ffe9ae');
-    box(hard,iron,1.29,1.12,12.842,.186,.48,.12,.021);
+    box(hard,iron,1.29,1.12,12.899,.186,.48,.234,.021);
     cyl(glow,bright,1.29,1.16,12.773,.05,.016,16,half);
     // Double-height lockers with vent slots, keypads and a slatted bench.
+    box(steel,iron,4.55,1.24,10.775,.61,.03,4.06);
     for(let i=0;i<8;i++){
       const z=8.99+.51*i;
       for(let j=0;j<2;j++){
         const y=.68+j*1.12;
         box(hard,(i+2*j)%5===0?0xd89835:0x374458,4.55,y,z,.63,1.102,.494,.014);
-        box(steel,iron,4.205,y+.06,z+.136,.053,.18,.084,.013);
+        box(steel,iron,4.209,y+.06,z+.136,.061,.18,.084,.013);
         box(glow,i%4?beam:0xe75a41,4.175,y+.114,z+.136,.01,.015,.033);
         for(let k=0;k<4;k++)box(steel,iron,4.222,y+.34+k*.034,z,.036,.014,.235);
       }
@@ -126,7 +131,7 @@ window.iskraGymFloor=(()=>{
     box(steel,iron,4.55,.07,10.77,.6,.14,4.06);
     const seatX=3.15,seatZ=10.244,seatTop=.534,slat=.064;
     for(let i=-2;i<=2;i++)box(walnut,wood,seatX,seatTop-slat/2,seatZ+i*.122,2.07,slat,.11,.009);
-    for(const s of [-1,1])box(steel,navy,3.12+s*.79,.231,10.24,.095,.47,.54,.015);
+    for(const s of [-1,1])box(steel,navy,3.12+s*.79,(seatTop-slat)/2,10.24,.095,seatTop-slat,.54,.015);
     contact(3.13,10.3,3.55,1.68);
     const kit=new T.Group();
     // The bag and both side props share the slats' top plane and long axis.
@@ -134,8 +139,8 @@ window.iskraGymFloor=(()=>{
     room.userData.pack=window.iskraGymBag?window.iskraGymBag(T,kit,true):()=>{};
     if(!window.iskraGymBag)box(hard,navy,seatX,seatTop+.16,seatZ,.56,.32,.4,.06);
     // Use the very same bar, plates and bench as the workout rigs.
-    clone(pressRack,3.03,0,2.79);clone(bench,3.03,0,2.63);clone(pressBar,3.03,1.181,2.215);
-    clone(bench,-3.08,0,5.08,half);clone(bar,-3.13,1.356,2.435);
+    clone(pressRack,3.03,0,2.79);clone(bench,3.03,0,2.63);clone(pressBar,3.03,1.106+.039+.0154,2.215);
+    clone(bench,-3.08,0,5.08,half);clone(bar,-3.13,1.277+.091/2+.018,2.435);
     for(const s of [-1,1]){
       const x=-3.13+.646*s;
       box(steel,iron,x,.055,2.56,.127,.11,1.65,.018);
@@ -149,10 +154,11 @@ window.iskraGymFloor=(()=>{
     box(steel,iron,-3.13,2.288,2.27,1.39,.085,.118,.008);
     for(const [x,z] of [[-3.12,2.5],[3.09,2.51],[-3.14,5.05]])contact(x,z,3.54,2.8);
     // Water dispenser and paper cups beside the jars.
-    box(hard,0xe4e3db,-1.35,1.309,-2.07,.32,.443,.354,.047);
+    const counterTop=1.084,dispenserTop=counterTop+.443;
+    box(hard,0xe4e3db,-1.35,counterTop+.443/2,-2.07,.32,.443,.354,.047);
     box(hard,navy,-1.35,1.28,-1.89,.26,.27,.077,.02);
-    cyl(hard,0x6399b3,-1.35,1.71,-2.07,.134,.312,20);
-    for(const y of [1.59,1.66,1.77,1.841])cyl(hard,0x92bbd7,-1.35,y,-2.07,.14,.012);
+    cyl(hard,0x6399b3,-1.35,dispenserTop+.312/2,-2.07,.134,.312,20);
+    for(const y of [.036,.106,.216,.287])cyl(hard,0x92bbd7,-1.35,dispenserTop+y,-2.07,.14,.012);
     for(const s of [-1,1])box(hard,s===1?blue:0xc44729,-1.35+s*.061,1.37,-1.825,.051,.035,.092,.008);
     // Inclined consoles and running belts in the warm-up bay.
     const seams=[];
@@ -163,12 +169,15 @@ window.iskraGymFloor=(()=>{
       box(hard,edge,x,.248,10.22,.678,.025,1.827);
       box(hard,0x171b26,x,.267,10.22,.65,.022,1.825);
       for(const s of [-1,1]){
+        for(const z of [9.32,11.12])box(hard,iron,x+s*.357,.018,z,.114,.036,.16,.009);
         rod(steel,edge,[x+s*.4,.215,9.92],[x+s*.4,1.13,9.48],.044);
         box(steel,navy,x+.405*s,1.116,9.79,.075,.085,.72,.034);
         box(hard,bright,x+.341*s,.237,10.22,.028,.021,1.98);
       }
-      box(hard,navy,x,1.167,9.506,.914,.423,.147,.044,0,-.17);
-      const consoleFace=label('00:00     0.0',x,1.234,9.607,.617,.13,0,'#ffb95a');
+      const tilt=-.17,screenY=.067,screenZ=(.147/2+.0015+screenY*sin(tilt))/cos(tilt);
+      box(hard,navy,x,1.167,9.506,.914,.423,.147,.044,0,tilt);
+      const consoleFace=label('00:00     0.0',x,1.167+screenY,9.506+screenZ,.617,.13,0,'#ffb95a');
+      consoleFace.rotation.x=tilt;
       if(x===-2.81)display=consoleFace.material.map;
       if(x===-2.81){
         for(let i=0;i<5;i++){
@@ -201,7 +210,7 @@ window.iskraGymFloor=(()=>{
     }),half);
     for(let i=0;i<4;i++)box(steel,edge,planeX+.008,1.56,cz-2.11+i*4.22/3,.033,2.41,.016);
     for(const y of [.338,2.79]){
-      box(steel,iron,planeX,y,cz,.081,.064,4.32,.014);
+      box(steel,iron,planeX-.085,y,cz,.251,.064,4.32,.014);
       box(glow,beam,planeX+.043,y,cz,.009,.012,4.19);
     }
     room.userData.reflect=(renderer,scene,camera)=>{
@@ -238,6 +247,7 @@ window.iskraGymFloor=(()=>{
     }
     dial.fillStyle='#fafaff';dial.font='600 54px Onest, Arial';dial.textAlign='center';dial.textBaseline='middle';
     for(let i=1;i<=12;i++)dial.fillText(i,172*sin(i*PI/6),-172*cos(i*PI/6));
+    cyl(steel,iron,4.87,2.02,3.33,.19,.18,24,0,half);
     cyl(steel,edge,4.73,2.02,3.33,.632,.149,64,0,half);
     panel(room,4.65,2.02,3.33,1.22,1.22,new T.MeshBasicMaterial({map:texture(dial),alphaTest:.5}),-half);
     const hands=[.29,.43,.509].map((len,i)=>{
@@ -254,9 +264,9 @@ window.iskraGymFloor=(()=>{
       const a=[(now.getHours()+minutes/60)/12,minutes/60,s/60];
       hands.forEach((hand,i)=>hand.rotation.x=a[i]*2*PI-half);
     };
-    cyl(glow,bright,4.578,2.02,3.33,.045,.026,16,0,half);
+    cyl(glow,bright,4.616,2.02,3.33,.045,.1,16,0,half);
     for(const z of [1.92,4.74]){
-      box(steel,iron,4.61,2.78,z,.51,.077,.079,.014);
+      box(steel,iron,4.65,2.78,z,.59,.077,.079,.014);
       for(const sign of [-1,1]){
         const end=[4.44,1.42+.13*sign,z+sign*.16];
         rod(hard,sign>0?bright:iron,[4.44,2.8,z],end,.022);

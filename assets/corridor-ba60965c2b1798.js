@@ -307,6 +307,7 @@ window.iskraCorridor = function (a) {
     halo.scale.setScalar(radius);
     halo.position.set(x, y, z);
     a.scene.add(halo);
+    cyl(x, y + .215, z, .044, .044, .29, ink, 10);
     cyl(x, y + 0.043, z, radius + 0.035, radius + 0.045, 0.082, 0x635140, 40);
     cyl(x, y - 0.001, z, radius - 0.039, radius - 0.039, 0.012, 0x3c3935, 40);
   }
@@ -325,7 +326,8 @@ window.iskraCorridor = function (a) {
   }
   a.shaft(0,1.294,19.89,2.098,2.574,.11,brushed);
   a.shaft(0,1.252,19.824,1.918,2.489,.071,ink);
-  box(0,2.451,19.74,1.767,.029,.015,warmLamp);
+  box(0,2.451,19.762,1.767,.029,.062,warmLamp);
+  box(0,.004,19.718,1.99,.012,.191,ink);
   for(let i=0;i<5;i++)box(0,.018,19.784-i*.034,1.97,.024,.026,steel);
   rounded(0,2.812,19.893,.744,.246,.115,ink,.028);
   sign(0,2.813,19.832,.665,.203,'03  ▲','#ffe8a3','#182534',halfTurn);
@@ -352,7 +354,7 @@ window.iskraCorridor = function (a) {
   box(-0.15, 2.98, 3.25, 2.54, 0.38, 0.095, ink);
   sign(-0.15, 2.98, 3.31, 2.43, 0.32, '↑   Столовая', '#fff0cc', '#17232f');
   sign(-0.15, 2.98, 3.19, 2.43, 0.32, '↑   Лифты', '#fff0cc', '#17232f', halfTurn);
-  for (const x of [-1.02, 0.72]) cyl(x, 3.43, 3.25, 0.013, 0.013, 0.58, ink, 8);
+  for (const x of [-1.02, 0.72]) cyl(x, 3.525, 3.25, 0.013, 0.013, 0.75, ink, 8);
   sign(3.84, 1.63, 16.9, 2.05, 0.49, '←   Столовая', '#fff0ca', '#233440', towardAisle);
   sign(-3.81, 2.38, 4.34, 1.48, 0.30, 'Теннис   →', '#fff4da', '#27364d', side);
   box(3.86, 1.58, 1.58, 0.05, 1.36, 1.62, 0x263244);
@@ -392,7 +394,7 @@ window.iskraCorridor = function (a) {
   for(const z of [7.6,10.28,12.85])box(-3.62,.50,z,.23,1,.049,ink);
   for(const z of [8.14,9.34,10.96,12.1]){
     shadow(-2.87,.002,z,.42,.49,.5);
-    turn(nickel,-2.87,0,z,[[.01,.22,ink],[.036,.218],[.064,.135],[.08,.04],[.628,.031],
+    turn(nickel,-2.87,0,z,[[0,.22,ink],[.036,.218],[.064,.135],[.08,.04],[.628,.031],
       [.65,.096],[.66,.196],[.68,.21]],0x62574e);
     loop(nickel,-2.87,.25,z,.17,.011,brass);
     pipe(nickel,[[-3.04,.25,z,.011],[-2.7,.25,z,.011]],brass);
@@ -409,7 +411,7 @@ window.iskraCorridor = function (a) {
   box(-3.17, .755, 4.12, 1.23, .052, 2.46, 0x25445d);
   for (const x of [-3.75, -2.59]) {
     box(x, .784, 4.12, .014, .005, 2.4, milk);
-    for (const z of [3.18, 5.06]) box(x, .36, z, .044, .72, .044, ink);
+    for (const z of [3.18, 5.06]) box(x, .368, z, .044, .736, .044, ink);
     cyl(x, .88, 4.12, .011, .011, .20, steel, 8);
   }
   for (const z of [2.93, 5.31]) box(-3.17, .784, z, 1.18, .005, .012, milk);
@@ -431,17 +433,17 @@ window.iskraCorridor = function (a) {
       cyl(x,.739,4.12,.024,.024,.089,brass,12);
     }
     box(-3.17,.291,z,1.202,.034,.028,ink);
-    box(-3.17,.699,z,.831,.05,.106,ink);
+    box(-3.17,.708,z,.831,.05,.106,ink);
   }
   box(-2.586,.174,4.12,.027,.049,1.921,ink);
   box(-2.553,.714,4.12,.017,.041,2.43,0x163040);
   for(const [z,c] of [[3.48,0xb04c3a],[4.76,0xdcac41]]){
     const dir=z>4.12?1:-1;
-    turn(clay,-2.87,.787,z,[[0,.072,ink,1,.087],[.004,.076,0xd4a274,1,.093],
+    turn(clay,-2.87,.781,z,[[0,.072,ink,1,.087],[.004,.076,0xd4a274,1,.093],
       [.011,.076,0xd4a274,1,.093],[.012,.076,c,1,.093],[.016,.075,c,1,.092],[.016,0]],c);
-    rounded(-2.87,.797,z+dir*.132,.038,.02,.128,wood,.009);
-    box(-2.87,.808,z+dir*.142,.009,.002,.091,ink);
-    shadow(-2.87,.787,z,.12,.143,.47);
+    rounded(-2.87,.791,z+dir*.132,.038,.02,.128,wood,.009);
+    box(-2.87,.802,z+dir*.142,.009,.002,.091,ink);
+    shadow(-2.87,.781,z,.12,.143,.47);
   }
   finishSurfaces();
 
@@ -502,9 +504,9 @@ window.iskraCorridor = function (a) {
   a.scene.add(ribbon,inside);
   loop(nickel,2.48,2.996,10.15,.953,.012,chrome,56);
   loop(nickel,2.48,2.824,10.15,.953,.012,chrome,56);
-  for(const z of [6.8,8.25,11.6,13.15])cyl(1.47,3.64,z,.023,.023,.46,ink,8);
-  for(const z of [9.44,10.86])for(const x of [1.84,3.12])cyl(x,3.312,z,.009,.009,.66,ink,8);
-  for(let i=0;i<13;i++)box(1.52+i*.192,3.746,10,.12,.17,7.51,wood);
+  for(const z of [6.8,8.25,11.6,13.15])cyl(1.47,3.66,z,.023,.023,.48,ink,8);
+  for(const z of [9.44,10.86])for(const x of [1.84,3.12])cyl(x,3.44,z,.009,.009,.92,ink,8);
+  for(let i=0;i<13;i++)box(1.52+i*.192,3.78,10,.12,.24,7.51,wood);
   box(3.76,3.391,10,.076,.031,7.89,warmLamp);
 
   // Bake the needle clusters and light spill together. Only the bulbs,
@@ -642,11 +644,11 @@ window.iskraCorridor = function (a) {
       g.fillRect(i*32,0,.42,256);
     }
   },.8);
-  rounded(2.803,.027,13.42,2.164,.036,1.29,warmStone,.017);
+  rounded(2.803,.0225,13.42,2.164,.045,1.29,warmStone,.017);
   leafPot(3.464,.047,13.72,.847);
   for(const z of [6.84,8.41,10,11.59,13.16]){
     cyl(3.553,3.235,z,.057,.062,.157,ink,12);
-    cyl(3.553,3.339,z,.013,.013,.11,ink,8);
+    cyl(3.553,3.492,z,.013,.013,.392,ink,8);
     cyl(3.553,3.154,z,.055,.055,.009,warmLamp,12);
   }
   for(const y of [.42,.703]){
@@ -891,21 +893,22 @@ window.iskraCorridor = function (a) {
   box(2.03, 2.57, 7.92, 0.35, 0.36, 0.35, enamel);
   plane(1.85, 2.57, 7.92, 0.335, 0.35, cubeLogo, towardAisle);
   plane(2.03, 2.57, 8.10, 0.335, 0.35, cubeLogo);
-  cyl(2.03, 3.19, 7.92, 0.013, 0.013, 0.89, ink, 8);
+  cyl(2.03, 3.21, 7.92, 0.013, 0.013, 0.93, ink, 8);
 
   // Back bar. Leave 2.65 / 9.4 completely clear for the character.
+  box(3.62, .055, 10.12, .5, .054, 7.23, ink);
   box(3.62, 0.51, 10.12, 0.58, 0.9, 7.35, 0x535f68);
   box(3.61, 0.985, 10.12, 0.65, 0.06, 7.40, milk);
   plane(3.902, 2.45, 9.73, 1.65, .20, wordmark, towardAisle);
   for (let i = 0; i < 3; i++) {
     const z = 8.53 + i * .32, y = 2.79 + .15 * (i % 2);
-    cyl(2.80, (3.62 + y) / 2, z, .009, .009, 3.62 - y, ink, 8);
+    cyl(2.80, (3.9 + y) / 2, z, .009, .009, 3.9 - y, ink, 8);
     cyl(2.8,y-.148,z,.025,.025,.30,warmLamp,12);
     turn(nickel,2.8,y,z,[[0,.03],[.061,.03],[.084,.018],[.14,.017]],gold);
   }
   for (let i = 0; i < 7; i++) {
     const z = 7.18 + i * 0.92;
-    box(3.319, 0.61, z, 0.026, 0.61, 0.86, steel);
+    box(3.302, .548, z, .068, .746, .86, steel);
   }
   // Multi-group espresso machine. Lapped stainless steel, brass brew heads,
   // wood portafilters, dial manometers, folding steam pipes and a cup rail.
@@ -1068,7 +1071,7 @@ window.iskraCorridor = function (a) {
   }
   for (const [z,artwork] of [[13.12,cocoaMenu],[13.77,espressoMenu]]) {
     shadow(2.108,.046,z,.525,.489,.59);
-    turn(nickel,2.104,.017,z,[[0,.221,ink],[.039,.225,ink],[.063,.192,ink],[.091,.192,chrome,.89],
+    turn(nickel,2.104,.017,z,[[.028,.221,ink],[.039,.225,ink],[.063,.192,ink],[.091,.192,chrome,.89],
       [.94,.192],[1.028,.187],[1.045,.171],[1.046,0]],chrome,28);
     turn(clay,2.104,1.052,z,[[0,.106],[.201,.064]],ink);
     box(1.905,.803,z,.021,.015,.185,ink);

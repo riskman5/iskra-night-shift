@@ -62,7 +62,7 @@ function court({T,scene}){
     tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.updateMatrix();
     set.get(m).push(tmp.matrix.clone());
   }
-  bar(0,-.056,0,10.17,.11,20.18,powder);
+  bar(0,-.049,0,10.17,.11,20.18,powder);
   for(const d of [-1,1]){
     const end=d>0?rear:group,z=d*10.048;
     for(let j=0;j<5;j++)bar(-4+j*2,1.53,z,1.976,2.88,.02,pane,end);
@@ -84,7 +84,7 @@ function court({T,scene}){
         bar(x-d*.047,.087,at,.012,.02,length-.09,led);
       }
       bar(x,1.53,hi,.072,3.06,.072,powder);
-      bar(x,.088,hi,.144,.186,.142,steel);
+      bar(x,.093,hi,.144,.186,.142,steel);
       bar(x,3.09,hi,.085,.075,.09,led);
       if(hi===1.5||hi===3)bar(x,1.18,hi,.082,.55,.084,gold);
     }

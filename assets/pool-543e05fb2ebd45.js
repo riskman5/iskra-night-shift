@@ -146,6 +146,7 @@ window.iskraPool=(()=>{
           #include <colorspace_fragment>
         }`
     });
+    const roofHeight=x=>7.42-.0197*x*x;
     // The thin drain and luminous lip separate water from dry stone.
     for(const s of [-1,1]){
       bar(decking,8.25*s,-.035,0,4,.27,25);
@@ -163,17 +164,21 @@ window.iskraPool=(()=>{
         bar(frame,9.76*s,2.85,i*2.83,.15,5.7,.1);
         bar(oak,9.66*s,2.8,i*2.83,.09,5.6,.074);
       }
-      for(let i=-4;i<=4;i++)bar(frame,i*2.4,3.54,16.98*s,.104,7.08,.12);
+      for(let i=-4;i<=4;i++){
+        const x=i*2.4,top=roofHeight(x)-.19;
+        bar(frame,x,(top+.1)/2,16.98*s,.104,top-.1,.12);
+      }
       for(const y of [.15,1.01,4.14]){
         const a=y<.2?.3:.06;
         bar(frame,9.7*s,y,0,.11,a,34.2);bar(frame,0,y,16.97*s,19.5,a,.11);
       }
+      bar(frame,9.565*s,.146,0,.2,.106,33.96);
+      bar(frame,0,.146,16.88*s,19.4,.106,.166);
       bar(light,9.48*s,.16,0,.04,.055,33.96);
       bar(light,0,.16,16.8*s,19.43,.055,.04);
       bar(oak,9.69*s,5.5,0,.44,.53,34);
     }
     // Laminated timber arches, split skylight and continuous light rails.
-    const roofHeight=x=>7.42-.0197*x*x;
     for(let i=-10;i<10;i++){
       const x=i+.5,tilt=Math.atan(-.0394*x);
       if(abs(x)>1.5){
@@ -202,7 +207,7 @@ window.iskraPool=(()=>{
       piece(new T.PlaneGeometry(5.5,.82),signMat,0,4.16,16.68*s,0,s===1?PI:0);
       bar(light,0,3.66,16.65*s,5.54,.037,.14);
       for(const x of [-5,5]){
-        bar(dark,x,1.19,16.64*s,1.4,2.22,.16);
+        bar(dark,x,1.2,16.745*s,1.4,2.2,.37);
         bar(oak,x,1.16,16.53*s,1.22,2.09,.08);
         bar(frame,x,1.47,16.45*s,.61,.54,.08);
         bar(light,x,1.45,16.39*s,.48,.42,.08);
@@ -225,7 +230,7 @@ window.iskraPool=(()=>{
       }
       for(const z of [-12.5,-5.7,0,5.7,12.5]){
         for(const dz of [-.69,.69]){
-          bar(frame,8.8*s,.255,z+dz,.47,.33,.06);
+          bar(frame,8.8*s,.26,z+dz,.47,.32,.06);
           bar(frame,8.8*s,.39,z+dz,.76,.06,.12);
         }
         for(let j=-2;j<=2;j++)bar(oak,8.8*s+j*.154,.466,z,.139,.11,2.1);
@@ -236,7 +241,9 @@ window.iskraPool=(()=>{
         }
       }
       for(const z of [-3,3]){
+        bar(steel,9.47*s,.1225,z,.27,.045,.30);
         bar(frame,9.47*s,.87,z,.105,1.47,.085);
+        bar(steel,9.4*s,1.57,z,.18,.044,.055);
         for(let i=0;i<8;i++){
           const t=i*PI/4;
           piece(new T.TorusGeometry(.33,.077,8,10,PI/4),i%2?white:red,9.33*s,1.29,z,t,PI/2,0);

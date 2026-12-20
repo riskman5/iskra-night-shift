@@ -203,7 +203,7 @@
     const map=new T.CanvasTexture(canvas);map.colorSpace='srgb';return map;
   }
 
-  window.iskraCrew=function(a,role,x,z,ry){
+  window.iskraCrew=function(a,role,x,z,ry,floorY=0){
     const T=a.T,person=people[role]||people.cashier;
     const mira=role==='mira',lev=role==='lev',asya=role==='asya',cashier=role==='cashier';
     const rita=role==='rita',anton=role==='anton',vera=role==='vera';
@@ -379,9 +379,22 @@
         [-.554,.065,.067,-.007],[-.424,.063,.070,.010],[-.362,.078,.083,.008],
         [-.192,.081,.090],[-.098,.083,.090],[-.055,.080,.084],[.015,.071,.072]]);
       const shoe=group(leg,0,-.844,.031);shoe.rotation.y=s*.105;
-      legs.push({leg,shoe,rest:leg.rotation.x,s});
       oval(shoe,black,0,.006,.043,.066,.043,.125);
-      oval(shoe,sole,0,-.022,.046,.068,.017,.127);
+      const tread=oval(shoe,sole,0,-.022,.046,.068,.017,.127);
+      // The stance tilts each sole differently. Fit it once, before batching.
+      tread.updateWorldMatrix(true,false);
+      const vertex=new T.Vector3(),points=unitBall.attributes.position;
+      let bottom=Infinity;
+      for(let i=0;i<points.count;i++){
+        vertex.fromBufferAttribute(points,i).applyMatrix4(tread.matrixWorld);
+        bottom=Math.min(bottom,vertex.y);
+      }
+      leg.position.y+=(floorY-bottom)/root.scale.y;
+      legs.push({leg,shoe,rest:leg.rotation.x,s,hip:leg.position.y});
+      if(!asya&&!vera){
+        vertex.setFromMatrixPosition(tread.matrixWorld);
+        a.shadow(vertex.x,floorY,vertex.z,.113,.17,.51,ry+s*.105);
+      }
       oval(shoe,black,0,.025,-.002,.058,.056,.067);
       for(let n=0;n<3;n++)line(shoe,sole,[-.026,.047-n*.003,.043+.013*n],[.026,.047-n*.003,.049+.013*n],.0022);
     }
@@ -780,8 +793,8 @@
       pelvis.position.set(0,.91-drop,-.46*weight);
       body.rotation.x=-.9*brace+.62*push;
       neck.rotation.x+=.23*brace;
-      for(const {leg,shoe,rest,s} of legs){
-        leg.position.y=.897-drop;
+      for(const {leg,shoe,rest,s,hip} of legs){
+        leg.position.y=hip-drop;
         leg.position.z=(s<0?.009:-.011)-.46*weight;
         const angle=Math.acos(1-drop/.844);
         leg.rotation.x=rest*(1-weight)-angle;

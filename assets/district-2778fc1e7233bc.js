@@ -158,7 +158,7 @@ window.iskraDistrict = (T, scene, floor, river=false, garden=false) => {
       fill('#475f83',x-3.43,z-1.6,6.86,3.2);
       fill('#9cacc6',x-3.32,z-1.46,6.64,2.92);
       for(let i=0;i<3;i++){
-        block(x-1+i,ground+.04,z-.8,.92,.19,.3,0x75463a);
+        block(x-1+i,ground,z-.8,.92,.23,.3,0x75463a);
         block(x-1+i,ground+.23,z-.8,.96,.04,.32,moon);
       }
       lamp(x-2.58,z);spruce(x+1.87,z,3.7);

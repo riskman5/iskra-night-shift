@@ -300,6 +300,7 @@ window.iskraTPay = function(a) {
   }
   box(0,2.695,8.431,2.27,.31,.22,onyx);
   sign(0,2.697,8.315,.73,.208,'↑   05   ↓','#ffda30','transparent',pi);
+  box(-1.314,1.17,8.521,.13,.373,.12,slate);
   rounded(-1.314,1.17,8.411,.157,.41,.136,onyx,.025);
   for(const y of [1.12,1.25])cyl(-1.314,y,8.333,.047,.047,.02,y>1.2?yellow:nickel).rotation.x=pi/2;
   sign(3.21,1.89,8.422,2.49,.554,'T-Pay','#ffdc28','transparent',pi);
@@ -432,6 +433,7 @@ window.iskraTPay = function(a) {
     // Worktop and bank of drawers behind each shopkeeper.
     const back=side*6.28;
     shadow(back,0,2,1.06,1.77,.5);
+    box(back,.04,2,.935,.08,2.24,onyx);
     rounded(back,.486,2,1.02,.831,2.35,slate,.042);
     rounded(back,.923,2,1.106,.084,2.433,tan,.029);
     for(let j=0;j<4;j++)for(const dz of [-.57,.57]){
@@ -498,9 +500,9 @@ window.iskraTPay = function(a) {
   box(-3.525,1.039,1.37,.011,.036,1.019,nickel);
   ball(-3.518,1.038,1.807,.004,.006,.006,filament);
   const monitor=plane(-3.525,1.349,1.37,.995,.608,shop.canvas,pi/2);
-  rounded(-3.201,.991,1.404,.166,.027,.48,slate,.012);
+  rounded(-3.201,.987,1.404,.166,.027,.48,slate,.012);
   for(let i=0;i<12;i++)for(let j=0;j<4;j++)
-    box(-3.257+.038*j,1.011,1.193+.038*i,.031,.013,.031,j===3&&i===0?lemon:milk);
+    box(-3.257+.038*j,1.007,1.193+.038*i,.031,.013,.031,j===3&&i===0?lemon:milk);
   ball(-3.202,.999,1.808,.054,.03,.037,nickel);
   function webScreen(ok){
     const g=shop;
@@ -610,7 +612,7 @@ window.iskraTPay = function(a) {
   }
   coffee(3.304,.975,1.489);coffee(3.49,.975,1.323);
   // Stainless espresso machine with steam wand and twin portafilters.
-  rounded(6.26,1.032,2,.682,.126,1.37,slate,.05);
+  rounded(6.26,1.03,2,.682,.13,1.37,slate,.05);
   rounded(6.421,1.304,2,.334,.513,1.28,nickel,.047);
   rounded(6.251,1.616,2,.691,.225,1.354,0x39584e,.053);
   rounded(5.901,1.618,2,.051,.157,1.218,onyx,.022);
@@ -631,6 +633,7 @@ window.iskraTPay = function(a) {
     const z=1.54+i*.225;
     for(let j=0;j<3;j++)cyl(6.2,1.778+j*.065,z,.056,.076,.094,i%2?milk:oat);
   }
+  cyl(6.265,.977,2.945,.188,.19,.024,nickel);
   cyl(6.265,1.344,2.945,.181,.178,.712,onyx);
   cyl(6.265,1.839,2.945,.203,.093,.279,0x714734);
   cyl(6.265,1.998,2.945,.213,.213,.04,onyx);
@@ -664,6 +667,9 @@ window.iskraTPay = function(a) {
     cyl(x,1.106,-5.013,.043,.043,.313,brass);
     sign(x,.698,-4.593,.402,.095,['Телефон','Терминал','Карта'][i],ink,'transparent',0);
   }
+  shadow(-5.07,0,-5.739,2.55,.47,.42);
+  box(-5.07,.111,-5.739,3.75,.222,.29,slate);
+  box(-5.07,.168,-5.739,3.76,.023,.294,brass);
   rounded(-5.07,1.599,-5.739,3.988,2.78,.212,onyx,.081);
   plane(-5.07,1.599,-5.63,3.904,2.634,demo.canvas);
   // Museum hardware has its own idle screen, independent of the live till.
@@ -695,7 +701,7 @@ window.iskraTPay = function(a) {
   // Foliage and seating sit outside the navigation mesh.
   function planter(x,z){
     shadow(x,0,z,.75,.66,.47);
-    if(z===-2.262||z===4.399){
+    if(z===-2.262||z===4.17){
       firTree(x,0,z,1.354);
       shadow(x-.404*Math.sign(x),0,z+.066,.314,.528,.47);
       gift(x-.442*Math.sign(x),0,z+.19,.297,0xb62c36);
@@ -712,10 +718,11 @@ window.iskraTPay = function(a) {
       leaf.rotation.set(.219+r*.996,t,.131,'YXZ');
     }
   }
-  for(const x of [-7.429,7.429])for(const z of [-6.951,-2.262,4.399,7.327])planter(x,z);
+  for(const x of [-7.429,7.429])for(const z of [-6.951,-2.262,4.17,7.57])planter(x,z);
   for(const s of [-1,1]){
-    const x=s*7.529;
+    const x=s*7.41;
     shadow(x,0,5.871,.773,1.618,.444);
+    for(const dx of [-.32,.32])for(const dz of [-.92,.92])box(x+dx,.041,5.871+dz,.106,.082,.106,brass);
     rounded(x,.242,5.871,.986,.362,2.301,onyx,.106);
     rounded(x+s*.36,.632,5.871,.24,.935,2.311,0x355553,.119);
     for(let j=0;j<8;j++){

@@ -509,10 +509,13 @@ function build(T,scene){
       for(const z of [1.79,3.11]){
         for(const n of [-1,1])b(line,s*3.87+n*.189,.031,z,.061,.012,.55,cube,0,n*.82);
       }
-      for(const z of [6.9,-4.5,-8.7]){
-        const x=s*5.27;
+      for(const z of [5.84,-4.5,-8.7]){
+        const x=s*5.13;
         b(black,x,1.1,z,.037,2.2,.037,tube);
-        for(const dx of [-.28,.28])for(const dz of [-.29,.29])rod(steel,x,.84,z,x+dx,.05,z+dz,.032);
+        for(const dx of [-.18,.18])for(const dz of [-.29,.29]){
+          rod(steel,x,.84,z,x+dx,.05,z+dz,.032);
+          b(black,x+dx,.028,z+dz,.052,.056,.052,tube);
+        }
         b(orange,x,2.18,z,.54,.42,.18,round,0,-s*.52);
         b(cream,x-s*.064,2.18,z+.113,.41,.31,.019,cube,0,-s*.52);
         glow(lampGlow,x-s*.13,2.18,z+.21,2.21,2.21);
@@ -520,9 +523,9 @@ function build(T,scene){
       }
     }
     for(let j=0;j<4;j++){
-      const x=-4.31,z=7.32,y=.12+j*.24;
-      b(oak,x,y,z,1.53,.145,1.61);
-      for(let k=0;k<6;k++)b(j%2?brass:oak,x+.273*k-.68,y+.11,z,.211,.079,1.66);
+      const x=-4.31,z=7.32,y=.08+j*.24;
+      b(oak,x,y,z,1.53,.16,1.61);
+      for(let k=0;k<6;k++)b(j%2?brass:oak,x+.273*k-.68,y+.12,z,.211,.08,1.66);
     }
     for(let j=0;j<3;j++){
       const x=-4.71+j*.37,z=7.28+rand()*.41;
@@ -542,7 +545,8 @@ function build(T,scene){
     glow(lampGlow,0,1.17,-4.91,2.6,2.6);
   });
   // A folded paper plane on the sill has no objective marker.
-  const plane=group(scene,4.98,1.04,3.21);
+  const sillY=.972,planeY=sillY+.105/2+.095;
+  const plane=group(scene,4.98,planeY,3.21);
   const paper=new T.BufferGeometry();
   paper.setAttribute('position',new T.Float32BufferAttribute([
     -.45,.06,-.2, .28,.06,-.18, .19,.06,.14,
@@ -552,7 +556,7 @@ function build(T,scene){
   ],3));paper.computeVertexNormals();
   const white=solid(0xfff8d3);white.side=T.DoubleSide;
   put(plane,paper,white,0,0,0);put(plane,sheet,lampGlow,0,.013,.21,1.1,1.03);
-  put(then,cube,steel,5.29,.972,3.25,.53,.105,1.36);
+  put(then,cube,steel,5.24,sillY,3.25,.54,.105,1.36);
   // One continuous chalk stroke for each sign. The same vertices are used
   // as the template in the unfinished room and as the neon tube years later.
   const star=Array.from({length:11},(_,i)=>{
@@ -694,7 +698,7 @@ function build(T,scene){
     plane.visible=!p.plane?p.past:p.past&&airAge<1.6;
     if(plane.visible){
       const u=p.plane?airAge/1.6:0;
-      plane.position.set(4.98-u*9,1.04+sin(u*2.35)*2.8,3.21-u*5);
+      plane.position.set(4.98-u*9,planeY+sin(u*2.35)*2.8,3.21-u*5);
       plane.rotation.set(0,-.23,-.33*sin(u*PI));
     }
     const ready=p.ink===1;

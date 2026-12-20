@@ -235,10 +235,10 @@ function build(T,scene){
     for(let r=0;r<3;r++)stamp(trim,x,1.82+r*.12,.261,.14,.046,.03);
     // Small desks and the backs of swivel chairs frame the call.
     for(let k=0;k<2;k++){
-      const z=1.04+k*3.15;
-      stamp(oak,4.83*j,.81,z,2.09,.105,1.36);
-      stamp(dark,4.83*j,.73,z,2.05,.062,1.31);
-      for(const x of [4,5.49])stamp(dark,x*j,.38,z,.11,.76,1.04);
+      const z=1.17+k*3.15;
+      stamp(oak,4.66*j,.81,z,1.76,.105,1.36);
+      stamp(dark,4.66*j,.73,z,1.72,.062,1.31);
+      for(const x of [4,5.4])stamp(dark,x*j,.38,z,.11,.76,1.04);
       stamp(rim,4.89*j,1.02,z,.11,.45,.12);
       stamp(rim,4.89*j,1.38,z,1.06,.65,.1);
       stamp(black,4.89*j,1.38,z+.061,.98,.56,.018);
@@ -250,13 +250,13 @@ function build(T,scene){
       stamp(wall,4.9*j,.57,z+.91,.81,.19,.74);
       stamp(wall,4.9*j,.97,z+1.25,.84,.86,.17);
       stamp(trim,4.9*j,.27,z+1,.074,.54,.074);
-      for(let l=-1;l<=1;l++)stamp(rim,4.9*j+l*.274,.072,z+1,.13,.132,.122,disk);
+      for(let l=-1;l<=1;l++)stamp(rim,4.9*j+l*.274,.076,z+1,.13,.152,.122,disk);
       stamp(rim,4.9*j,.192,z+1,.73,.081,.099);
       stamp(brass,4.9*j,.97,z+1.35,.082,.92,.063);
-      stamp(dark,4.9*j,.884,z+.463,.69,.031,.25);
+      stamp(dark,4.9*j,.878,z+.463,.69,.031,.25);
       for(let l=0;l<4;l++)stamp(trim,4.9*j,.897,z+.387+.048*l,.62,.016,.026);
       shadow(4.76*j,z,3.3,3.3);
-      stamp(pearl,4.05*j,1,z+.4,.098,.26,.098,disk);
+      stamp(pearl,4.05*j,.9925,z+.4,.098,.26,.098,disk);
       stamp(line,4.05*j,1.14,z+.4,.107,.04,.107,disk);
     }
   }

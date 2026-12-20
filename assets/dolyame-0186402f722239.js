@@ -107,7 +107,7 @@ window.iskraDolyame = function (a) {
   }
 
   function suspension(x,y,z,r,color) {
-    cyl(x,3.806,z,.06,.06,.069,ink);
+    cyl(x,3.837,z,.06,.06,.134,ink);
     rod(x,3.8,z,x,y+.09,z,.006,ink);
     cyl(x,y+.13,z,.039,.037,.13,brass);
     cyl(x,y+.058,z,r*.3,r,.138,color,28);
@@ -130,7 +130,7 @@ window.iskraDolyame = function (a) {
   function chandelier(x,z,r,y) {
     for(let k=0;k<3;k++){
       const tx=x+r*Math.sin(2*pi*k/3),tz=z+r*Math.cos(2*pi*k/3);
-      rod(tx,3.88,tz,tx,y,tz,.005,steel);
+      rod(tx,3.9,tz,tx,y,tz,.005,steel);
       cyl(tx,y+.052,tz,.018,.018,.045,brass,8);
     }
     hoop(x,y+.036,z,r,.038,brass);
@@ -213,7 +213,7 @@ window.iskraDolyame = function (a) {
   function ceilingRail(x, z, length) {
     box(x,3.52,z,.103,.096,length,ink);
     box(x,3.465,z,.075,.016,length-.06,strip);
-    for (const end of [-1,1]) cyl(x,3.72,z+end*(length*.42),.009,.009,.35,steel,6);
+    for (const end of [-1,1]) cyl(x,3.725,z+end*(length*.42),.009,.009,.35,steel,6);
   }
 
   // Keep the full texture on one draw call but use short triangles at grazing angles.
@@ -233,7 +233,7 @@ window.iskraDolyame = function (a) {
     for(let i=0;i<3;i++)rod(lane+.33*s,3.64+i*.053,-8.96,lane+.33*s,3.64+i*.053,8.97,.018,i?ink:brass);
     box(s*8.64,3.65,0,.4,.46,18,frame);
     box(s*8.46,3.398,0,.048,.025,17.92,strip);
-    for(let i=0;i<6;i++)box(s*4.25,3.815,-7.5+i*3,8.5,.14,.08,frame);
+    for(let i=0;i<6;i++)box(s*4.25,3.823,-7.5+i*3,8.5,.158,.08,frame);
   }
   for(const [x,z,r,y] of [[0,-4.76,1.38,3.42],[0,-4.76,.94,3.22],[-.27,1.05,1.21,3.34],[.39,1.15,.85,3.2]]){
     chandelier(x,z,r,y);
@@ -276,7 +276,7 @@ window.iskraDolyame = function (a) {
   function lantern(x,y,z,r){
     const shade=new T.Mesh(pleats,lanternSkin);
     shade.position.set(x,y,z);shade.scale.set(r,2.44*r,r);a.scene.add(shade);
-    rod(x,y+r,z,x,3.84,z,.006,brass);
+    rod(x,y+r,z,x,3.9,z,.006,brass);
     for(const dir of [-1,1]){
       cyl(x,y+dir*1.21*r,z,r*.57,r*.57,r*.14,brass);
       cyl(x,y+dir*1.3*r,z,r*.41,r*.41,r*.07,ink);
@@ -296,7 +296,7 @@ window.iskraDolyame = function (a) {
   // Acoustic rafts and pendant lighting follow the two desk bays, leaving the central aisle open.
   for (const side of [-1,1]) {
     for (const z of [-5.6,.8,6]) {
-      box(side*4.85,3.84,z,5.28,.075,2.88,0x424548);
+      box(side*4.85,3.852,z,5.28,.102,2.88,0x424548);
       for (let k=0;k<8;k++) box(side*4.85,3.78,z-1.26+k*.36,5.12,.08,.065,0x35383a);
     }
     ceilingRail(side*4.85,1.5,4.15);
@@ -326,11 +326,11 @@ window.iskraDolyame = function (a) {
     box(3.96*s,1.96,-8.72,.035,3.91,.042,lilac);
     haloAt(3.51*s,2.1,-8.59,1.1,4.1);
   }
-  box(0,.098,-8.7,7.9,.161,.24,frame);
-  box(0,.182,-8.569,7.86,.016,.018,strip);
+  box(0,.089,-8.7,7.9,.178,.24,frame);
+  box(0,.182,-8.573,7.86,.016,.018,strip);
   for (let i=0;i<4;i++) {
-    box(-3.83+i*.15,2.04+i*.12,-8.69,.097,2.23,.055,whiteLight);
-    box(3.35+i*.15,2.04+i*.12,-8.69,.097,2.23,.055,whiteLight);
+    box(-3.83+i*.15,2.04+i*.12,-8.703,.097,2.23,.083,whiteLight);
+    box(3.35+i*.15,2.04+i*.12,-8.703,.097,2.23,.083,whiteLight);
   }
   sign(0,3.35,-8.67,2.85,.54,'Долями','#ffffff','transparent');
   box(0,1.97,-8.6,6.45,1.75,.19,ink);
@@ -341,6 +341,7 @@ window.iskraDolyame = function (a) {
   for (const x of [-1.6,0,1.6]) box(x,.63,-8.445,.012,.31,.012,ink);
 
   // The demo alcove includes a soundbar and a powered media cabinet.
+  for(const s of [-1,1])box(s*.48,.847,-8.48,.13,.067,.088,frame);
   rounded(0,.929,-8.48,1.43,.101,.099,ink,.039);
   for(let i=-16;i<=16;i++)box(.038*i,.933,-8.43,.01,.054,.006,frame);
   ball(.609,.923,-8.422,.009,.009,.004,lilac);
@@ -353,7 +354,7 @@ window.iskraDolyame = function (a) {
     floorShadow(2*s,-8.5,2.2,1.08);
   }
   rounded(0,.802,-8.633,5.03,.024,.462,chrome,.01);
-  for(const x of [-2.04,-.78,.78,2.04])box(x,.718,-8.43,.259,.017,.031,brass);
+  for(const x of [-2.04,-.78,.78,2.04])box(x,.718,-8.43,.259,.017,.044,brass);
   box(0,.396,-8.512,4.65,.015,.05,lamp);
 
   a.compress(boardStart);
@@ -368,27 +369,30 @@ window.iskraDolyame = function (a) {
       box(side*1.314,1.36,8.695,.091,2.72,.079,steel);
 
     }
-    box(0,.012,8.66,2.64,.022,.25,steel);
+    box(0,.011,8.62,2.64,.024,.299,steel);
     box(0,2.705,8.69,2.7,.082,.08,steel);
     for(const s of [-1,1]){
       box(s*1.438,1.409,8.71,.033,2.8,.062,strip);
       box(s*1.545,1.411,8.697,.057,2.835,.051,brass);
+      box(s*1.545,1.411,8.8,.051,2.821,.18,ink);
       box(s*1.284,1.343,8.646,.042,2.7,.015,ink);
       for(let j=0;j<27;j++)box(s*(.161+j*.033),2.423,8.687,.019,.045,.009,steel);
     }
     for(let j=0;j<7;j++)box(0,.026,8.503+j*.033,2.542,.016,.009,frame);
     box(0,2.779,8.669,3.117,.076,.064,chrome);
     box(0,2.722,8.639,2.704,.022,.042,strip);
+    box(0,3.088,8.943,.741,.297,.083,frame);
     rounded(0,3.088,8.881,.817,.366,.072,ink,.031);
     haloAt(0,2.642,8.63,3.52,.371,pi);
     sign(0,3.09,8.842,.76,.32,'↓  4','#ffdc90','#27292e',pi);
     sign(-2.87,2.08,8.82,1.56,.33,'Лифты','#fff7e6','transparent',pi);
+    box(-1.791,1.19,8.851,.194,.431,.083,frame);
     rounded(-1.791,1.19,8.781,.231,.474,.086,chrome,.037);
     rounded(-1.791,1.19,8.731,.216,.451,.035,ink,.017);
     sign(-1.791,1.323,8.708,.179,.074,'04','#fceabe','transparent',pi);
-    ball(-1.791,1.176,8.692,.061,.061,.016,chrome);
+    ball(-1.791,1.176,8.697,.061,.061,.022,chrome);
     hoop(-1.791,1.176,8.68,.046,.006,lamp,0);
-    box(-1.791,1.068,8.699,.067,.012,.014,steel);
+    box(-1.791,1.068,8.704,.067,.012,.021,steel);
   }
   elevator();
 
@@ -415,9 +419,9 @@ window.iskraDolyame = function (a) {
       rod(x,.18,z,px,.118,pz,.022,frame);
       cyl(px,.093,pz,.016,.016,.066,chrome,8);
       for(const gap of [-.018,.018]){
-        const hub=cyl(px+gap,.059,pz,.046,.046,.027,ink,12);
+        const hub=cyl(px+gap,.055,pz,.046,.046,.027,ink,12);
         hub.rotation.z=pi/2;
-        ball(px+gap*1.77,.059,pz,.006,.02,.02,steel);
+        ball(px+gap*1.77,.055,pz,.006,.02,.02,steel);
       }
     }
     rounded(x,.433,z,.56,.056,.522,ink,.027);
@@ -567,10 +571,10 @@ window.iskraDolyame = function (a) {
     slab(wing,2.347,1.175,1.88);
     for (const post of [wing,side*6.616]) {
       for (const z of [1.01,post===wing?3.03:1.248]) {
-        rounded(post,.465,z,.085,.472,.085,frame,.014);
+        rounded(post,.47,z,.085,.482,.085,frame,.014);
         rounded(post,.172,z,.107,.273,.099,ink,.02);
         rounded(post,.046,z,.57,.046,.112,frame,.015);
-        for(const dx of [-.22,.22])cyl(post+dx,.028,z,.028,.034,.028,ink,10);
+        for(const dx of [-.22,.22])cyl(post+dx,.025,z,.028,.034,.032,ink,10);
       }
     }
     box(x,.628,1.09,3.39,.097,.097,frame);
@@ -589,9 +593,9 @@ window.iskraDolyame = function (a) {
     for(const y of [.991,1.273]) box(x,y,.832,3.54,.014,.017,brass);
     for(let j=0;j<5;j++){
       const px=x+.22*j;
-      const note=box(px,1.169,.839,.18,.176,.007,[honey,0xc4e4cd,0xf5dfb1,0xdbc2d2,ivory][j]);
+      const note=box(px,1.169,.826,.18,.176,.007,[honey,0xc4e4cd,0xf5dfb1,0xdbc2d2,ivory][j]);
       note.rotation.z=.078*Math.cos(8*j);
-      ball(px,1.232,.855,.011,.011,.009,ink);
+      ball(px,1.232,.835,.011,.011,.009,ink);
     }
     deskLamp(side*6.36,.775,1.167,side);
     bookRow(x-.69,.775,1.088,6,.053);
@@ -607,7 +611,7 @@ window.iskraDolyame = function (a) {
     rounded(back-.11*side,2.386,2.091,.127,.501,1.897,leather,.05);
     sign(back-.188*side,2.39,2.091,1.59,.316,side<0?'Дизайн':'Разработка','#f6e8ff','transparent',-pi*side/2);
     for(const edge of [1.08,3.112])box(back-.086*side,1.875,edge,.045,3.661,.021,lilac);
-    for(let j=0;j<4;j++)rounded(back-.09*side,2.82+j*.024,2.006+j*.071*side,.058,.221,.044,lilac,.012);
+    for(let j=0;j<4;j++)rounded(back-.075*side,2.82+j*.024,2.006+j*.071*side,.105,.221,.044,lilac,.012);
     shadow(side*4.65,.011,2,.524,.436,.49);
     for(let i=0;i<3;i++) {
       suspension(side*(6.14-.093*i),2.242+i*.183,3.73+.465*i,.146+.032*i,i===1?ivory:ink);
@@ -657,6 +661,7 @@ window.iskraDolyame = function (a) {
   // A curved reading nook by the windows. The stitched bolsters and
   // coffee tables are entirely outside the playable path.
   floorShadow(8.06,-5.1,1.62,4.25);
+  box(8.18,.036,-5.1,.76,.074,3.34,ink);
   rounded(8.18,.213,-5.1,.94,.311,3.54,oak,.049);
   rounded(8.493,.624,-5.1,.227,.854,3.5,grape,.112);
   box(7.714,.123,-5.1,.03,.021,3.22,lamp);
@@ -672,7 +677,7 @@ window.iskraDolyame = function (a) {
     const z=-5.104+s*.829;
     floorShadow(7.138,z,1.1,1.1);
     cyl(7.191,.32,z,.043,.073,.6,brass);
-    cyl(7.191,.032,z,.264,.28,.044,ink);
+    cyl(7.191,.027,z,.264,.28,.056,ink);
     cyl(7.191,.636,z,.378,.359,.039,oak,32);
     hoop(7.19,.648,z,.37,.012,brass);
     mug(7.2,.655,z+.111,0xd4c4a8);
@@ -823,7 +828,7 @@ window.iskraDolyame = function (a) {
       for(const j of [-1,1]){
         const tz=z+.514*j;
         rounded(tx,.407,tz,.101,.733,.123,frame,.022);
-        rounded(tx,.056,tz,.149,.061,.17,ink,.028);
+        rounded(tx,.043,tz,.149,.069,.17,ink,.028);
         rod(tx,.476,tz,tx-s*.284,.799,tz,.021,brass);
         ball(tx,.365,tz+.063,.017,.017,.007,chrome);
         shadow(tx,.014,tz,.28,.198,.5);
@@ -831,11 +836,11 @@ window.iskraDolyame = function (a) {
       box(tx,.248,z,.068,.084,1.069,ink);
     }
     rounded(x,.209,z-.197,2.806,.081,.732,oak,.017);
-    box(x,.751,z+.591,2.672,.022,.034,lamp);
+    box(x,.757,z+.591,2.672,.022,.034,lamp);
     haloAt(x,.67,z+.61,3.26,.372);
     for(let i=0;i<3;i++){
       const px=x-.785+i*.783;
-      rounded(px,.404,z-.142,.695,.299,.549,i===1?grape:linenMat,.025);
+      rounded(px,.401,z-.142,.695,.305,.549,i===1?grape:linenMat,.025);
       rounded(px,.563,z-.142,.71,.048,.557,i===1?leather:linen,.024);
       rounded(px,.414,z+.142,.241,.077,.023,brass,.009);
       sign(px,.416,z+.155,.214,.058,['Бумага','Ленты','Картон'][i],'#2a1921','#f5e8cb');
@@ -843,23 +848,23 @@ window.iskraDolyame = function (a) {
     cuttingMat(x-.104,.918,z+.015);
     for(let i=0;i<7;i++){
       const px=x-1.159+.006*i;
-      rounded(px,.909+i*.014,z+.036,.449,.013,.602,[ivory,tea,honey,0x78a694][i%4],.006,-.17+i*.047);
+      rounded(px,.9055+i*.013,z+.036,.449,.013,.602,[ivory,tea,honey,0x78a694][i%4],.006,-.17+i*.047);
     }
     // Spools, ruler, pencil jar and articulated lamp give the bench its working scale.
     for(let j=0;j<3;j++){
       const tx=x+.847+j*.179;
-      cyl(tx,.965,z+.169,.068,.071,.103,[0xb5564a,0xd39847,tea][j]);
-      for(const y of [.908,1.023])cyl(tx,y,z+.169,.077,.077,.011,ivory);
+      cyl(tx,.963,z+.169,.068,.071,.107,[0xb5564a,0xd39847,tea][j]);
+      for(const y of [.906,1.023])cyl(tx,y,z+.169,.077,.077,.014,ivory);
       cyl(tx,1.031,z+.169,.023,.024,.004,0x563928);
     }
     box(x+.311,.926,z+.263,.577,.014,.05,honey);
     for(let j=0;j<33;j++)box(x+.039+j*.017,.934,z+.249,.002,.001,j%4?.013:.024,ink);
     rod(x-.534,.93,z+.141,x-.26,.93,z+.037,.011,ink);
     rod(x-.569,.93,z+.155,x-.534,.93,z+.141,.009,brass);
-    shadow(x+.49,.921,z-.211,.403,.305,.44);
-    ornament(x+.527,.93,z-.163,.298,.69,'plane');
-    shadow(x-.202,.921,z-.119,.243,.247,.51);
-    ornament(x-.202,.927,z-.119,.192,.18,'gold',-pi/2);
+    shadow(x+.42,.918,z-.18,.403,.305,.44);
+    ornament(x+.42,.918,z-.133,.298,.69,'plane');
+    shadow(x-.202,.918,z-.119,.243,.247,.51);
+    ornament(x-.202,.918,z-.119,.192,.18,'gold',-pi/2);
     cyl(x+1.387,1.015,z-.216,.088,.081,.229,ivory,20);
     for(let i=0;i<7;i++) {
       const px=x+1.387+.049*Math.cos(i*1.85), pz=z-.216+.049*Math.sin(i*1.85);
@@ -881,9 +886,11 @@ window.iskraDolyame = function (a) {
     box(x,2.147,-6.831,3.379,.051,.365,frame);
     box(x,2.114,-6.731,3.335,.02,.055,strip);
     haloAt(x,2.097,-6.681,3.696,.28);
+    box(x,1.54,-6.964,3.32,1.076,.13,frame);
     pegboard(x,-6.874);
     for(let i=0;i<2;i++){
       const y=.496+i*.467;
+      for(const dx of [-1.4,0,1.4])box(x+dx,y-.046,-6.864,.052,.045,.36,frame);
       rounded(x,y,-6.693,3.678,.061,.522,oak,.019);
       bookRow(x-1.466,y+.031,-6.647,8,.068);
       bookRow(x+.963,y+.031,-6.647,6,.081);
@@ -893,7 +900,7 @@ window.iskraDolyame = function (a) {
       [-1.121,1.965,.059,.197,-.74,'plane'],[1.479,2.238,-.289,.319,1.041,'plane'],
       [1.308,2.841,-.221,.196,-.18,'gold'],[.438,2.765,-.317,.341,.23,'star']
     ]){
-      rod(x+u,y+size*.22,z+v,x+u,3.77,z+v,.003,brass);
+      rod(x+u,y+size*.22,z+v,x+u,3.9,z+v,.003,brass);
       ornament(x+u,y,z+v,size,yaw,kind,0,kind==='plane'?-.22:0);
     }
   }
@@ -903,7 +910,7 @@ window.iskraDolyame = function (a) {
   for(const side of [-1,1]){
     const x=side*7.44;
     for(const [z,y,size] of [[.26,2.27,.29],[-.65,2.68,.395],[-1.44,2.44,.25]]){
-      rod(x,y+.16*size,z,x,3.8,z,.004,brass);
+      rod(x,y+.16*size,z,x,3.9,z,.004,brass);
       ball(x,y+1.12*size,z,.028,.028,.028,lamp);
       ornament(x,y,z,size,-side*1.02,'crane',side*.14);
     }

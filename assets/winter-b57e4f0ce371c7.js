@@ -141,14 +141,16 @@ window.iskraWinter=function({T,scene}){
     pool(x,z,3.5,3.2,'#ffd991eb');pool(x,z,1.33,1.3,'#fff0c1db');
     pool(x,z,.48,.54,'#2d3348bc');
   }
+  const lampRows=[-10.2,-2.5,6.6,14.4];
   for(const s of [-1,1]){
-    for(const z of [-10.2,-2.5,6.6,14.4])lantern(10.21*s,z);
+    for(const z of lampRows)lantern(10.21*s,z);
     for(const z of [-7.3,7.3,12.4]){
-      post(5.72*s,z,.046,1,navy);beam(5.72*s,.94,z,.138,.26,.14,0xffe3a8,0,emissive);
-      halo(5.72*s,.94,z,.65);pool(5.72*s,z,1.63,1.67,'#ffcb7c99');
-      block(5.72*s,z,.1,.1);
+      const x=s>0&&z===12.4?5.19:5.72*s; // Keep the yoga deck clear.
+      post(x,z,.046,1,navy);beam(x,.94,z,.138,.26,.14,0xffe3a8,0,emissive);
+      halo(x,.94,z,.65);pool(x,z,1.63,1.67,'#ffcb7c99');
+      block(x,z,.1,.1);
     }
-    for(const z of [-2.5,6.6,14.4])lights(10.21*s,z,10.21*s,z-7.8,2.34,.4,16);
+    for(let i=1;i<lampRows.length;i++)lights(10.21*s,lampRows[i],10.21*s,lampRows[i-1],2.34,.4,16);
   }
   // Broken, scalloped branch tips form a separate snow cap, leaving a dark
   // underside and an irregular gap above the next layer of foliage.
@@ -199,7 +201,10 @@ window.iskraWinter=function({T,scene}){
     for(const x of [7.6,10.6,16.7])spruce(s*x,-18.54,4.6+rand()*2.3);
     for(let i=0;i<14;i++){
       const z=rand()*32-15;
-      if(Math.abs(z-2.25)>2.6)mound((10.5+rand()*.45)*s,z,.85,.25+rand()*.22,1.52);
+      if(Math.abs(z-2.25)>2.6){
+        const edge=s<0&&z>2.25?max(z,6.35):z;
+        mound((10.5+rand()*.45)*s,edge,.85,.25+rand()*.22,1.52);
+      }
     }
     for(let i=0;i<=7;i++)mound(18.9*s,-17+i*5,1.06,.53,3.1);
     for(let i=0;i<4;i++)mound((i*1.27+1.3)*s,-10.65,1.35,.27,.54);
@@ -213,7 +218,7 @@ window.iskraWinter=function({T,scene}){
       const x=16.78*s;
       block(x,z,.49,1.58);pool(x,z,1.26,2.5,'#1827429f');
       for(const a of [-1,1]){
-        beam(x,.245,z+1.05*a,.81,.45,.075,navy);
+        beam(x,.235,z+1.05*a,.81,.47,.075,navy);
         beam(x+s*.36,.58,z+1.05*a,.081,.72,.061,navy);
       }
       for(let i=0;i<5;i++){
@@ -305,13 +310,13 @@ window.iskraWinter=function({T,scene}){
       function layer(y,r,height,c,geo=band){
         add(geo,lit,c,x,y,z,r*size,height,r*size);
       }
-      layer(.047,.435,.087,0x543539);
+      layer(.049,.435,.067,0x543539);
       layer(.08+h/2,.5,h,clay,planter);
       layer(h+.026,.529,.107,clay);
       layer(h+.081,.534,.029,brass);
       layer(h+.094,.47,.009,0x49312b);
       layer(.18,.426,.041,brass);
-      const root=h+.113;
+      const root=h+.096;
       for(let i=0;i<16;i++){
         const a=i*2.4+n*1.6,H=size*(.35+rand()*1.49),r=size*(.2+rand()*.32);
         const X=x+sin(a)*r,Z=z+cos(a)*r;
@@ -365,7 +370,7 @@ window.iskraWinter=function({T,scene}){
         beam(s*3.75,1,z,4.48,.085,.12,brass);
         beam(s*3.75,.26,z,4.55,.47,.23,navy);
       }
-      for(const x of [1.95,3.77,5.19]){
+      for(const x of [1.95,3.77,5]){
         const z=cz-.88+rand()*.8;
         plant(x*s,z,x<2?0:x<4?1:2);
         const drop=3.71+3.1*Math.sqrt(1-(x/6)**2);
@@ -378,6 +383,7 @@ window.iskraWinter=function({T,scene}){
     }
     // Brass orrery anchored to the rear mullion, with low winter sunlight.
     const z=cz-2.03,y=2.2,ring=new T.TorusGeometry(1,.018,5,50);
+    cable(0,3.7,cz-2.3,0,3.7,z,.035,brass);
     cable(0,3.7,z,0,1.19,z,.021,brass);
     add(ball,emissive,0xffebad,0,y,z,.232,.232,.232);
     halo(0,y,z+.23,2.4);
@@ -455,7 +461,7 @@ window.iskraWinter=function({T,scene}){
     mesh(new T.PlaneGeometry(11.86,4.68),basic({map:timber}),0,.0155,cz).rotation.x=-PI/2;
   }
   for(let i=0;i<10;i++)pool(rand()*10-5,cz+1.8,2.6,3.9,'#ffb3679e');
-  lights(-5.88,cz+2.45,5.88,cz+2.45,3.58,.64,28);
+  lights(-5.88,cz+2.426,5.88,cz+2.426,3.58,.64,28);
   const lamp=new T.PointLight(0xffca71,17,7,2);lamp.position.set(0,3,cz);scene.add(lamp);
   // The revolving vestibule uses the dimensions of the Moscow lobby.
   const warm=texture(128,256,g=>{
@@ -470,15 +476,23 @@ window.iskraWinter=function({T,scene}){
   const offices=basic({map:warm});
   for(let i=-9;i<=9;i++){
     const x=i*2.4-.8;
-    beam(x,9,20.49,2.421,18,.4,navy);
+    // Recess the lobby into the facade so all four leaves can turn.
+    const lobby=Math.abs(i+3)<=1;
+    const sill=lobby?3.46:0;
+    beam(x,(18+sill)/2,20.459,2.421,18-sill,.4,navy);
     for(let k=0;k<5;k++){
-      const y=1.84+k*3.51;
-      beam(x,y,20.21,2.25,3.18,.096,rand()<.42||!k?0xffedcb:0x5373ae,0,offices);
-      beam(x,y-.04,20.12,.059,3.27,.1,navy);
-      beam(x,y+.92,20.12,2.31,.063,.1,navy);
-      if(rand()<.52)beam(x,y-.81,20.13,2.29,1.32,.081,0x45536a);
+      const y=1.84+k*3.51,depth=lobby&&!k?1.74:0;
+      beam(x,y,20.21+depth,2.25,3.18,.1,rand()<.42||!k?0xffedcb:0x5373ae,0,offices);
+      beam(x,y-.04,20.12+depth,.059,3.27,.1,navy);
+      beam(x,y+.92,20.12+depth,2.31,.063,.1,navy);
+      if(rand()<.52)beam(x,y-.81,20.13+depth,2.29,1.32,.081,0x45536a);
+    }
+    if(lobby){
+      beam(x,1.73,22.2,2.421,3.46,.41,navy);
+      beam(x,3.53,21.21,2.421,.14,2,navy);
     }
   }
+  for(const s of [-1,1])beam(-8+3.58*s,1.73,21.2,.1,3.46,2,navy);
   const entrance=new T.Group();scene.add(entrance);
   entrance.position.set(-8,0,19.94);
   block(-8,19.94,1.58,1.67);
@@ -486,7 +500,7 @@ window.iskraWinter=function({T,scene}){
   add(drum,lit,navy,-8,3.134,19.94,1,.48,1);
   add(drum,lit,brass,-8,2.897,19.94,1.008,.06,1.008);
   add(drum,lit,frost,-8,3.399,19.94,1.02,.08,1.02);
-  add(drum,lit,0x423e44,-8,.018,19.94,1,.026,1);
+  add(drum,lit,0x423e44,-8,.0155,19.94,1,.031,1);
   post(-8,19.94,.075,2.9,brass);
   const mullion=new T.MeshStandardMaterial({color:0x313947,metalness:.34});
   for(let i=0;i<4;i++){
@@ -498,9 +512,10 @@ window.iskraWinter=function({T,scene}){
     }
   }
   for(const s of [-1,1]){
-    beam(-8+1.13*s,.018,17.9,.05,.028,1.41,0xffeca3,0,emissive);
-    lantern(-8+s*2.53,18.55);
+    beam(-8+1.13*s,.016,17.9,.05,.032,1.41,0xffeca3,0,emissive);
+    lantern(-8+s*1.38,18.07);
   }
+  beam(-8,3.12,18.235,1.37,.32,.183,navy);
   const officeWay=texture(640,192,(g,w,h)=>window.iskraWayfinding(g,w,h,'В ОФИС'));
   mesh(new T.PlaneGeometry(1.38,.414),basic({map:officeWay,alphaTest:.4}),-8,3.12,18.14,PI);
   pool(-8,19.82,3.73,5.8,'#ffca73f0');
@@ -577,18 +592,21 @@ window.iskraWinter=function({T,scene}){
   }
   function rowan(x,z,h){
     const bark=0x654340;
+    // Prune the two crowns facing the court, including their outer twigs.
+    const nearGlass=Math.abs(x)<6&&Math.abs(z)<10;
+    const crown=dx=>x+(nearGlass&&x*dx<0?dx*.28:dx);
     pool(x,z,1.43,1.74,'#283b60ba');block(x,z,.22,.21);
     branch(x,0,z,x+.1,h*.61,z-.06,.087,bark);
     silk(x,.019,z,.43,.216,.56,frost);
     for(let i=0;i<9;i++){
       const a=i*2.42+grain()*.7,y=h*(.22+.042*i),r=.73+grain()*.51;
-      const X=x+sin(a)*r,Y=y+.52+.44*grain(),Z=z+cos(a)*r;
+      const dx=sin(a)*r,X=crown(dx),Y=y+.52+.44*grain(),Z=z+cos(a)*r;
       branch(x+.1*y/(h*.61),y,z-.05,X,Y,Z,.039,bark);
       branch(x+.1*y/(h*.61),y+.033,z-.05,X,Y+.018,Z,.024,ice);
       for(const s of [-1,1]){
-        const b=a+s*.81,u=X+.41*sin(b),v=Y+.33+grain()*.56,w=Z+.41*cos(b);
+        const b=a+s*.81,u=crown(dx+.41*sin(b)),v=Y+.33+grain()*.56,w=Z+.41*cos(b);
         branch(X,Y,Z,u,v,w,.019,bark);
-        branch(u,v,w,u-.125*sin(b),v+.173,w+.1*cos(b),.008,bark);
+        branch(u,v,w,crown(dx+.285*sin(b)),v+.173,w+.1*cos(b),.008,bark);
         if(s<0)continue;
         for(let j=0;j<6;j++){
           const dx=.065*sin(2.4*j),dz=.071*cos(2.4*j);
@@ -600,10 +618,11 @@ window.iskraWinter=function({T,scene}){
   }
   for(const [x,z,h] of [[-10.54,10.96,4.27],[-5.66,5.27,3.91],[-10.42,-5.7,4.78],[10.61,4.26,4.08],[5.76,-4.58,4.6],[5.86,14.61,4.92],[-17.63,-3.87,4.33],[8.95,17.35,4.2]])rowan(x,z,h);
   // Broken snow lips against the stone and little drifts around the bollards.
-  for(const s of [-1,1])for(const x of [5.47,10.58]){
+  for(const s of [-1,1])for(const x of [5.83,10.58]){
     for(let i=0;i<26;i++){
-      const z=-9.52+i*.812+grain()*.22;
+      let z=-9.52+i*.812+grain()*.22;
       if(Math.abs(z-2.25)<1.9)continue;
+      if(s<0&&x>10&&z>2.25)z=max(z,5.75); // Clear the curling equipment.
       const X=s*(x+grain()*.32);
       add(leaf,lit,i%3?0xd4e3f5:0xb6cfe7,X,-.043,z,.45+grain()*.22,.12+grain()*.145,.44+grain()*.53,grain()*.51);
       pool(X,z,.85,1.1,'#38557a62');
@@ -615,17 +634,20 @@ window.iskraWinter=function({T,scene}){
   }
   // A fitted pair of brooms, spare curling stones and a ridged mat.
   function stones(x,z){
-    beam(x,.038,z,1.16,.06,.82,navy);
+    beam(x,.034,z,1.16,.068,.82,navy);
+    beam(x,1.04,z-.312,1.12,.075,.072,navy);
     for(let j=-5;j<=5;j++)beam(x+.095*j,.071,z,.032,.01,.8,0x40516a);
     for(const s of [-1,1]){
       const X=x+s*.245;
-      silk(X,.154,z,.191,.11,.191,0x575361);peg(X,.189,z,.197,.082,0x938e92);
+      beam(x+s*.53,.59,z-.312,.052,1.066,.062,navy);
+      silk(X,.186,z,.191,.11,.191,0x575361);peg(X,.221,z,.197,.082,0x938e92);
       const c=s===1?cranberry:0xe79529;
-      peg(X,.244,z,.117,.05,c);peg(X-.056,.291,z,.027,.077,c);
-      beam(X,.33,z,.185,.043,.047,c);
-      cable(X-.32,.11,z-.26,X+.1,1.42,z-.24,.022,0xd3c4a4);
-      cable(X,.1+1,z-.24,X+.1,1.42,z-.24,.026,navy);
-      beam(X-.32,.094,z-.26,.25,.079,.091,c);
+      peg(X,.276,z,.117,.05,c);peg(X-.056,.323,z,.027,.077,c);
+      beam(X,.362,z,.185,.043,.047,c);
+      cable(X-.2,.12,z-.237,X+.1,1.42,z-.267,.022,0xd3c4a4);
+      cable(X+.025,1.095,z-.26,X+.1,1.42,z-.267,.026,navy);
+      beam(X-.2,.1155,z-.237,.25,.079,.091,c);
+      beam(X,.996,z-.259,.085,.044,.094,navy);
     }
     block(x,z,.59,.39);pool(x,z,1.34,.83,'#223045bb');
   }
@@ -687,6 +709,7 @@ window.iskraWinter=function({T,scene}){
     for(const y of [.29,.796])slat(0,y,.42,2.24,.039,.041,brass);
     for(const s of [-1,1]){
       const X=x+s*.908;
+      cable(X,.31,z-.49,X,.31,z+.49,.055,navy);
       for(const v of [-1,1]){
         const Z=z+.485*v;
         add(shaft,lit,navy,X,.31,Z,.309,.099,.309,0,PI/2);
@@ -694,7 +717,8 @@ window.iskraWinter=function({T,scene}){
         add(shaft,lit,wood,X,.31,Z+v*.038,.217,.078,.217,0,PI/2);
         for(let j=0;j<5;j++)add(box,lit,brass,X,.31,Z+v*.081,.412,.021,.022,0,0,j*.63);
         add(shaft,lit,navy,X,.31,Z+v*.095,.068,.07,.068,0,PI/2);
-        slat(1.09*s,1.5,v*.32,.085,1.61,.083,wood);
+        const top=2.295-v*.32*Math.tan(.24);
+        slat(1.09*s,(top+.695)/2,v*.32,.085,top-.695,.083,wood);
         slat(1.09*s,1.0,v*.32,.097,.192,.094,brass);
       }
     }
@@ -706,12 +730,13 @@ window.iskraWinter=function({T,scene}){
       add(box,lit,c,x+u,2.295,z,.18,.083,1.41,0,.24);
       slat(u,2.071,.663,.18,.173,.047,c);
       add(leaf,lit,c,x+u,1.995,z+.662,.101,.092,.033);
-      add(leaf,lit,frost,x+u,2.227,z+.52,.205,.059+grain()*.071,.244);
+      add(leaf,lit,frost,x+u,2.288,z+.52,.205,.072+grain()*.045,.244);
       if(i%2===0){orb(x+u,2.0,z+.704,.033);halo(x+u,2,z+.71,.39)}
     }
     add(box,lit,frost,x,2.371,z,2.73,.071,1.414,0,.24);
-    slat(0,2.064,-.22,2.22,.07,.1,cream,emissive);
+    slat(0,2.064,-.25,2.22,.07,.1,cream,emissive);
     for(const u of [-.895,.895]){
+      cable(x+u,1.93,z,x+u,2.3,z,.013,brass);
       peg(x+u,1.73,z,.118,.3,0xffdb73,emissive);
       peg(x+u,1.91,z,.145,.061,brass);
       peg(x+u,1.576,z,.145,.04,brass);
@@ -752,7 +777,7 @@ window.iskraWinter=function({T,scene}){
         outgoingLight=outgoingLight*.37+sky;
         #include <opaque_fragment>`);
     };
-    turned([[.927,.091],[.937,.213],[.946,.223],[.969,.223],[.985,.208],[.986,.183],
+    turned([[.925,.091],[.937,.213],[.946,.223],[.969,.223],[.985,.208],[.986,.183],
       [1.01,.165],[1.019,.155],[1.032,.172],[1.04,.173],[1.047,.149],[1.073,.126],
       [1.125,.114],[1.149,.148],[1.157,.183],[1.168,.185],[1.178,.169],[1.197,.18],
       [1.23,.22],[1.26,.24],[1.29,.251],[1.34,.253],[1.377,.243],[1.407,.228],[1.425,.224],
@@ -789,10 +814,10 @@ window.iskraWinter=function({T,scene}){
       silk(x+s*.153,1.568,A,.027,.02,.027,wood);
       for(let i=0;i<3;i++){
         const X=x+s*(.58+i*.145),Z=z+.165;
-        for(const [cy,r,h,col] of [[1.03,.065,.201,i%2?0xb8322a:cream],[1.141,.071,.036,0xeae6dd],[1.034,.066,.059,i%2?cream:0x733231],[1.157,.055,.014,0xfffcf8],[1.164,.034,.002,0xb38a5e]])peg(X,cy,Z,r,h,col);
+        for(const [cy,r,h,col] of [[1.0255,.065,.201,i%2?0xb8322a:cream],[1.141,.071,.036,0xeae6dd],[1.034,.066,.059,i%2?cream:0x733231],[1.157,.055,.014,0xfffcf8],[1.164,.034,.002,0xb38a5e]])peg(X,cy,Z,r,h,col);
         add(bulb,lit,0xffba57,X,1.033,Z+.065,.021,.019,.004);
       }
-      slat(.688*s,.96,-.20,.52,.06,.33,wood);
+      slat(.688*s,.9575,-.20,.52,.065,.33,wood);
       for(const j of [0,1])slat(.688*s,1.008+j*.049,-.04,.52,.041,.013,0xb2753c);
       for(const j of [-1,1])slat(.688*s+.239*j,1.016,-.195,.037,.139,.33,wood);
       for(let i=0;i<7;i++){
@@ -808,7 +833,7 @@ window.iskraWinter=function({T,scene}){
     for(const h of [1.201,1.263,1.286])peg(x,h,z+.342,.034,.009,honey);
     peg(x,1.303,z+.342,.011,.036,brass);
     add(ring,lit,brass,x,1.345,z+.342,.035,.038,.033);
-    peg(x,.935,z+.342,.14,.012,brass);
+    peg(x,.933,z+.342,.14,.016,brass);
     peg(x,.942,z+.342,.126,.005,0x642621);
     const china=texture(512,128,(g,w,h)=>{
       g.fillStyle='#fff9e2';g.fillRect(0,0,w,h);
@@ -820,7 +845,7 @@ window.iskraWinter=function({T,scene}){
       }
       for(const j of [18,100,116]){g.fillStyle='#d7953b';g.fillRect(0,j,w,3)}
     });
-    turned([[.946,.049],[.95,.061],[.967,.067],[1.064,.083],[1.083,.085],[1.087,.083],[1.087,.078],[1.082,.076],[.974,.058],[.972,0]],40,new T.MeshStandardMaterial({map:china,roughness:.29}),x,z+.342);
+    turned([[.9445,.049],[.95,.061],[.967,.067],[1.064,.083],[1.083,.085],[1.087,.083],[1.087,.078],[1.082,.076],[.974,.058],[.972,0]],40,new T.MeshStandardMaterial({map:china,roughness:.29}),x,z+.342);
     add(ring,lit,0xffedd2,x+.086,1.018,z+.342,.044,.047,.047);
     const teaMark=texture(512,144,(g,w,h)=>{
       g.fillStyle='#622323';g.fillRect(0,0,w,h);
@@ -828,7 +853,7 @@ window.iskraWinter=function({T,scene}){
       g.fillStyle='#ffedc8';g.font='600 64px Onest, sans-serif';g.textAlign='center';
       g.fillText('Чай с облепихой',w/2,93,460);
     });
-    mesh(new T.PlaneGeometry(1.16,.326),basic({map:teaMark}),x,.563,z+.437);
+    mesh(new T.PlaneGeometry(1.16,.326),basic({map:teaMark}),x,.563,z+.425);
   }
   cart(cartX,cartZ);
   const teaJet=mesh(shaft,basic({color:0xf7a63d}),cartX,1.108,cartZ+.338);

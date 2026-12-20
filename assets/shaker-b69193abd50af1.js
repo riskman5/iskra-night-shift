@@ -65,25 +65,26 @@ window.iskraShaker = function (T, scene) {
   box(counter,dark,0,.16,-1.54,5.6,2.7,.15);
   for(let i=-34;i<=34;i++) box(counter,i%3 ? 0x724633 : 0x85553b,i*.08,.16,-1.43,.053,2.5,.1);
   const glow = new T.MeshBasicMaterial({color:0xffe7ac});
-  for(const height of [-.04,.47]) {
+  const shelfTop=.035;
+  for(const height of [shelfTop-.067/2,.47]) {
     box(counter,graphite,0,height,-1.24,5.5,.067,.37);
     box(counter,glow,0,height-.032,-1.05,5.5,.009,.009);
   }
   for(let i=0;i<5;i++) {
     const x=-1.24+i*.126;
-    drum(counter,i%3===0 ? 0xb66539 : dark,x,.14,-1.22,.054,.21,.054,20);
+    drum(counter,i%3===0 ? 0xb66539 : dark,x,shelfTop+.21/2,-1.22,.054,.21,.054,20);
     drum(counter,graphite,x,.252,-1.22,.051,.035,.051,20);
     drum(counter,i%3===0 ? silver : yellow,x,.196,-1.22,.0543,.014,.0543,20);
   }
   // Folded towels and brushed-steel sports bottles in the alcove.
   for(let i=0;i<4;i++){
-    const x=-.397+i%2*.014, y=.066+i*.068;
+    const x=-.397+i%2*.014, y=shelfTop+(i+.5)*.068;
     box(counter,i%2 ? 0x46485a : graphite,x,y,-1.207,.353,.068,.254,.032);
     box(counter,0xb97844,x+.12,y,-1.08,.016,.047,.004,.002);
   }
   for(let i=0;i<3;i++){
     const x=-.119+i*.107;
-    drum(counter,i===1 ? graphite : 0x606d7a,x,.161,-1.219,.043,.249);
+    drum(counter,i===1 ? graphite : 0x606d7a,x,shelfTop+.249/2,-1.219,.043,.249);
     drum(counter,graphite,x,.29,-1.219,.033,.026,.043);
     drum(counter,dark,x,.315,-1.219,.033,.024);
     part(counter,new T.TorusGeometry(.023,.005,7,24),i===1 ? yellow : dark,x,.327,-1.219);
@@ -119,7 +120,7 @@ window.iskraShaker = function (T, scene) {
   });
   const jar=group(counter,-.307,0,-.084);
   shadow(-.307,-.084,.34);
-  drum(jar,dark,0,.103,0,.094,.194);
+  drum(jar,dark,0,.1,0,.094,.2);
   drum(jar,graphite,0,.207,0,.076,.026,.094);
   drum(jar,dark,0,.232,0,.083,.026);
   for(let angle=0;angle<turn;angle+=turn/88)drum(jar,graphite,.082*sin(angle),.232,.082*cos(angle),.0014,.023,.0014,6);

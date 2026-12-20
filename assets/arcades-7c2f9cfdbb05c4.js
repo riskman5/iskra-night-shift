@@ -8,7 +8,7 @@ function cabinet(a,floor){
   const glow=floor===4?'#d7baff':'#ffdf67',body=floor===4?0x68498a:0x27463e;
   const bright=new T.MeshBasicMaterial({color:glow});
   shadow(x,.005,z+.15,1.27,1.11,.75);
-  rounded(x,.093,z+.055,1.61,.156,.857,ink,.05);
+  rounded(x,.0855,z+.055,1.61,.171,.857,ink,.05);
   rounded(x,1.087,z,1.48,2.035,.662,body,.094);
   rounded(x,1.483,z+.316,1.389,1.06,.17,ink,.074);
   for(const s of [-1,1]){

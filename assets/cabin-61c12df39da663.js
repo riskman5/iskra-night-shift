@@ -84,7 +84,7 @@ window.iskraCabin=function(T,scene,parking){
     box(brass,s*1.35,2.86,.50,.022,.1,4.82);
     box(lamp,s*1.326,2.816,.50,.029,.012,4.82);
     for(let i=0;i<6;i++)box(channel,s*(1.49+i*.043),2.889,.28,.029,.02,3.8);
-    box(steel,s*.96,2.857,.66,.68,.064,4.66);
+    box(steel,s*.96,2.862,.66,.68,.074,4.66);
     box(lamp,s*.96,2.82,.66,.641,.01,4.607);
     for(const z of [-1.22,.08,1.38])box(ink,s*.96,2.804,z,.68,.038,.023);
   }
@@ -238,16 +238,16 @@ window.iskraCabin=function(T,scene,parking){
   spill.transparent=true;spill.depthWrite=false;
   add(picture,spill,0,.001,-.70,2.9,2.34,1,0,-pi/2);
   box(lamp,0,2.624,-3.3,5.1,.07,2.8);
-  box(ink,0,.18,-4.71,5.38,.36,.19);
+  box(ink,0,.175,-4.733,5.38,.36,.235);
   for(const s of [-1,1]){
-    box(brass,s*1.395,1.422,-4.72,.094,2.84,.177);
+    box(brass,s*1.395,1.422,-4.74,.094,2.84,.228);
     box(lamp,s*1.36,1.424,-4.618,.034,2.78,.02);
   }
   // Wayfinding sign and a pair of tall leafy planters beyond the threshold.
   let sign,landingFloor;
   const destinationName=paint(640,128,g=>sign=g);
   const names={'-2':'Подкова','-3':'Змейка','-4':'Шпильки',1:'Лобби',2:'Спортзал',3:'Дринкит  ·  Столовая',4:'Долями',5:'T-Pay',17:'Офис'};
-  box(brass,0,1.759,-4.75,1.91,.411,.109);
+  box(brass,0,1.759,-4.773,1.91,.411,.158);
   plate(destinationName,0,1.759,-4.69,1.878,.376);
   const planter=paint(192,400,(g,w,h)=>{
     for(let i=0;i<63;i++){
@@ -268,8 +268,8 @@ window.iskraCabin=function(T,scene,parking){
   });
   planter.alphaTest=.5;
   for(const s of [-1,1]){
-    plate(planter,s*1.045,.731,-4.128,.704,1.46);
-    rod(brass,s*1.11,1.99,-4.553,.071,.085);
+    plate(planter,s*1.045,.725,-4.128,.704,1.46);
+    rod(brass,s*1.11,1.99,-4.67,.071,.38);
     box(lamp,s*1.11,1.99,-4.479,.027,.503,.024);
   }
   for(const {geometry,material,matrices} of statics.values()){

@@ -170,7 +170,7 @@ window.iskraPromenade=async function(opts){
   function amenity(id,label,x,z,w,d,yaw=0) {
     const mod=id==='yoga'?window.iskraYoga(T):window.iskraVending(T);
     const group=mod.build();
-    group.position.set(x,.012,z);group.rotation.y=yaw;scene.add(group);
+    group.position.set(x,0,z);group.rotation.y=yaw;scene.add(group);
     extras.push(mod);
     layout.walls.push([x-w/2,x+w/2,z-d/2,z+d/2]);
     const gap=d/2+.92;

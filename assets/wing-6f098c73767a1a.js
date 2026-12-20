@@ -77,6 +77,7 @@ window.iskraWing=function(a,floor){
   }
   if(!pay)for(let k=-13;k<=13;k++)box(k*.53,3.74,-11.28,.092,.146,4.38,oak);
   // Several shallow catenaries, with light cords well above the playing area.
+  for(let i=-2;i<=2;i++)link(i*3.9,3.456,-18.68,i*3.9,3.9,-18.68,.012,bronze);
   for(let j=0;j<4;j++){
     const x=-7.8+j*3.9;
     let lastY=3.46;
@@ -103,8 +104,9 @@ window.iskraWing=function(a,floor){
     }
     box(x,.61,z+.25,1.34,.19,.04,frame);
     const mx=x+.16;
-    box(mx,.92,z+.05,.052,.26,.055,frame);
-    box(mx,.79,z+.05,.31,.024,.15,dark);
+    box(mx,.92,z+.182,.052,.26,.055,frame);
+    box(mx,1.036,z+.169,.182,.094,.055,frame);
+    box(mx,.794,z+.166,.31,.024,.15,dark);
     rounded(mx,1.15,z+.13,.675,.408,.043,dark,.02);
     box(mx,1.15,z+.104,.646,.36,.01,screen);
     box(mx,1.298,z+.096,.613,.023,.005,accent);
@@ -113,10 +115,10 @@ window.iskraWing=function(a,floor){
       box(mx-.081+.053*k,1.035+height/2,z+.096,.034,height,.006,k%3===0?accent:white);
     }
     for(let k=0;k<5;k++)box(mx-.208,1.251-k*.044,z+.096,k%2?.124:.082,.012,.006,k%2?accent:white);
-    box(mx,.797,z-.17,.396,.023,.14,frame);
-    for(let k=0;k<4;k++)box(mx,.812,z-.215+k*.03,.35,.006,.007,0x93929a);
-    ball(mx-.32,.806,z-.18,.039,.022,.063,cream);
-    for(let k=0;k<3;k++)box(x-.51,.795+.028*k,z+.084,.255,.027,.175,[red,navy,cream][k],.08*k);
+    box(mx,.7935,z-.17,.396,.023,.14,frame);
+    for(let k=0;k<4;k++)box(mx,.808,z-.215+k*.03,.35,.006,.007,0x93929a);
+    ball(mx-.32,.804,z-.18,.039,.022,.063,cream);
+    for(let k=0;k<3;k++)box(x-.51,.7955+.027*k,z+.084,.255,.027,.175,[red,navy,cream][k],.08*k);
     cyl(x+.543,.856,z-.094,.053,.044,.148,j%2?accent:cream);
     cyl(x+.543,.932,z-.094,.045,.045,.003,0x553532);
     const cz=-10.68;
@@ -128,7 +130,8 @@ window.iskraWing=function(a,floor){
       bead(x+sin(t)*.31,.049,cz+cos(t)*.31,.047,dark);
     }
     rounded(x,.477,cz,.59,.109,.56,j%2?sofa:navy,.054);
-    rounded(x,.862,cz-.23,.57,.642,.127,dark,.061).rotation.x=-.13;
+    box(x,.47,cz-.01,.641,.04,.055,frame);
+    rounded(x,.837,cz-.23,.57,.642,.127,dark,.061).rotation.x=-.13;
     for(const s of [-1,1]){
       box(x+s*.311,.61,cz-.01,.036,.261,.053,frame);
       box(x+s*.311,.726,cz-.01,.063,.041,.271,dark);
@@ -144,7 +147,7 @@ window.iskraWing=function(a,floor){
   [-6.91,-5.34,-3.77,-2.20,6.45].forEach(workstation);
   for(const x of [-6.91,-5.34,-3.77,-2.2,6.45]){
     box(x,1.764,-9.207,1.54,.064,.30,oak);
-    box(x,1.722,-9.312,1.49,.018,.02,tube);
+    box(x,1.723,-9.312,1.49,.018,.02,tube);
     for(let i=0;i<6;i++){
       const height=.20+random()*.118;
       box(x-.625+i*.072,1.797+height/2,-9.226,.064,height,.19,[navy,cream,sofa,cream,accent,navy][i]);
@@ -184,22 +187,23 @@ window.iskraWing=function(a,floor){
     pine(3.04*s,-17.92);
     box(x,.006,-17.42,3.64,.01,2.74,pay?0x434463:0x9a7361);
     shadow(x,.012,z,1.84,.82);
+    for(const dx of [-1.1,1.1])for(const dz of [-.27,.27])box(x+dx,.043,z+dz,.10,.086,.10,frame);
     box(x,.19,z,2.6,.234,.79,dark);
     rounded(x,.625,z-.345,2.75,.75,.286,sofa,.121);
     for(let k=-1;k<=1;k++)rounded(x+.779*k,.394,z+.086,.756,.266,.695,sofa,.085);
     for(const side of [-1,1]){
       rounded(x+1.27*side,.486,z,.274,.51,.934,sofa,.1);
-      const cushion=rounded(x+side*.891,.748,z-.065,.426,.42,.196,(s*side>0)?cream:accent,.09);
+      const cushion=rounded(x+side*.891,.731,z-.055,.426,.42,.196,(s*side>0)?cream:accent,.09);
       cushion.rotation.set(-.32,0,-.21*side);
     }
     shadow(x,.013,-16.76,.91,.67);
     cyl(x,.237,-16.76,.18,.26,.46,frame);
     cyl(x,.474,-16.76,.52,.52,.055,oak,32);
-    box(x-.17,.519,-16.73,.26,.038,.29,navy,.16);
-    box(x-.17,.544,-16.73,.251,.015,.27,cream,.21);
-    for(const side of [-1,1])cyl(x+.15,.589,-16.74+side*.146,.066,.05,.172,side===1?cream:accent);
+    box(x-.11,.5205,-17.04,.26,.038,.29,navy,.075);
+    box(x-.11,.547,-17.04,.251,.015,.27,cream,.11);
+    for(const side of [-1,1])cyl(x+.208+side*.08,.5875,-17.03,.066,.05,.172,side===1?cream:accent);
     const lx=s*7.11;
-    cyl(lx,.047,z,.242,.252,.069,dark);
+    cyl(lx,.034,z,.242,.252,.07,dark);
     cyl(lx,.971,z,.026,.026,1.923,bronze);
     cyl(lx,1.828,z,.245,.37,.467,glow,32);
     cyl(lx,1.587,z,.37,.37,.022,bronze,32);
@@ -220,7 +224,7 @@ window.iskraWing=function(a,floor){
     const snow=0xffead1,coffee=0x432236;
     if(!small)shadow(0,.174,z,.66,.5);
     for(const s of [-1,1]){
-      const foot=ball(s*.197,.302,z+.084,.185,.126,.23,pay?0xe9dbcf:coffee);
+      const foot=ball(s*.197,.2985,z+.084,.185,.126,.23,pay?0xe9dbcf:coffee);
       foot.rotation.y=.27*s;
       ball(.19*s,.414,z,.144,.186,.155,fur);
     }
@@ -332,7 +336,7 @@ window.iskraWing=function(a,floor){
   const x=-6.94,az=-13.44;
   shadow(x,0,az,.89,.76);
   rounded(x,.502,az,.83,.97,.94,dark,.061);
-  box(x,.086,az,.883,.14,.983,frame);
+  box(x,.069,az,.883,.14,.983,frame);
   rounded(x-.076,1.379,az,.658,.862,.953,ink,.047);
   for(const s of [-1,1]){
     const side=az+.488*s;
