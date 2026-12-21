@@ -51,16 +51,19 @@
 #sreDuty .sreSource code{margin-left:auto;font:inherit;color:var(--muted)}
 #sreDuty .sreMetric {margin:.93em 0 .4em;align-items:baseline;font-size:clamp(15px,1.23vw,22px);flex-wrap:wrap;gap:.3em .65em;color:var(--muted)}
 #sreDuty .sreMetric strong {font-size:1.47em;line-height:1;color:var(--accent);font-weight:680;letter-spacing:-.02em}
+#sreDuty .sreClock {display:flex;align-items:center;gap:.5em;color:#e6f1ff;font-size:clamp(14px,1.28vw,21px);font-weight:600}
+#sreDuty .sreClock svg {width:1.05em;height:1.05em;stroke-width:1.6;color:#a6cafe}
 #sreDuty .srePlot {position:relative;margin:1.2em 0 .56em;height:clamp(86px,19dvh,245px)}
 #sreDuty .srePlot svg {stroke:none;overflow:visible}
-#sreDuty .srePlot polyline {stroke-width:3;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke:var(--accent)}
+#sreDuty .srePlot polyline {stroke-width:3;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;stroke:url(#sreLine)}
 #sreDuty .srePlot input {
   position:absolute;inset:-8px 0;width:100%;height:calc(100% + 16px);margin:0;
   cursor:crosshair;opacity:0;appearance:none;touch-action:pan-y;
 }
 #sreDuty .srePlot input::-webkit-slider-thumb {width:1px;height:1px;appearance:none}
 #sreDuty .srePlot:focus-within {outline:2px solid var(--gold);outline-offset:6px}
-#sreDuty .sreDot {position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);background:var(--accent);border-radius:50%;box-shadow:0 0 0 6px #fff2,0 0 18px var(--accent)}
+#sreDuty .srePlot:before {content:'';position:absolute;inset:0 auto 0 var(--sample);width:1px;background:linear-gradient(transparent,var(--accent) 35%,var(--accent) 65%,transparent);opacity:.62}
+#sreDuty .sreDot {position:absolute;left:var(--sample);width:10px;height:10px;transform:translate(-50%,-50%);background:var(--accent);border-radius:50%;box-shadow:0 0 0 6px #fff2,0 0 18px var(--accent)}
 #sreDuty .sreTimes,#sreDuty .sreCaption {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(13px,1.05vw,19px);color:var(--muted)}
 #sreDuty .sreTimes {position:relative}
 #sreDuty .sreTimes b {position:absolute;left:clamp(5.8em,var(--tick),100% - 5.8em);transform:translateX(-50%);white-space:nowrap;color:#eef2ff;font-weight:600}
@@ -73,6 +76,7 @@
 #sreDuty .sreTrack:after {content:'';display:block;height:100%;position:absolute;left:var(--left);width:var(--length);background:var(--c);border-radius:inherit}
 #sreDuty .sreReport .sreRow {padding:.76em 0;border-bottom:1px solid #ffffff24;font-size:clamp(16px,1.42vw,25px)}
 #sreDuty .sreActor {font-size:clamp(14px,1.24vw,22px);color:var(--muted)}
+#sreDuty .sreProgress {margin-left:auto;font-size:.9em;font-variant-numeric:tabular-nums}
 #sreDuty .sreActor b {font-weight:740;color:var(--gold);letter-spacing:.11em;text-transform:uppercase}
 #sreDuty p {margin:.45em 0 .58em;font:550 clamp(21px,min(3.4dvh,2.1vw),35px)/1.25 Onest,Arial,sans-serif;color:white;letter-spacing:-.02em;text-wrap:pretty}
 #sreDuty .sreChoices {display:flex;flex-direction:column;align-items:start;gap:2px}
@@ -214,7 +218,7 @@
   ];
   const format = n => n.toLocaleString('ru-RU');
   const clock = min => (21 + Math.floor(min / 60)) + ':' + String(min % 60).padStart(2,'0');
-  function plot(board,metric){
+  function plot(board,metric,selected){
     const {name,unit,start,limit,max,values,mark,note} = metrics[metric];
     const last = values.length - 1;
     const goal = metrics[metric].goal || (unit==='мс'
@@ -222,14 +226,24 @@
     const y = value => 100 - 100 * value / max;
     const points = values.map((value,i) => (500 * i / last) + ',' + y(value)).join(' ');
     const target = y(limit);
+    const normal = metric==='load' ? '#90c6ff' : 'var(--mint)';
+    const high = '#ff917c';
+    const service = board.querySelector('.sreService');
+    service.insertAdjacentHTML('beforeend',`<span class="sreClock" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path d="M10 4.5V10l4 2"/></svg><time></time></span>`);
     board.insertAdjacentHTML('beforeend',`
       <div class="sreMetric">${name} <strong></strong></div>
       <div class="srePlot">
         <svg viewBox="0 0 500 100" preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id="sreGrad" x1="0" x2="0" y1="0" y2="1">
-              <stop stop-color="var(--accent)" stop-opacity=".37"/>
-              <stop offset="1" stop-color="var(--accent)" stop-opacity=".02"/>
+            <linearGradient id="sreLine" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
+              <stop offset="${target}%" stop-color="${high}"/>
+              <stop offset="${target}%" stop-color="${normal}"/>
+            </linearGradient>
+            <linearGradient id="sreGrad" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="100">
+              <stop stop-color="${high}" stop-opacity=".36"/>
+              <stop offset="${target}%" stop-color="${high}" stop-opacity=".12"/>
+              <stop offset="${target}%" stop-color="${normal}" stop-opacity=".2"/>
+              <stop offset="1" stop-color="${normal}" stop-opacity=".02"/>
             </linearGradient>
           </defs>
           <path stroke="#baddff23" vector-effect="non-scaling-stroke" d="M0 0H500M0 25H500M0 50H500M0 75H500M0 100H500M125 0V100M250 0V100M375 0V100"/>
@@ -239,22 +253,24 @@
           <polyline points="${points}"/>
         </svg>
         <span class="sreDot"></span>
-        <input type="range" min="0" max="${last}" value="${last}" aria-label="${name} по минутам">
+        <input type="range" min="0" max="${last}" value="${selected[metric]??last}" aria-label="${name} по минутам">
       </div>
       <div class="sreTimes"><span>${clock(start)}</span><b>${note?note+' · '+clock(start+mark):clock(start+last/2)}</b><span>${clock(start+last)}</span></div>
       <div class="sreCaption">${goal}</div>`);
     const dot = board.querySelector('.sreDot');
     const slider = board.querySelector('input');
     const output = board.querySelector('strong');
-    const middle = board.querySelector('.sreTimes b'), description = middle.textContent;
+    const time = service.querySelector('time');
+    board.querySelector('.sreTimes b').style.setProperty('--tick',100*(mark??last/2)/last+'%');
     const inspect = ()=>{
       const i = slider.valueAsNumber, amount = values[i];
       const label = format(amount) + (unit ? ' ' + unit : '');
-      dot.style.left = 100 * i / last + '%';
+      selected[metric] = i;
+      board.style.setProperty('--sample',100 * i / last + '%');
+      board.style.setProperty('--accent',amount>limit ? high : normal);
       dot.style.top = y(amount) + '%';
       output.textContent = label;
-      middle.textContent = i === last ? description : clock(start+i);
-      middle.style.setProperty('--tick',100 * (i===last ? (mark ?? last/2) : i) / last + '%');
+      time.textContent = clock(start+i);
       slider.setAttribute('aria-valuetext',clock(start+i) + ', ' + label);
     };
     slider.oninput = inspect;
@@ -345,6 +361,8 @@
     if (active) return;
     let progress = Number.isInteger(stage) && stage>=0 && stage<=6 ? stage : 0;
     let step = progress;
+    // Inspecting another metric in a hint must not reset the selected minute.
+    let selected = {};
     const origin = document.activeElement;
     const dlg = document.createElement('dialog');
     dlg.id = 'sreDuty';
@@ -377,6 +395,7 @@
     const board = dlg.querySelector('.sreBoard');
     const line = dlg.querySelector('p');
     const choices = dlg.querySelector('.sreChoices');
+    guardReplyTaps(choices);
 
     function leave(){
       if(!dlg.isConnected) return;
@@ -413,6 +432,8 @@
       const metric = hint && event.alternate ? event.alternate : event.metric;
       const source=review?'Отчёт':event.detail==='trace'?'Трейсы':event.detail||metric==='payment'?'Логи':'Метрики';
       dlg.dataset.stage = step;
+      dlg.querySelector('.sreProgress').textContent = 'Шаг ' + Math.min(step+(review?0:1),6) + ' из 6';
+      board.style.removeProperty('--accent');
       dlg.style.setProperty('--accent',review || ['rollback','drained','payment'].includes(metric)
         ? 'var(--mint)' : metric==='load' ? '#90c6ff' : '#ff917c');
       board.innerHTML = `<div class="sreSource"><b>Sage</b> / ${source}<code>${review?'Смена · SRE':step<3?'service = transfers':'service = push'}</code></div>
@@ -426,11 +447,11 @@
           choose('Вернуться к смене',leave);
         }else{
           choose('Вернуться к смене',leave);
-          choose('Пройти ещё раз',()=>{ step=0;show(); });
+          choose('Пройти ещё раз',()=>{ step=0;selected={};show(); });
         }
       }else{
         if(metric==='payment') summary(board,[['Перевод','Проведён'],['Уведомление','В очереди']]);
-        else if(metric) plot(board,metric);
+        else if(metric) plot(board,metric,selected);
         else detail(board,event.detail);
         if(hint){
           choose(event.options[event.answer],next);
@@ -444,6 +465,11 @@
     }
     function keys(e){
       if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return;
+      // Enter activates a focused button natively on every keydown. A held
+      // key must not confirm the next reply as soon as it receives focus.
+      if(e.repeat&&(e.key==='Enter'||e.key===' ')){
+        e.preventDefault();e.stopImmediatePropagation();return;
+      }
       const digit = Number(e.code?.match(/^(?:Digit|Numpad)([12])$/)?.[1]||e.key);
       const n = choices.children.length;
       const delta = e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
@@ -479,7 +505,10 @@
       dlg.setAttribute('aria-label','Инцидент перед полуночью');
       briefing({board,line,choose,leave});
       choices.firstElementChild.focus({preventScroll:true});
-    }else show();
+    }else{
+      dlg.querySelector('.sreActor').insertAdjacentHTML('beforeend','<span class="sreProgress"></span>');
+      show();
+    }
   }
   // HQ owns the fictional incident and its keyboard/pointer handlers. Reuse
   // its buttons, elapsed times and trace IDs all the way through recovery.

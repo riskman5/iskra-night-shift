@@ -1,6 +1,16 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#141938"><meta name="robots" content="noindex,nofollow"><meta name="description" content="Первая смена Искры в Т-Банке. Помоги команде зажечь новогоднюю звезду до полуночи."><link rel="icon" href="data:,"><title>Искра · Новогодняя смена в Т-Банке</title><meta name="version" content="Ultra 25">
 <link rel="preload" as="image" fetchpriority="high" href="./assets/globe-59da871c4af9ab.webp">
+<script>
+window.iskraDutyPortrait="./assets/masha-duty-0cfb2962b88c08.webp";
+const dutyLink=location.hash==='#sre'||location.hash==='#incident';
+if(dutyLink){
+  const portrait=document.createElement('link');
+  portrait.rel='preload';portrait.as='image';portrait.fetchPriority='high';
+  portrait.href=window.iskraDutyPortrait;
+  document.head.append(portrait);
+}
+</script>
 <style>
 @font-face{font-family:onest;font-weight:100 900;src:url(./assets/font-052df74533250c.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
 @font-face{font-family:onest;font-weight:100 900;src:url(./assets/font-68e5e01d6265bd.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
@@ -4083,7 +4093,7 @@ const iskraHeadReady = new Promise(ready=>{
 #gym[data-phase=balance] #workChoices button:before{display:none}
 </style>
 <link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
-<script src="./assets/sre-88e4229a9d734e.js"></script>
+<script src="./assets/sre-303bd412526371.js"></script>
 <script src="./assets/lift-fc357148eeec8d.js"></script>
 <script src="./assets/district-2778fc1e7233bc.js"></script>
 <script>
@@ -5091,7 +5101,6 @@ function open(opts={}){
  }
  preview('sing');start()
 }
-window.iskraDutyPortrait="./assets/masha-duty-0cfb2962b88c08.webp";
 window.night25={open,info,preview,print,get active(){return playing||!!window.iskraFloors?.active||!!window.iskraSRE?.active}};
 })();
 
@@ -6449,7 +6458,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-973862c5abcdd6.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-6a2dd80f5754f0.js';
  document.head.append(startLink);
 }
 
@@ -6839,7 +6848,7 @@ window.iskraMenu = function(library){
 <div id="medalToast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <img src="./assets/cover-4c1befc3389863.jpg" id="firstSnow" alt="" hidden loading="lazy" fetchpriority="low">
 <script>
-if(!window.canPlay3D()){
+if(!dutyLink&&!window.canPlay3D()){
  const poster=document.getElementById('firstSnow');
  poster.fetchPriority='high';
  poster.loading='eager';
@@ -11650,8 +11659,17 @@ window.iskraStartLite = function(){
   if((location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))&&window.night25){intro();window.night25.open({sound:audio,roof:true,selected:Number(location.hash.slice(-1))-1,guest:true});return;}
   if(location.hash==='#night'&&window.night25){intro();window.night25.open({sound:audio});return;}
   if(location.hash==='#smash'){intro();match(1,true,true);return;}
-  if(location.hash==='#sre'&&window.iskraSRE){intro();visitMasha(false);return;}
-  if(location.hash==='#incident'){intro();visitIncident(false);return;}
+  if(dutyLink&&window.iskraSRE){
+    // The menu is covered by the briefing. Fetch its artwork on the first return.
+    main.hidden=true;
+    window.addEventListener('iskra:duelclose',()=>{
+      main.hidden=false;intro();
+      actions.querySelector('.primary').focus({preventScroll:true});
+    },{once:true});
+    if(location.hash==='#incident')visitIncident(false);
+    else visitMasha(false);
+    return;
+  }
   if(['#liminal','#poolrooms','#pool','#2359','#echo','#link','#parallax'].includes(location.hash)){
     intro();
     const room=location.hash==='#parallax'?'parallax':location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
@@ -11677,7 +11695,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-973862c5abcdd6.js',bytes:4998791};
+ const engine={url:'./assets/iskra-6a2dd80f5754f0.js',bytes:4998850};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
@@ -11924,7 +11942,12 @@ window.iskraStartLite = function(){
  function warmPosters(){
   for(const image of document.querySelectorAll('#firstSnow, #gallery .posters img'))image.loading='eager';
  }
- if (!window.canPlay3D()) {warmPosters();iskraHeadReady.then(()=>window.iskraStartLite());return}
+ if (!window.canPlay3D()) {
+   if(dutyLink&&window.iskraSRE)window.addEventListener('iskra:duelclose',warmPosters,{once:true});
+   else warmPosters();
+   iskraHeadReady.then(()=>window.iskraStartLite());
+   return;
+ }
  // Before the engine owns input, the short shift can start from this
  // document even when the network will no longer serve the page.
  window.addEventListener('hashchange',()=>{

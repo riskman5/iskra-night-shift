@@ -25426,7 +25426,7 @@ normal *= faceDirection;`,
         "fade",
       ],
       qb = new nt({ vertexColors: !0, roughness: 0.72 });
-    function V7(i, e, t, l, n, r) {
+    function V7(i, e, t, l, n, r, ownHair) {
       let a = _c(l),
         s = _c(n),
         c = Math.imul(15791, e + 567);
@@ -25612,7 +25612,10 @@ normal *= faceDirection;`,
           X(1.7, -19.3, 1.7, 4.2, 6.3, 5.6, F),
           t && e % 3 !== 1 && X(7.3, -20.4, 0, 2, 2.35, 2, _c(14791550));
       }
-      if ((re("side"), e === 23)) return;
+      re("side");
+      // The Moscow portrait rigs generate their own hair. Skip the fallback
+      // strands, including their vertex data and normal computation.
+      if (e === 23 || ownHair) return;
       function le(y) {
         let T = Math.atan2(Kt(y), Fi(y)),
           ee = ZI(T),
@@ -26160,7 +26163,7 @@ normal *= faceDirection;`,
           a((f) => [o * (0.055 + 0.003 * f), 0.016, c - 0.0108], 0.00163, r, 4);
       a((o) => [0.0199 * (o - 0.5), 0.015 + 0.0028 * j2(o * Gf), c - 0.0011 + 0.0016 * j2(Gf * o)], 0.00117, n, 8);
     }
-    function W7(i, e, t, l) {
+    function W7(i, e, t, l, ownHair) {
       let n = new It(),
         r = X7[i];
       function a() {
@@ -26235,7 +26238,7 @@ normal *= faceDirection;`,
         S("finish", u, 1),
         J.setIndex(new St(I, 1));
       let Q = new Ce(J, x7);
-      (Q.name = "cheeks"), n.add(Q), V7(n, i, e, t, l, f);
+      (Q.name = "cheeks"), n.add(Q), V7(n, i, e, t, l, f, ownHair);
       let D = n.getObjectByName("side");
       if (D) {
         let N = D.geometry.attributes.position,
@@ -31825,10 +31828,7 @@ varying vec3 softUV;
           M(A, 0x2e2730, 0, 0.014, 0.099, 0.019, 0.003, 0.003);
         }
       } else {
-        let L = W7(t, l, S, Q);
-        if(portraitRig){
-          const short=L.getObjectByName("fibers");short?.parent?.remove(short);
-        }
+        const L = W7(t, l, S, Q, portraitRig);
         sculptOfficeHead(L, t, l);
         L.updateMatrixWorld(!0);
         let ne = new Pi();
@@ -31930,13 +31930,18 @@ varying vec3 softUV;
         const rng=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
         const smooth=N0;
         const mix=(p,u,v)=>p.map((x,j)=>x+(u[j]-x)*v);
-        const add=(p,u,v=1)=>p.map((x,j)=>x+u[j]*v);
+        const add=(p,u,v=1)=>[p[0]+u[0]*v,p[1]+u[1]*v,p[2]+u[2]*v];
         const cross=(p,u)=>[p[1]*u[2]-p[2]*u[1],p[2]*u[0]-p[0]*u[2],p[0]*u[1]-p[1]*u[0]];
-        const len=p=>Math.hypot(...p),unit=p=>{const l=len(p)||1;return p.map(x=>x/l)};
+        const len=p=>Math.hypot(p[0],p[1],p[2]),unit=p=>{const l=len(p)||1;return [p[0]/l,p[1]/l,p[2]/l]};
         function sample(pts,t){
           let j=min(pts.length-2,max(0,t|0)),f=t-j;
           let a=pts[max(0,j-1)],b=pts[j],c=pts[j+1],d=pts[min(pts.length-1,j+2)];
-          return b.map((x,k)=>x+.5*f*(c[k]-a[k]+f*(2*a[k]-5*x+4*c[k]-d[k]+f*(3*(x-c[k])+d[k]-a[k]))));
+          const out=[];
+          for(let k=0;k<3;k++){
+            const x=b[k];
+            out.push(x+.5*f*(c[k]-a[k]+f*(2*a[k]-5*x+4*c[k]-d[k]+f*(3*(x-c[k])+d[k]-a[k]))));
+          }
+          return out;
         }
         const crown=[
           [[0,62,92],[0,79,82],[0,96,67],[0,109,55],[0,117,42],[0,123,29],[0,125,15],[0,126,1],[0,126,-11],[0,125,-22],[0,124,-29],[0,123,-37],[0,120,-44]],
@@ -31992,20 +31997,17 @@ varying vec3 softUV;
           const root=N0((y-10)/51),part=N0((y-13)/45)*(1-N0((ax-18)/66));
           const fringeLift=root*N0((z-19)/63)*(1-N0((y-85)/44));
           const temple=N0((ax-35)/38)*N0((z-19)/35)*N0((y+126)/77)*(1-N0((y-32)/52));
-          const fall=N0((-y-126)/217);
+          // The ends of the bob already stop at the jaw.
           const edge=fringeLift*(1-N0(abs(x+16)/26))*(1-N0((y-58)/18));
-          const displaced=[
+          const displaced=isMasha ? [
+            x+6.2*part,
+            y+17.5*fringeLift+.64*root,
+            z-8.6*fringeLift-10.6*temple
+          ] : [
             x+9.4*part+side*temple*(1.6-4.1*N0((-y-3)/47)),
-            y+(25.2+.65*sin(.37*x)+.33*cos(1.12*x))*fringeLift+1.5*root-49*fall+4.8*edge,
+            y+(25.2+.65*sin(.37*x)+.33*cos(1.12*x))*fringeLift+1.5*root-49*N0((-y-126)/217)+4.8*edge,
             z-7.5*fringeLift-16.5*temple+1.2*edge
           ];
-          if(isMasha){
-            // The bob stops at the jaw. Its guides include the ends, so undo
-            // the shoulder drape and temple offset of the long hairstyle.
-            displaced[0]=x+6.2*part;
-            displaced[1]=y+17.5*fringeLift+.64*root;
-            displaced[2]=z-8.6*fringeLift-10.6*temple;
-          }
           const v=a.length/3,grad=max(0,min(4.99,tone)),level=grad|0;
           $.copy(palette[level]).lerp(palette[level+1],grad-level);
           h(A,displaced[0]*.001,displaced[1]*.001,displaced[2]*.001,$,light);
