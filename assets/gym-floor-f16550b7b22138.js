@@ -8,7 +8,7 @@ window.iskraGymFloor=(()=>{
     curl:[1.96,-.82,'Гантели'],press:[1.5,2.65,'Жим лёжа'],
     squat:[-1.57,2.65,'Присед со штангой'],split:[-1.64,5.08,'Выпады'],
     sauna:[-3.68,7.36,'Сауна'], pool:[3.68,7.36,'Бассейн'],
-    lift:[0,12.02,'Вызвать лифт'], runner:[-1.7,10.05,'Беговая дорожка']
+    lift:[0,11.86,'Вызвать лифт'], runner:[-1.7,10.05,'Беговая дорожка']
   };
   const walls=[
     [-2.64,.62,-3.48,-1.24],[.65,3.41,-3.48,-1.04],[-.65,.65,-.62,.65],
@@ -191,7 +191,9 @@ window.iskraGymFloor=(()=>{
     // rack, Pavel and Iskra aligned even at grazing angles.
     const planeX=-4.745,cz=3.12;
     const target=new T.WebGLRenderTarget(1,1);
-    const eye=new T.PerspectiveCamera(),look=new T.Vector3(),probe=new T.Vector3();
+    const eye=new T.PerspectiveCamera(),look=new T.Vector3();
+    const frustum=new T.Frustum(),view=new T.Matrix4();
+    const bounds={min:new T.Vector3(planeX-.01,.37,cz-2.11),max:new T.Vector3(planeX+.01,2.75,cz+2.11)};
     const mirror=panel(room,planeX,1.56,cz,4.22,2.38,new T.ShaderMaterial({
       uniforms:{sheet:{value:target.texture}},
       vertexShader:`varying vec4 clip;
@@ -214,14 +216,11 @@ window.iskraGymFloor=(()=>{
       box(glow,beam,planeX+.043,y,cz,.009,.012,4.19);
     }
     room.userData.reflect=(renderer,scene,camera)=>{
+      // Cull the entire mirror plane before paying for a second render of the gym.
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      if(!frustum.intersectsBox(bounds)){mirror.visible=false;return}
       camera.getWorldDirection(look);
       const c=camera.position;
-      let visible=false;
-      for(const z of [1.01,2.06,3.12,4.18,5.23]){
-        probe.set(planeX,1.52,z).project(camera);
-        if(probe.z<1&&probe.z>0&&abs(probe.x)<1.76){visible=true;break}
-      }
-      if(!visible){mirror.visible=false;return}
       const {width:w,height:h}=renderer.domElement;
       const k=min(.66,768/max(w,h));
       target.setSize(max(1,Math.round(w*k)),max(1,Math.round(h*k)));
@@ -297,6 +296,10 @@ window.iskraGymFloor=(()=>{
     root.querySelector('#gymBoard').append(hud);
     const q=s=>hud.querySelector(s),pad=q('#gymWalkPad'),use=q('#gymWalkUse'),go=q('#gymWalkGo'),
       help=q('#gymWalkHelp'),pace=q('#gymWalkPace'),heading=root.querySelector('#gymHeading');
+    const arrow=go.querySelector('i'),destination=go.querySelector('span'),readout=pace.children[1];
+    const stops=Object.entries(stations);
+    const label=(node,text)=>{if(node.textContent!==text)node.textContent=text};
+    const hide=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden};
     const held=new Set(),p={x:0,z:10.27,face:PI,doors:0,yaw:0,pitch:.265,speed:0,belt:0,running:false};
     const hint=key=>touch?'':' · '+key;
     let ax=0,ay=0,stick=null,drag=null,active=false,auto=false,goal='',near='',city=false;
@@ -348,8 +351,10 @@ window.iskraGymFloor=(()=>{
         if(['ArrowDown','KeyS'].includes(code))speed=max(3,speed-1);
       }else if(/^(Key[WASD]|Arrow)/.test(code)){auto=false;turnTo=null;held.add(code)}
     }
+    // Allow for the muzzle in front of the pivot at the closed lift doors.
+    const liftLimit=11.88;
     function valid(x,z){
-      if(z>=12.36)return false;
+      if(z>=12.36||(z>=liftLimit&&abs(x)<1.72))return false;
       return abs(x)<4.4&&z>-2.73&&!walls.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
     }
     // The shortcut can be used from a running treadmill or an exercise.
@@ -361,13 +366,14 @@ window.iskraGymFloor=(()=>{
     function update(dt){
       age+=dt;
       const run=p.running;
-      pad.hidden=!touch||run;pace.hidden=!run;go.hidden=run||!goal;
+      hide(pad,!touch||run);hide(pace,!run);hide(go,run||!goal);
+      if(root.dataset.running!==String(run))root.dataset.running=String(run);
       if(run){
-        root.dataset.running='true';runTime+=dt;distance+=speed*dt/3.6;p.belt=distance;p.speed=speed/16;
-        heading.textContent='Дорожка · '+Math.floor(runTime)+' с';
-        pace.children[1].textContent=speed+' км/ч　'+Math.floor(distance)+' м';
-        use.hidden=false;use.textContent='Сойти с дорожки'+hint('E');
-        help.textContent=touch?'':'W / S · Скорость';
+        runTime+=dt;distance+=speed*dt/3.6;p.belt=distance;p.speed=speed/16;
+        label(heading,'Дорожка · '+Math.floor(runTime)+' с');
+        label(readout,speed+' км/ч　'+Math.floor(distance)+' м');
+        hide(use,false);label(use,'Сойти с дорожки'+hint('E'));
+        label(help,touch?'':'W / S · Скорость');
         return;
       }
       const has=k=>Number(held.has(k));
@@ -378,10 +384,14 @@ window.iskraGymFloor=(()=>{
       const dest=stations[goal];
       if(auto&&dest){
         // Leave the equipment bay, move along the aisle, then approach from the aisle.
-        const lateral=abs(p.z-dest[1])>.066;
-        const aimX=p.z>12.22?0:lateral?(p.x<0?-.92:.92):dest[0];
+        // Exit the gaps behind the cooler and the left rack before crossing the aisle.
+        const rear=p.z<=-1.04,rack=p.x<=-4.25&&p.z>4.36&&p.z<5.78;
+        const aimZ=p.z>=liftLimit?11.72:rear?-.84:rack?5.98:dest[1];
+        const lateral=abs(p.z-aimZ)>.066;
+        let aimX=p.z>=liftLimit?p.x:lateral?(p.x<0?-.92:.92):dest[0];
+        if(rear||rack)aimX=rear&&p.x<-2.64?-2.77:p.x;
         const centre=abs(p.x-aimX)>.09;
-        x=centre?aimX-p.x:0;z=centre?0:dest[1]-p.z;
+        x=centre?aimX-p.x:0;z=centre?0:aimZ-p.z;
         if(!centre&&!lateral){auto=false;x=z=0}
         const d=atan2(dest[0]-p.x,p.z-dest[1])-p.yaw;
         if(hypot(p.x-dest[0],p.z-dest[1])>1.3)p.yaw+=atan2(sin(d),cos(d))*(calm()?1:1-exp(-5*dt));
@@ -398,7 +408,7 @@ window.iskraGymFloor=(()=>{
       }else if(dt&&auto)auto=false;
       p.speed+=(min(1,hypot(dx,dz)/max(.001,step))-p.speed)*(1-exp(-13*dt));
       near='';let best=1.52;
-      for(const [id,[x,z]] of Object.entries(stations)){
+      for(const [id,[x,z]] of stops){
         if(!city&&id==='pool')continue;
         const d=hypot(x-p.x,z-p.z);
         if(d<best){best=d;near=id}
@@ -414,19 +424,18 @@ window.iskraGymFloor=(()=>{
         if(abs(a)<.005||calm())turnTo=null;
       }
       if(auto)near='';
-      use.hidden=!near;
+      hide(use,!near);
       if(near){
-        const label=near==='bag'&&goal&&goal!=='bag'?'Сумка собрана':near==='water'&&goal!=='water'?(goal==='bag'?'Сначала собери сумку':'Шейк готов'):
+        const title=near==='bag'&&goal&&goal!=='bag'?'Сумка собрана':near==='water'&&goal!=='water'?(goal==='bag'?'Сначала собери сумку':'Шейк готов'):
           stations[near][2]+hint('E');
-        if(use.textContent!==label)use.textContent=label;
+        label(use,title);
       }
       if(dest){
-        go.querySelector('i').style.transform='rotate('+(atan2(dest[0]-p.x,p.z-dest[1])-p.yaw)+'rad)';
-        go.querySelector('span').textContent=(auto?'Остановиться':goal===near?'Начать':'К цели')+hint('F');
+        arrow.style.transform='rotate('+(atan2(dest[0]-p.x,p.z-dest[1])-p.yaw)+'rad)';
+        label(destination,(auto?'Остановиться':goal===near?'Начать':'К цели')+hint('F'));
       }
-      help.textContent=age>8?'':report||(touch?'Стик · шаг　Взмах · обзор':'WASD · Идти　Мышь · Обзор');
+      label(help,age>8?'':report||(touch?'Стик · шаг　Взмах · обзор':'WASD · Идти　Мышь · Обзор'));
       if(root.dataset.station!==near)root.dataset.station=near;
-      root.dataset.running=String(run);
     }
     const slide=e=>{
       if(stick!==e.pointerId)return;

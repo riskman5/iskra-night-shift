@@ -65845,10 +65845,14 @@ const journey = (() => {
           if(Math.abs(sz)>.001)distance=Math.min(distance,((sz<0?-2.91:(p.doors===1&&Math.abs(px+sx*distance)<.88?15.06:12.74))-pz)/sz);
           if(pz>12.5&&Math.abs(sx)>.001)distance=Math.min(distance,((sx<0?-.92:.92)-px)/sx);
           distance=Math.max(0,distance);
-          const height=1.69+Math.sin(p.pitch)*.64;
+          // Near walls lift the boom and tip it down instead of hiding Iskra.
+          // Reserve part of the vertical field for her body, even when looking up.
+          const close=1-Math.min(1,distance/1.72);
+          const height=1.69+Math.sin(p.pitch)*.64+.78*close;
+          const margin=Math.atan(Math.tan(camera.fov*Math.PI/360)*(.65-.58*close*(2-close)));
+          const pitch=Math.max(p.pitch,Math.atan2(height-.42,distance)-margin);
           camera.position.set(px+sx*distance,height,pz+sz*distance);
-          focus.set(px-sx*1.63,height-Math.tan(p.pitch)*(distance+1.63),pz-sz*1.63);
-          m.visible=distance>.39;
+          focus.set(px-sx*1.63,height-Math.tan(pitch)*(distance+1.63),pz-sz*1.63);
         }
         camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
         set.wing.userData.reflect(i,world,camera);

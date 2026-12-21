@@ -3279,8 +3279,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #workChoices button{counter-increment:pick;display:flex;align-items:center;gap:.8em;width:100%;text-align:left;color:#fff;text-shadow:inherit;font:620 clamp(16px,2.4vh,24px)/1.13 Onest,sans-serif;min-height:48px;padding:.4em .5em .4em 0;letter-spacing:0;border:0;border-radius:0;background:none;box-shadow:none;touch-action:manipulation}
 #workChoices button:before{content:counter(pick);display:grid;place-items:center;flex:none;width:1.75em;height:1.75em;border:1px solid currentColor;border-radius:50%;font:700 .8em Onest,sans-serif;color:var(--gold)}
 #workChoices button:only-child:before{content:"›";font-size:1em;width:1.4em;height:1.4em}
-#workChoices button:is(:hover,:focus-visible),#gym.inZone #workChoices button{color:var(--gold);outline:none}
-#workChoices button:is(:focus-visible,:hover):before,#gym.inZone #workChoices button:before{color:#19141c;background:var(--gold);border-color:var(--gold);text-shadow:none}
+#gym:not([data-phase=balance]) #workChoices button:is(:hover,:focus-visible),#gym.inZone #workChoices button{color:var(--gold);outline:none}
+#gym[data-phase=balance] #workChoices button:before{color:inherit}
+#gym[data-phase=balance] #workChoices button:is(:focus-visible,:hover){text-decoration:underline;text-underline-offset:.2em}
+#gym:not([data-phase=balance]) #workChoices button:is(:focus-visible,:hover):before,#gym.inZone #workChoices button:before{color:#19141c;background:var(--gold);border-color:var(--gold);text-shadow:none}
 #gym[data-phase=spot] #workChoices button:before{color:#19141c;background:var(--gold);text-shadow:none}
 #gym[data-phase=spot] #gymProgress{transition:none}
 #gym.closeUp #gymTrack{height:2px}
@@ -4028,8 +4030,8 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/shaker-b69193abd50af1.js"></script>
 <script defer src="./assets/sauna-bf92ec83dc2dc6.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
-<script src="./assets/gym-floor-6515981971f942.js"></script>
-<script src="./assets/training-4818d1535abc55.js"></script>
+<script src="./assets/gym-floor-f16550b7b22138.js"></script>
+<script src="./assets/training-c8ed2e72ae2648.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -6447,7 +6449,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-0ee69ec69d6239.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-973862c5abcdd6.js';
  document.head.append(startLink);
 }
 
@@ -8584,7 +8586,7 @@ window.iskraLiteTraining=function({main,ring,partyView}){
     }
     return {
       enter(city){moscow=city;layout=city?cityLayout:northLayout;lastButton=document.activeElement;last="";waiting(true)},
-      render:draw,
+      prepare:sheet,ready,render:draw,
       leave(){mix.width=mix.height=canvas.width=canvas.height=1;for(const key in sheets)delete sheets[key];waiting(false)}
     };
   }
@@ -11675,7 +11677,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-0ee69ec69d6239.js',bytes:4998429};
+ const engine={url:'./assets/iskra-973862c5abcdd6.js',bytes:4998791};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={

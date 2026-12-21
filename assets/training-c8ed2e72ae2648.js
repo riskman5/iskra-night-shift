@@ -493,16 +493,33 @@ function createShakeScene(canvas) {
     path('M-110 -383L-82 -30Q-77 -19 -65 -16L-86 -373Z','#ffffff59');
     path('M-62 -398L-41 -215L-40 -397Z','#ffffff26');
     path('M111 -374L88 -44M102 -172L91 -54','#ffffffab',3);
-    for(let i=0;i<21;i++){
-      const x=78+.83*i;box(x-(i%5?7:16),-34-i*18,i%5?8:17,2.4,'#fdfaf2c9',1)
+    // Match the 500 ml graduations in the 3D room to the actual liquid height.
+    c.save();c.textAlign='right';c.textBaseline='middle';c.font='bold 19px Arial,sans-serif';
+    for(let i=1;i<=19;i++){
+      const x=79+i,y=-23-i*393/20,long=i%4===0;
+      const len=long?19:9;
+      box(x-len,y-2,len,5,'#112b4185',2);
+      box(x-len,y-2,len,2.5,'#fdfaf2',1);
+      if(long){
+        const value=String(i*25);
+        c.fillStyle='#132335bf';c.fillText(value,x-23,y+2);
+        c.fillStyle='#fffdf4';c.fillText(value,x-23,y);
+      }
     }
+    c.restore();
     if(open){
       c.save();c.clip(new Path2D(vessel));
-      for(const y of [-314,-243])path('M-120 '+(y-3)+'q120 6 240 0','#ffda27',5);
-      for(const x of [-115,115])box(x-8,-312,16,70,'#ffda27');
+      const hit=level>=.56&&level<=.74;
+      const tape=hor(-123,246,'#ca8812','#fff29d',hit?'#fffa99':'#ffda27','#fff7a4','#d99508');
+      for(const y of [-314,-243]){
+        path('M-125 '+(y-5)+'q125 10 250 0','#6736088a',8);
+        path('M-125 '+(y-6)+'q125 10 250 0',tape,5);
+      }
+      for(const x of [-115,115])box(x-7,-318,14,71,tape);
+      if(hit)path('M-111 -299L-89 -282L-111 -265Z','#ffed57');
       c.restore()
     }
-    mark(-10,-142,100);
+    mark(-25,-142,96);
     path('M-96 -23Q-70 14 71 -7Q91 -12 97 -26','#d2eef5b3',5);
     for(let j=0;j<3;j++){
       const y=-427+j*11;
@@ -925,7 +942,7 @@ window.iskraTraining=function(env){
       const items=["Шейкер","Протеин","Полотенце"];
       const glass={phase:"water",level:0,progress:0,kick:0};
       let mixed=false,ending="",mask=0,shakes=0,stopAt=0,spotted=false,rest="",missedSpot=false,waterMiss=0;
-      let taps=0,pressTime=0,needed=0,descent=0;
+      let taps=0,pressTime=0,needed=0,descent=0,sipWait=0;
       let scene="",draw=null,clock=0,centres=[],shakeAt=0,dirty=true;
       const reduced=matchMedia("(prefers-reduced-motion: reduce)");
       const calm=()=>window.iskraDisco?.calm||reduced.matches;
@@ -994,7 +1011,20 @@ window.iskraTraining=function(env){
         for(const [text,run] of actions){
           const b=document.createElement("button");
           b.type="button";b.textContent=text;b.disabled=!run;
-          b.onclick=()=>{
+          // Timed actions count on contact. Ignore the subsequent physical click
+          // but keep keyboard, assistive clicks and older browsers working.
+          const timed=window.PointerEvent&&(phase==="pour"||phase==="spot");
+          let pressed=false;
+          b.onpointerdown=ev=>{
+            if(ev.button!==0||!ev.isPrimary)return;
+            if(timed){ev.preventDefault();b.click()}
+            else pressed=true;
+          };
+          b.onpointercancel=()=>{pressed=false};
+          b.onclick=ev=>{
+            // Touchend can send a click to a replacement button at the same spot.
+            if(ev.detail&&window.PointerEvent&&!pressed)return;
+            pressed=false;
             if(paused||env.mode!=="gym"||!b.isConnected)return;
             Vr();Yt("click");run();focusAction();
           };
@@ -1072,6 +1102,7 @@ window.iskraTraining=function(env){
       function mix(){
         closeUp("shaker",createShakeScene);
         change(shakes===4?"serve":"mix");
+        room.prepare?.("sip");
         Object.assign(glass,{phase,level:stopAt,progress:shakes/4,kick:0});
         slate("Спортзал",shakes===4?"Готово!":"Встряхни шейкер",.5+shakes/8);
         if(shakes<4){
@@ -1082,7 +1113,7 @@ window.iskraTraining=function(env){
         }else{
           say("Искра","Ни одного комочка. Теперь твоя очередь работать!");
           options(["Передать Павлу",()=>{
-            dismiss();change("drink");state.mode="sip";state.item=0;state.t=0;
+            dismiss();change("drink");sipWait=0;state.mode="sip";state.item=0;state.t=0;
             slate("Спортзал","Перерыв перед стартом",1);
             say("Павел","М-м. Вот теперь можно начинать.");lower("Павел пьёт…",true);cut();
           }]);
@@ -1154,11 +1185,11 @@ window.iskraTraining=function(env){
         }
         const reduce=calm();
         if(phase==="pour"){
-          glass.level=Math.min(1,elapsed/(3.1+Math.min(2,waterMiss)));
-          if(reduce||waterMiss>=2)glass.level=Math.min(.65,glass.level);
+          const limit=(reduce||waterMiss>=2) ? .65 : 1;
+          const waterLevel=Math.min(limit,elapsed/(3.1+Math.min(2,waterMiss)));
+          if(waterLevel!==glass.level){glass.level=waterLevel;dirty=true}
           root.classList.toggle("inZone",glass.level>=.56&&glass.level<=.74);
           if(glass.level>=1){waterMiss++;water("До краёв! Попробуй снова. Я убавлю напор.");focusAction();}
-          dirty=true;
         }else if(phase==="powder"&&glass.phase==="powder"){
           glass.progress=reduce?1:Math.min(1,elapsed/1.4);
           if(glass.progress>=1){mixed=true;persist();mix();focusAction();}
@@ -1178,6 +1209,9 @@ window.iskraTraining=function(env){
       // A horizontal stroke over the shaker and a tap on its action are equivalent.
       let stroke=null;
       canvas.onpointerdown=ev=>{
+        if(phase==="pour"&&!paused&&ev.button===0&&ev.isPrimary){
+          ev.preventDefault();choices.firstChild.click();return;
+        }
         stroke=phase==="mix"&&!paused&&ev.isPrimary?{x:ev.clientX,y:ev.clientY,id:ev.pointerId}:null;
       };
       canvas.onpointercancel=()=>{stroke=null};
@@ -1200,7 +1234,7 @@ window.iskraTraining=function(env){
             if(d<distance){nearest=i;distance=d;}
           });
           if(nearest>=0){Vr();Yt("click");take(nearest);focusAction();}
-        }else if(phase==="pour")choices.firstChild.click();
+        }else if(phase==="pour"&&(!window.PointerEvent||!ev.detail))choices.firstChild.click();
       };
       function station(){
         stage=seq<8?0:seq<11?1:seq<14?2:3;
@@ -1487,6 +1521,11 @@ window.iskraTraining=function(env){
         if(drawStory(dt))return;
         if(phase==="spot"||phase==="lockout")bench(dt);
         else if(phase==="drink"){
+          // Don't play the entire sip behind the loading message on a slow
+          // connection. Cap the grace period so a stalled image cannot block play.
+          if(!prev&&room.ready&&sipWait<1.65&&!room.ready("sip")){
+            sipWait+=dt;elapsed=0;return;
+          }
           state.t=Math.min(1,elapsed/1.65);
           if(prev<.62&&elapsed>=.62)Yt("sip");
           if(state.t>=1){seq=5;persist();if(walk)roam();else station();focusAction();Yt("gold");}
