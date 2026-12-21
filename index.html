@@ -3221,17 +3221,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 #gymMenu #gymLift svg{fill:none}
 #gym:has(#gymLift:not([hidden])) .gymHeader{max-width:calc(100% - var(--pad)*2 - 160px)}
 #gym:has(#gymLift:not([hidden])) #gymCounter{top:calc(max(3.6vh,env(safe-area-inset-top)) + 54px);right:var(--pad)}
-#gymRest:has(#gymStops:not([hidden])){gap:8px;overflow:auto;touch-action:pan-y;padding-top:max(58px,env(safe-area-inset-top));padding-bottom:max(12px,env(safe-area-inset-bottom))}
-#gymRest:has(#gymStops:not([hidden])) strong{font:550 clamp(21px,4.4vh,36px) Onest;margin-top:auto}
-#gymRest:has(#gymStops:not([hidden])) #gymResume{margin-bottom:auto}
-#gymStops{display:grid;max-width:100%;touch-action:pan-y}
-#gymStops button{background:none;min-height:44px;text-align:left;justify-content:start;padding:.4em;font-size:clamp(15px,2.1vh,20px);touch-action:pan-y}
-#gymStops button:is(:hover,:focus-visible){color:var(--gold)}
-@media(max-height:495px) and (min-width:510px){
- #gymStops{grid-template-columns:repeat(2,1fr)}
- #gymRest:has(#gymStops:not([hidden])) span{display:none}
- #gymRest:has(#gymStops:not([hidden])) #gymResume{min-height:42px;padding:8px}
-}
 .isTraining #dock,.isTraining #audio,.isTraining #day,.isTraining #hint,.isTraining #tally,.isTraining #meet,.isTraining #pin,.isTraining #shiftGuide,.isTraining #hud,.isTraining #tour,.isTraining #tip{display:none!important}
 @media(max-width:900px){
  #gymAct{min-width:156px;padding:.75em .85em}
@@ -3879,6 +3868,10 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
 #chooser .officeMap #bridgeMap{--shot:url("./assets/view-drinkit-fa0c6bae949f28.webp");background-position:center,right 11%;min-height:44px}
 #chooser .officeMap #dolyameMap{--shot:url("./assets/view-wide-8a34b41d0e0ace.webp");background-position:center,right 56%;min-height:44px}
 #chooser .officeMap #tpayMap{--shot:url("./assets/view-pay-lift5-230cf3bc9eae20.webp");background-position:center,right 47%;min-height:44px}
+#liftPanel[open]{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;overflow:hidden;padding:0;border:0;margin:0;background:transparent;outline:0}
+#liftPanel::backdrop{background:transparent}
+#floors:is([data-landing=calling],[data-landing=entering],[data-landing=ready],[data-landing=inside])>:is(header,#floorHint,#floorTray,#floorStick,#floorTasks,#floorCaption,.sfVeil){display:none!important}
+#inside .liftExtra{margin-top:8px;justify-content:center;min-height:40px}
 #inside{max-height:calc(100dvh - 26px);overflow-y:auto}
 #inside,#inside *{touch-action:pan-y}
 @media(min-width:681px) and (min-height:741px){
@@ -4035,8 +4028,8 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/shaker-b69193abd50af1.js"></script>
 <script defer src="./assets/sauna-bf92ec83dc2dc6.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
-<script src="./assets/gym-floor-ec7ec518bfe038.js"></script>
-<script src="./assets/training-d01308b3b9ac53.js"></script>
+<script src="./assets/gym-floor-6515981971f942.js"></script>
+<script src="./assets/training-4818d1535abc55.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -4089,7 +4082,7 @@ const iskraHeadReady = new Promise(ready=>{
 </style>
 <link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
 <script src="./assets/sre-88e4229a9d734e.js"></script>
-<script src="./assets/lift-36259f10cc6cf4.js"></script>
+<script src="./assets/lift-2dcab7e7d375e9.js"></script>
 <script src="./assets/district-2778fc1e7233bc.js"></script>
 <script>
 // Projecting light boxes at the doors and enamel floor markers on the columns.
@@ -4134,9 +4127,9 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
   ctx.restore();
 };
 </script>
-<script src="./assets/life-9ecb18bfb33b2a.js"></script>
+<script src="./assets/life-4cdab9c112f62d.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-673c138156f9de.js"></script>
+<script src="./assets/floors-26a660463eecb1.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -6452,7 +6445,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-4e807791f1a708.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-87121f022166d1.js';
  document.head.append(startLink);
 }
 
@@ -6635,14 +6628,13 @@ window.iskraMenu = function(library){
   <div id="gymCounter"></div>
  </div>
  <div id="gymMenu">
-  <button id="gymLift" aria-label="Вызвать лифт" title="Вызвать лифт (L)" aria-controls="gymStops" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3v18m-5-13 5-5 5 5m5 13V3m-5 13 5 5 5-5"/></svg></button>
+  <button id="gymLift" aria-label="Вызвать лифт" title="Вызвать лифт (L)" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 3v18m-5-13 5-5 5 5m5 13V3m-5 13 5 5 5-5"/></svg></button>
   <button id="gymPause" aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg></button>
   <button id="gymExit" aria-label="Сохранить и выйти из зала"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2.5"/></svg></button>
  </div>
  <div id="gymRest" hidden>
   <strong>Передышка</strong>
   <span>Сборы и повторы сохраняются автоматически</span>
-  <div id="gymStops" role="group" aria-label="Выбери этаж" hidden></div>
   <button class="gold" id="gymResume">Продолжить</button>
   <button id="gymRoam" hidden>Вернуться в зал</button>
  </div>
@@ -11681,15 +11673,15 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-4e807791f1a708.js',bytes:5015559};
+ const engine={url:'./assets/iskra-87121f022166d1.js',bytes:5014927};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',
-   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-abee6c3e00133a.js',winter:'./assets/winter-b57e4f0ce371c7.js',
-   drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-4cf2e8718279aa.js'],garden:['./assets/garden-154848c83cf10f.js'],
+   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-887b94f6661382.js',winter:'./assets/winter-b57e4f0ce371c7.js',
+   drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-dad43d74abdceb.js'],garden:['./assets/garden-154848c83cf10f.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-38ce2e6b0ea7e0.webp',
@@ -11753,7 +11745,7 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-59c31d70701bc5.webp',
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-136895b4230700.js',cabin:'./assets/cabin-61c12df39da663.js',
+   view:'./assets/floor-view-136895b4230700.js',cabin:'./assets/cabin-a62bb9f37092f4.js',
    level5:'./assets/tpay-7f635270aaf44d.js',level4:'./assets/dolyame-0186402f722239.js',
    lunch:['./assets/canteen-cc772f4e590ad3.js','./assets/corridor-ba60965c2b1798.js'],
    crew:'./assets/crew-945a7ff9001de4.js',arcades:'./assets/arcades-7c2f9cfdbb05c4.js',

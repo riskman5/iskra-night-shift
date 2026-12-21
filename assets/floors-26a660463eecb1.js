@@ -266,9 +266,9 @@ function open(opts={}){
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
   let joystick=null,look=null,axisX=0,axisY=0;
   let ride=null,loaded=false,failed=false,liftPhase='',liftTime=0,speedUntil=0;
-  let callOnArrival=false,sceneFloor=0,liftStamp=0;
+  let callOnArrival=false,sceneFloor=0,panel=null;
   function showLift(phase=''){
-    liftPhase=phase;liftTime=0;liftStamp=performance.now();dlg.dataset.landing=phase;
+    liftPhase=phase;liftTime=0;dlg.dataset.landing=phase;
     if(!phase)view?.doors(0);
   }
   function waitOutside(){
@@ -307,7 +307,6 @@ function open(opts={}){
   }
   function hidden(){
     last=performance.now();
-    liftStamp=last-liftTime*1000;
     if(document.hidden)pause();
   }
   function pause(){
@@ -317,6 +316,7 @@ function open(opts={}){
   function close(){
     if(closed)return;
     closed=true;active=false;stop();cancelAnimationFrame(frame);
+    panel?.dispose();panel=null;
     ride?.trip.dispose();ride=null;
     window.removeEventListener('keydown',down,true);
     window.removeEventListener('keyup',up,true);
@@ -343,17 +343,6 @@ function open(opts={}){
       btn.onclick=()=>{if(!closed&&choices[i]===btn){resume();fn()}};
       list.append(btn);return btn;
     });
-    if(kind==='sfCabin'){
-      const button=backroomsButton(()=>{
-        if(nested)return;
-        stop();nested=true;
-        openSpecial('liminal',opts.sound,opts.skin,()=>{
-          nested=false;last=performance.now();refresh();button.focus();
-        });
-      });
-      reply.querySelector('p').append(button);
-      choices.push(button);
-    }
     if(kind==='sfPay'){
       const change=document.createElement('button');change.id='floorBack';
       change.textContent='Изменить заказ';change.onclick=foodMenu;list.append(change);choices.push(change);
@@ -412,47 +401,56 @@ function open(opts={}){
   }
   function lift(){
     if(view?.horns?.phase)leaveHorns();
-    if(incident){
-      const [to,,label]=stops[incident.step];
-      return say('Москва   /   Лифт','Заказ № 317',[[label+' · '+to+' этаж',followIncident],['Вернуться к смене',close],back],'sfCabin');
-    }
-    if(liftPhase==='calling'||liftPhase==='entering'||liftPhase==='inside')return;
-    if(liftPhase==='ready'){
-      stop();showLift('entering');update(true);
-      if(!view||reduced)board();return;
-    }
+    if(liftPhase)return;
     const key=names[floor][0];
     if(nearest()!==key){callOnArrival=true;walk(key);return}
     stop();callOnArrival=false;
     Object.assign(p,point(key),{yaw:pi,pitch:.07,facing:pi,shot:key,framed:true,focus:1});
     showLift('calling');sound('click');
+    const mission=incident&&stops[incident.step];
+    panel=window.iskraLift.panel({
+      from:floor,limited:!opts.onStop&&!mission,mission:!!mission,suggested:mission?mission[0]:opts.suggested,
+      onEnter(){
+        showLift('entering');refresh();
+        if(!view||reduced)board();
+      },
+      onCancel(){
+        panel=null;
+        if(liftPhase==='entering')arrive(key);
+        waitOutside();update(true);
+      },
+      onBackrooms:after=>{
+        nested=true;stop();
+        openSpecial('liminal',opts.sound,opts.skin,()=>{
+          nested=false;last=performance.now();refresh();after();
+        });
+      },
+      onSelect(to){
+        panel=null;
+        if(mission)return followIncident();
+        if(to>=3&&to<=5)return travel(to);
+        if(to<0)prepare(to);
+        travel(to,null,()=>{
+          close();
+          if(opts.onStop)opts.onStop(to);
+          else activity('drift',opts.sound,opts.skin,to);
+        });
+      },
+      extra:mission?{label:'№ 317 · '+mission[2],run(){
+        panel=null;waitOutside();followIncident();
+      }}:opts.onStop?null:{label:'В меню',run:close}
+    });
     if(window.iskraCabin&&!reduced)view?.prepare('cabin');
     if(!view||reduced)openDoors();
     update(true);
   }
   function openDoors(){
-    view?.doors(1);showLift('ready');sound('arrival');update(true);refresh();
-    act.focus({preventScroll:true});
+    view?.doors(1);showLift('ready');sound('arrival');panel.ready();refresh();
   }
   function board(){
     showLift('inside');
     if(view&&window.iskraCabin){view.make('cabin');sceneFloor='cabin'}
-    const leaveAt=to=>()=>travel(to,null,()=>{
-      close();
-      opts.onStop(to);
-    });
-    say('Лифт   /   '+floor+' этаж','Выбери этаж',[
-      ['3   Столовая и Дринкит',()=>travel(3)],
-      ['4   Долями',()=>travel(4)],
-      ['5   T-Pay · Эквайринг',()=>travel(5)],
-      ...(opts.onStop ? [
-        ['17   Рабочий этаж',leaveAt(17)],
-        ['2   Тренажёрный зал',leaveAt(2)],
-        ['1   Лобби',leaveAt(1)],
-        ['−2   Парковка · Дрифт',()=>{close();activity('drift',opts.sound,opts.skin)}]
-      ] : [['В меню',close]]),
-      ['Выйти из кабины',waitOutside]
-    ],'sfCabin');
+    panel.choose();refresh();
   }
   // Every detour should return to the next unfinished step of the same lunch.
   function canteenGoal(){return paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'}
@@ -768,7 +766,7 @@ function open(opts={}){
       stop();view.horns.use(p);update(true);return;
     }
     if(here==='horns')return walk('horns');
-    if(liftPhase){if(liftPhase==='ready')lift();return}
+    if(liftPhase)return
     if(incident)return investigate();
     const k=here;
     if(k.startsWith('lift'))return lift();
@@ -908,12 +906,7 @@ function open(opts={}){
     const game=el('Game');
     game.hidden=!!route||!(k==='lift4'||k==='lift5');
     if(!game.hidden)game.textContent=floor===4?'Игра · Ровный счёт':'Игра · Пульс касс';
-    if(liftPhase && liftPhase!=='inside'){
-      game.hidden=go.hidden=true;
-      act.hidden=liftPhase!=='ready';act.textContent='Войти в лифт';
-      cue.textContent=liftPhase==='calling'?'Лифт едет…':liftPhase==='ready'?'Двери открыты':'Заходим в кабину';
-      return;
-    }
+    if(liftPhase)return;
     if(route){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
     }
@@ -1037,7 +1030,9 @@ function open(opts={}){
     const destination=route?goal:here;
     const renderer=view;
     view=null;stop();displayMode();
-    if(ride)finishTrip();
+    if(liftPhase==='calling')openDoors();
+    else if(liftPhase==='entering')board();
+    else if(ride)finishTrip();
     else if(destination&&!['photoWing','bonusGame','vendo','horns'].includes(destination))arrive(destination);
     else arrive(names[floor][0]);
     renderer.dispose(true);
@@ -1080,7 +1075,7 @@ function open(opts={}){
     refresh();
   }
   function down(e){
-    if(nested||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
+    if(nested||panel||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
     if(!e.repeat&&opts.sound!==false)window.iskraBridge.unlock();
     const code=e.code;
     if(ride){
@@ -1120,11 +1115,6 @@ function open(opts={}){
       return;
     }
     if(!ready)return;
-    if(liftPhase){
-      if(liftPhase==='ready'&&['KeyE','Enter','Space','KeyL','Digit1'].includes(code))lift();
-      if(liftPhase==='ready'&&input.has(code)){waitOutside();keys.add(code);update(true)}
-      return;
-    }
     if(view?.horns?.phase){
       if(code==='KeyJ')return navigation();
       if(code==='KeyL')return lift();
@@ -1148,7 +1138,6 @@ function open(opts={}){
   }
   function joystickStart(e){
     if(!ready||!view||choices.length||nested||joystick!==null)return;
-    if(liftPhase==='ready'){waitOutside();update(true)}
     if(liftPhase)return;
     joystick=e.pointerId;el('Stick').setPointerCapture(e.pointerId);joystickMove(e);
   }
@@ -1234,7 +1223,7 @@ function open(opts={}){
     if(closed)return;
     frame=requestAnimationFrame(tick);
     const dt=clamp((now-last)/1000,0,ride ? .2 : .09);last=now;
-    if(nested||document.hidden||!view)return;
+    if(nested||panel?.paused||document.hidden||!view)return;
     if(ride){
       if(ride.trip.tick(dt,loaded))finishTrip();
       return;
@@ -1248,7 +1237,7 @@ function open(opts={}){
       return;
     }
     if(liftPhase==='calling'||liftPhase==='entering'){
-      liftTime=(performance.now()-liftStamp)/1000;
+      liftTime=liftPhase==='entering'?panel.entered:panel.elapsed;
     }
     if(liftPhase==='calling'){
       const t=clamp((liftTime-.19)/.49,0,1);
@@ -1347,12 +1336,6 @@ function open(opts={}){
     ]);
   });
 }
-function backroomsButton(enter){
-  const button=document.getElementById('eStrange').cloneNode(true);
-  button.removeAttribute('id');
-  button.onclick=enter;
-  return button;
-}
 function special(name,sound,skin,after){
   if(!active)return openSpecial(name,sound,skin,after);
 }
@@ -1427,5 +1410,5 @@ async function openSpecial(name,sound=true,skin=0,after){
   }
   return enter();
 }
-window.iskraFloors={open,prepare,activity,walls,load,special,backroomsButton,get active(){return active}};
+window.iskraFloors={open,prepare,activity,walls,load,special,get active(){return active}};
 })();

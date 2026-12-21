@@ -127,7 +127,7 @@ function openWallet(key){
 window.iskraLife={globe,openWallet,found:id=>earned.has(id),
   resetEpisodes(){for(const k of ['iskra.parallax.1','iskra.echo.1','iskra.link.1','iskra.kadr.stage.1'])try{localStorage.removeItem(k)}catch{}},
   attach(h){api=h},snack:()=>api?.snack(),pace:dt=>api?.pace(dt)??1,
-  returnOffice:()=>api?.returnOffice(),percent:()=>progress(api.state()).percent,energy,refresh,award};
+  get fullOffice(){return !!api},returnOffice:(stop=17)=>api?.returnOffice(stop),percent:()=>progress(api.state()).percent,energy,refresh,award};
 window.iskraMilestone=milestone;
 window.addEventListener('pagehide',saveDiscoveries);
 window.addEventListener('storage',e=>{
@@ -393,13 +393,13 @@ const css=document.createElement('style');css.textContent=`
 #handset #phoneRow #appShop i{background:linear-gradient(140deg,#ffe985,#fea72b);color:#322400}
 #handset #phoneRow button{font-size:clamp(9px,3.35cqw,13px)}
 #inside{background:linear-gradient(105deg,#131c2b9c,#0d13256b);backdrop-filter:blur(13px);border:0;border-left:1px solid #efeff355;box-shadow:none;border-radius:0}
-#inside .deckHead,#floorReply.sfCabin p{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:8px}
+#inside .deckHead{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:8px}
 #inside .deckHead{margin:-6px 0 6px}
 #inside .deckHead small{margin:0 0 0 4px}
-#inside #eStrange,#floors #floorReply button.backrooms{width:auto;min-height:44px;font:600 clamp(14px,1.15vw,18px)/1.2 Onest,sans-serif;letter-spacing:.025em;white-space:nowrap;justify-content:center;padding:0 5px;background:none;border:none}
-:is(#inside,#gymStops,#floorReply,#promenade) button.backrooms{color:#ffdc91;text-shadow:0 1px 3px #100d18,0 0 9px #ffae474d}
+#inside #eStrange{width:auto;min-height:44px;font:600 clamp(14px,1.15vw,18px)/1.2 Onest,sans-serif;letter-spacing:.025em;white-space:nowrap;justify-content:center;padding:0 5px;background:none;border:none}
+#inside button.backrooms{color:#ffdc91;text-shadow:0 1px 3px #100d18,0 0 9px #ffae474d}
 @media(prefers-reduced-motion:no-preference){
- :is(#inside,#gymStops,#floorReply,#promenade) button.backrooms{animation:signalGlow 3.2s ease-in-out infinite}
+ #inside button.backrooms{animation:signalGlow 3.2s ease-in-out infinite}
  @keyframes signalGlow{
   0%,42%,58%,100%{color:#ffdc91;text-shadow:0 1px 3px #100d18,0 0 4px #ffae4744}
   24%,51%{color:#fff9dd;text-shadow:0 1px 3px #100d18,0 0 6px #ffc14a,0 0 16px #ff9827}

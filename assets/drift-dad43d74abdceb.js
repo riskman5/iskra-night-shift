@@ -365,7 +365,7 @@
       ring(paint,[[.183,.03],[.183,0]],20);
       return build(mat);
     }
-    function coupe(other,runner){
+    function coupe(other){
       const root=new T.Group(),body=new T.Group(),wheels=[];
       scene.add(root);root.add(body);
       const shell=other?0x1352f8:0xffae05,mat=finish(shell);
@@ -643,22 +643,38 @@
         cushion(gunmetal,-.416,1.188,-.435,.311,.043,.033,.014);
         cushion(black,-.416,1.179,-.427,.126,.101,.078,.031);
         cushion(paint,-.416,1.18,-.385,.045,.045,.008,.003);
-        if(runner){body.add(runner);runner.position.set(-.42,.508,.055);runner.rotation.y=PI}
       }
-      body.add(build(mat),panes.build(finish(shell,true)));
-      return {root,body,wheels,brake:mat.uniforms.brake};
+      const windows=finish(shell,true);
+      body.add(build(mat),panes.build(windows));
+      // These cars already have their paint and geometry on the GPU in
+      // the parking garage. Only the fog parameters change between scenes.
+      function moveTo(next){
+        next.add(root);
+        for(const {uniforms} of [mat,windows]){
+          uniforms.mist.value=next.fog.color;
+          uniforms.startFog.value=next.fog.near;
+          uniforms.endFog.value=next.fog.far;
+        }
+      }
+      return {root,body,wheels,brake:mat.uniforms.brake,moveTo};
     }
     return {solid,mesh,box,map,panel,halo,coupe,park,parked};
   }
-  function stage3D(canvas,kit,skin,calm){
-    const T=kit.T,renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false});
+  function stage3D(canvas,kit,skin,calm,garage){
+    const T=kit.T,renderer=garage?.renderer||new T.WebGLRenderer({canvas,antialias:true,alpha:false});
     const camera=new T.PerspectiveCamera(60,1,.08,128);
-    const runner=kit.walker();
+    const runner=garage?.hero||kit.walker(),racers=garage?.racers;
     let scene,road,player,ghost,prints,smoke,trailIndex=0,previous,paint,exhaust;
     const strip=new T.Object3D();
     function release(){
       if(!scene)return;
       runner.removeFromParent();
+      if(racers){
+        // The jets belong to this track. Return both cars before disposing
+        // the track, so the walk scene keeps its resources and parking poses.
+        if(exhaust)scene.add(exhaust);
+        racers.restore();
+      }
       const resources=new Set();
       scene.traverse(obj=>{
         if(obj.isInstancedMesh)obj.dispose();
@@ -666,7 +682,7 @@
         if(obj.material){resources.add(obj.material);if(obj.material.map)resources.add(obj.material.map)}
       });
       resources.forEach(o=>o.dispose());
-
+      exhaust=scene=null;
     }
     function build(track){
       release();
@@ -683,11 +699,15 @@
       const pavement=map(2048,2048,(c,w,h)=>{
         let seed=127;
         const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-        c.fillStyle='#414754';c.fillRect(0,0,w,h);
-        for(let i=0;i<56000;i++){
-          c.fillStyle=rand()<.5?'#becce719':'#071d311c';
-          c.fillRect(rand()*w,rand()*h,rand()*3+1,rand()*3+1);
+        // Tile only the asphalt grain. Rails, wear, skid marks and reflected
+        // lights still follow the full resolution curve on every track.
+        const grain=surface(w/4,h/4),g=grain.getContext('2d');
+        g.fillStyle='#414754';g.fillRect(0,0,grain.width,grain.height);
+        for(let i=0;i<3500;i++){
+          g.fillStyle=rand()<.5?'#becce719':'#071d311c';
+          g.fillRect(rand()*grain.width,rand()*grain.height,rand()*3+1,rand()*3+1);
         }
+        c.fillStyle=c.createPattern(grain,'repeat');c.fillRect(0,0,w,h);
         c.translate(w/2,h/2);c.scale(16,16);
         c.strokeStyle='#11182c70';c.lineWidth=.043;
         for(let i=-64;i<=64;i+=8){c.strokeRect(i,-64,8,128);c.strokeRect(-64,i,128,8)}
@@ -801,7 +821,14 @@
         box(scene,b.x,2,b.z,.47,4,.48,accent);
         panel(scene,b.x,2.52,b.z+.26,2.49,.68,-b.a,flag).rotation.z=side*PI/2;
       }
-      parked();player=coupe(false,runner);ghost=coupe(true);
+      parked();
+      if(racers){
+        ({player,ghost}=racers);
+        player.moveTo(scene);ghost.moveTo(scene);
+      }else{
+        player=coupe(false);ghost=coupe(true);
+      }
+      player.body.add(runner);runner.position.set(-.42,.508,.055);runner.rotation.y=PI;runner.visible=true;
       // The four jets start at the actual pipe mouths, so they follow body roll in a slide.
       exhaust=new T.Group();player.body.add(exhaust);exhaust.position.set(0,.335,2.38);
       const fire=map(64,256,c=>{
@@ -827,7 +854,8 @@
       },true);
       prints=new T.InstancedMesh(new T.PlaneGeometry(1,1),rubber,256);
       prints.count=0;prints.frustumCulled=false;scene.add(prints);trailIndex=0;previous=-1;
-      smoke=Array.from({length:calm?0:32},()=>panel(scene,0,-5,0,1,1,0,halo('#dce5f7bc')));
+      const puff=calm?null:halo('#dce5f7bc');
+      smoke=Array.from({length:calm?0:32},(_,i)=>panel(scene,0,-5,0,1,1,0,i?puff.clone():puff));
     }
     function rearWheels(f){
       const p=road.at(f.s,f.lane),a=p.a+f.heading+f.slip;
@@ -928,8 +956,13 @@
     }
     return {
       draw,
-      size(w,h){renderer.setPixelRatio(min(devicePixelRatio,1.6,Math.sqrt(1360000/(w*h))));renderer.setSize(w,h,false);camera.aspect=w/h},
-      dispose(){release();renderer.dispose()}
+      size(w,h){
+        const ratio=min(devicePixelRatio,1.6,Math.sqrt(1360000/(w*h)));
+        if(renderer.getPixelRatio()!==ratio||canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio))
+          renderer.setDrawingBufferSize(w,h,ratio);
+        camera.aspect=w/h;
+      },
+      dispose(){release();if(!garage)renderer.dispose()}
     };
   }
   // Project the same centreline and lane offsets when WebGL is unavailable.
@@ -1343,6 +1376,14 @@
     const touch=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
     const controller=new AbortController(),signal=controller.signal;
     let world=el('.dWorld'),view,portrait,audio,frame,last,car,level=clamp(-opts.floor-2||0,0,2);
+    const shared=opts.world?.renderer.domElement,previous=shared?.parentElement;
+    if(shared){
+      world.replaceWith(shared);world=shared;world.classList.add('dWorld');
+    }
+    function returnCanvas(){
+      if(!previous||shared.parentElement===previous)return;
+      shared.classList.remove('dWorld');previous.prepend(shared);
+    }
     let status='garage',countdown=0,records={},pending=0;
     const saveKey='iskra.drift.v1';
     try{const saved=JSON.parse(localStorage.getItem(saveKey));if(saved&&typeof saved==='object')records=saved}catch{}
@@ -1362,15 +1403,36 @@
     function flat(){
       view?.dispose();
       const c=document.createElement('canvas');c.className='dWorld';world.replaceWith(c);world=c;
+      returnCanvas();
       view=stage2D(c);dialog.dataset.renderer='2d';
     }
-    function resize(){
-      view.size(dialog.clientWidth,dialog.clientHeight);
+    let width=0,height=0,density=0;
+    function resize(force=false){
+      const w=dialog.clientWidth,h=dialog.clientHeight;
+      // The initial ResizeObserver delivery used to issue a second full
+      // render and reset the just-created drawing buffer on the same frame.
+      if(!w||!h||(!force&&width===w&&height===h&&density===devicePixelRatio))return;
+      width=w;height=h;density=devicePixelRatio;
+      view.size(w,h);
       if(status==='film')project();else if(car)view.draw(car,status==='garage');
+    }
+    function introduce(){
+      // Give the track and its controls the first frame. Use Nikita's
+      // existing still while the browser is busy painting the starting grid.
+      coach.style.background='center top / cover no-repeat url("'+window.iskraNikitaPortrait+'")';
+      let mount,waiting;
+      if(!calm&&dialog.dataset.renderer==='3d')waiting=requestAnimationFrame(()=>{
+        const start=performance.now();
+        waiting=requestAnimationFrame(()=>{
+          if(performance.now()-start<140&&dialog.dataset.renderer==='3d')
+            mount=window.iskraNikita?.mount(coach,{sound:!!sound(),line:el('.dSpeak span')});
+        });
+      });
+      return ()=>{cancelAnimationFrame(waiting);mount?.();coach.style.background=''};
     }
     function garage(index){
       level=index;
-      const track=circuit(level);
+      const track=car?.track.level===level?car.track:circuit(level);
       mode('garage');dialog.dataset.floor=String(-2-level);
       car=race(track,false);record=take=null;
       for(const b of group('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level));
@@ -1381,20 +1443,20 @@
         'Здесь два поворота подряд. Перед вторым отпусти ручник и переложи руль.',
         'В шпильках держись ближе к центру. Заденешь борт — потеряешь скорость и серию.'
       ][level];
-      if(!portrait)portrait=window.iskraNikita?.mount(coach,{sound:!!sound(),line:el('.dSpeak span')});
-      try{resize()}catch(err){
+      try{resize(true)}catch(err){
         if(dialog.dataset.renderer==='2d')throw err;
-        console.warn('Запасной вид парковки',err);flat();resize();
+        console.warn('Запасной вид парковки',err);flat();resize(true);
       }
+      if(!portrait)portrait=introduce();
       el('#driftRace').focus({preventScroll:true});
     }
     function start(school){
       if(sound()&&!audio&&window.AudioContext)try{audio=motor()}catch{}
       car=race(car.track,school);
       record=raceFilm();record.take(car);take=null;
-      mode('race');countdown=calm?0:1.75;pending=0;last=performance.now();
+      mode('race');countdown=calm?0:1.4;pending=0;last=performance.now();
       el('.dScore span').textContent=school?'За занос':'Цель '+car.track.goal;
-      show();view.draw(car,false);
+      show();view.draw(car,false);audio?.update(sound()?car:null);
     }
     function pause(){
       if(status==='film'){runFilm(false);return}
@@ -1407,7 +1469,7 @@
     }
     function resume(){
       if(status!=='paused')return;
-      mode('race');last=performance.now();
+      mode('race');last=performance.now();audio?.update(sound()?car:null);
     }
     function finish(){
       mode('finish');
@@ -1430,7 +1492,7 @@
     function exit(){
       if(status==='closed')return;
       status='closed';controller.abort();watch.disconnect();cancelAnimationFrame(frame);
-      portrait?.();audio?.dispose();view.dispose();dialog.close();dialog.remove();opts.close?.();
+      portrait?.();audio?.dispose();view.dispose();returnCanvas();dialog.close();dialog.remove();opts.close?.();
     }
     function show(){
       const {s,speed,track,school,impact,drifting,chain,rival,score}=car;
@@ -1474,18 +1536,23 @@
         last=now;project();if(clock>=take.to)runFilm(false);
       }
       if(status!=='race')return;
-      const dt=clamp((now-last)/1000,0,.135);
-      last=now;
-      if(countdown>0)countdown-=dt;
-      else{
-        const steer=Number(pressed('right'))-Number(pressed('left'));
-        pending+=dt;
-        while(pending>=1/90&&car.s<car.finish){
-          drive(car,1/90,steer,pressed('drift'),pressed('slow'));pending-=1/90;
-          record.take(car,pressed('drift')||pressed('slow'));
-        }
-      }
+      // The start lights use real elapsed time. Only the moving car uses
+      // capped simulation time, so one slow frame cannot skip a corner.
+      const stamp=performance.now(),elapsed=(stamp-last)/1000;
+      last=stamp;
       for(const b of buttons)b.classList.toggle('down',pressed(b.dataset.input));
+      if(countdown>elapsed){
+        const before=Math.ceil(countdown);
+        countdown-=elapsed;
+        if(Math.ceil(countdown)!==before)el('.dHint b').textContent='Старт через '+Math.ceil(countdown);
+        return; // identical stationary scene; only the countdown label changes
+      }
+      const steer=Number(pressed('right'))-Number(pressed('left'));
+      pending+=clamp(elapsed-countdown,0,.135);countdown=0;
+      while(pending>=1/90&&car.s<car.finish){
+        drive(car,1/90,steer,pressed('drift'),pressed('slow'));pending-=1/90;
+        record.take(car,pressed('drift')||pressed('slow'));
+      }
       audio?.update(sound()?car:null);show();view.draw(car,false,pressed('drift')||pressed('slow'));
       if(car.s>=car.finish)finish();
     }
@@ -1528,12 +1595,15 @@
     listen(window,'keyup',e=>{e.stopImmediatePropagation();keys.delete(input[e.code])});
     if(!opts.flat&&window.iskraInteriorKit&&world.getContext('webgl2',{antialias:true})){
       try{
-        view=stage3D(world,window.iskraInteriorKit,opts.skin||0,calm);
+        view=stage3D(world,window.iskraInteriorKit,opts.skin||0,calm,opts.world);
         dialog.dataset.renderer='3d';
-        listen(world,'webglcontextlost',e=>{e.preventDefault();pause();flat();angle.hidden=true;resize()});
+        listen(world,'webglcontextlost',e=>{
+          if(e.target!==world)return;
+          e.preventDefault();pause();flat();angle.hidden=true;resize(true);
+        });
       }catch(err){console.warn('Запасной вид парковки',err);flat()}
     }else flat();
-    const watch=new ResizeObserver(resize);watch.observe(dialog);
+    const watch=new ResizeObserver(()=>resize());watch.observe(dialog);
     garage(level);frame=requestAnimationFrame(loop);
   }
   function parking({T,scene,level}){
@@ -1711,9 +1781,18 @@
     }
     // Nearest cars share the exact bodywork, rims and number plates used in the race.
     parked();
-    const hero=coupe(false).root,blue=coupe(true).root;
-    for(const [vehicle,x,z,yaw] of [[hero,2.28,5,-.15],[blue,-4.25,4.59,.195]]){
-      vehicle.position.set(x,0,z);vehicle.rotation.y=yaw;
+    const player=coupe(false),ghost=coupe(true),hero=player.root;
+    const bays=[[player,2.28,5,-.15],[ghost,-4.25,4.59,.195]];
+    const racers={player,ghost,restore(){
+      for(const [car,x,z,yaw] of bays){
+        if(car.root.parent!==scene)car.moveTo(scene);
+        car.root.position.set(x,0,z);car.root.rotation.y=yaw;car.root.visible=true;
+        car.body.rotation.z=car.brake.value=0;
+        for(const wheel of car.wheels)wheel.rotation.x=wheel.parent.rotation.y=0;
+      }
+    }};
+    racers.restore();
+    for(const [,x,z,yaw] of bays){
       shadow(x,z,4.75,8.7);
       for(let k=-1;k<=1;k++){
         wall(x+1.5*k*sin(yaw),z+1.5*k*cos(yaw),2.56,1.63);
@@ -1841,7 +1920,7 @@
       doors.forEach((door,i)=>door.position.x=(i?1:-1)*(.676+doorOpen*1.24));
       last=t;
     }
-    return {spawn:[0,11.1,0],bounds:[-15.78,15.78,-15.73,15.75],walls,spots,tick,
+    return {spawn:[0,11.1,0],bounds:[-15.78,15.78,-15.73,15.75],walls,spots,tick,racers,
       setLift(open){called=open;indicator.color.setHex(open?accent:0x5a677b)}};
   }
   function roadCar(T,scene){

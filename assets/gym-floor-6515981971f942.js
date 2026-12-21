@@ -287,7 +287,7 @@ window.iskraGymFloor=(()=>{
   }
 
 // A central lane connects all stations. F uses the same sliding collisions as free movement.
-  function controller(root,touch,calm,onAction,tone){
+  function controller(root,touch,calm,onAction){
     const hud=document.createElement('div');
     hud.id='gymWalk';hud.hidden=true;
     hud.innerHTML=`<div id="gymWalkPad"><i></i></div>
@@ -297,7 +297,7 @@ window.iskraGymFloor=(()=>{
     root.querySelector('#gymBoard').append(hud);
     const q=s=>hud.querySelector(s),pad=q('#gymWalkPad'),use=q('#gymWalkUse'),go=q('#gymWalkGo'),
       help=q('#gymWalkHelp'),pace=q('#gymWalkPace'),heading=root.querySelector('#gymHeading');
-    const held=new Set(),p={x:0,z:10.27,face:PI,doors:0,calling:false,yaw:0,pitch:.265,speed:0,belt:0,running:false};
+    const held=new Set(),p={x:0,z:10.27,face:PI,doors:0,yaw:0,pitch:.265,speed:0,belt:0,running:false};
     const hint=key=>touch?'':' · '+key;
     let ax=0,ay=0,stick=null,drag=null,active=false,auto=false,goal='',near='',city=false;
     let speed=6,runTime=0,distance=0,age=0,report="",turnTo=null;
@@ -317,7 +317,7 @@ window.iskraGymFloor=(()=>{
     }
     function start(next,moscow,first=false){
       enable(true);city=moscow;age=0;goal=next;report='';
-      if(first)Object.assign(p,{x:0,z:10.27,face:PI,yaw:0,pitch:.26,doors:0,calling:false});
+      if(first)Object.assign(p,{x:0,z:10.27,face:PI,yaw:0,pitch:.26});
       heading.textContent=next?stations[next][2]:'Свободная тренировка';
       update(0);
     }
@@ -333,10 +333,6 @@ window.iskraGymFloor=(()=>{
         p.running=false;heading.textContent=goal?stations[goal][2]:'Свободная тренировка';age=0;report='Пробежка · '+Math.floor(distance)+' м за '+Math.max(1,Math.round(runTime))+' с';
         reset();update(0);return;
       }
-      if(near==='lift'&&!p.calling){
-        reset();tone('callButton');p.calling=true;return;
-      }
-      if(near==='lift'&&p.z<13.42)return;
       if(near==='runner'){
         reset();p.running=true;p.belt=runTime=distance=0;speed=6;update(0);return;
       }
@@ -353,15 +349,17 @@ window.iskraGymFloor=(()=>{
       }else if(/^(Key[WASD]|Arrow)/.test(code)){auto=false;turnTo=null;held.add(code)}
     }
     function valid(x,z){
-      if(z>=12.36)return p.doors>.98&&abs(x)<.68&&z<14.94;
+      if(z>=12.36)return false;
       return abs(x)<4.4&&z>-2.73&&!walls.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d);
+    }
+    // The shortcut can be used from a running treadmill or an exercise.
+    // Keep the walker's actual position and the workout intact on cancel.
+    function liftPose(doors,step){
+      return {...p,x:0,z:11.05+2.68*step,yaw:PI,face:0,pitch:.21,
+        doors,running:false,speed:step>0&&step<1?1:0};
     }
     function update(dt){
       age+=dt;
-      if(p.calling&&p.doors<1){
-        p.doors=calm()?1:min(1,p.doors+dt*1.11);
-        if(p.doors===1)tone('arrival');
-      }
       const run=p.running;
       pad.hidden=!touch||run;pace.hidden=!run;go.hidden=run||!goal;
       if(run){
@@ -405,7 +403,6 @@ window.iskraGymFloor=(()=>{
         const d=hypot(x-p.x,z-p.z);
         if(d<best){best=d;near=id}
       }
-      if(p.z>=12.36)near='lift';
       if(auto&&near===goal&&best<.58){
         auto=false;
         turnTo={water:-.29,curl:.34,bag:1.99,press:half,squat:-half,split:-half,sauna:-half}[goal]??p.yaw;
@@ -419,8 +416,7 @@ window.iskraGymFloor=(()=>{
       if(auto)near='';
       use.hidden=!near;
       if(near){
-        const label=near==='lift'&&p.calling?(p.z>=13.42?'Выбрать этаж'+hint('E'):p.doors===1?'Войди в кабину':'Лифт открывается…'):
-          near==='bag'&&goal&&goal!=='bag'?'Сумка собрана':near==='water'&&goal!=='water'?(goal==='bag'?'Сначала собери сумку':'Шейк готов'):
+        const label=near==='bag'&&goal&&goal!=='bag'?'Сумка собрана':near==='water'&&goal!=='water'?(goal==='bag'?'Сначала собери сумку':'Шейк готов'):
           stations[near][2]+hint('E');
         if(use.textContent!==label)use.textContent=label;
       }
@@ -458,7 +454,7 @@ window.iskraGymFloor=(()=>{
     pace.firstChild.onclick=()=>key('KeyS',true);
     pace.lastChild.onclick=()=>key('KeyW',true);
     use.onclick=interact;go.onclick=travel;
-    return {start,enable,update,reset,key,p};
+    return {start,enable,update,reset,key,p,liftPose};
   }
   return {build,controller};
 })();

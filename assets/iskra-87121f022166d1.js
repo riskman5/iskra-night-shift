@@ -40224,7 +40224,7 @@ vCabin=position;`,
     // Petersburg still loads the hub and advances the journey.
     const garage = [-2,-3,-4];
     const moscowSideStops = [5, 4, 3, 2, ...garage];
-    const liftStops = [[moscowOfficeFloor, 5, 4, 3, 2, 1, ...garage], [5, 2, 1]];
+    const liftStops = window.iskraLift.stops;
     const liftKeys = liftStops[0];
     const liftKeyWidth = Math.floor(1024 / liftKeys.length);
     // Two rows in the atlas hold every number shown during travel, then ↑ and ↓.
@@ -66439,8 +66439,8 @@ const journey = (() => {
     }
     // The map, phone and flight plan can all be underneath a visit. Closing
     // the visit restores them, but choosing an explicit stop must go there.
-    function arriveFromVisit(stop, fromGym = false) {
-      if (p === "phone") { xl(() => arriveFromVisit(stop,fromGym)); return; }
+    function arriveFromVisit(stop, fromGym = false, arrived = false) {
+      if (p === "phone") { xl(() => arriveFromVisit(stop,fromGym,arrived)); return; }
       if (p === "lift") qm();
       if (p === "plan") f6(0);
       if (p === "win") { journey.roam(); be("play"); }
@@ -66451,7 +66451,8 @@ const journey = (() => {
       }
       if (p !== "play") return;
       if (stop === 2) { gymQuest.open(true); return; }
-      if (stop >= 3 && stop <= 5) { openMoscowFloor(stop,"lift",null,fromGym ? 2 : Cr()); return; }
+      if (garage.includes(stop)) { window.iskraFloors.activity("drift",tl,Sl,stop); return; }
+      if (stop >= 3 && stop <= 5) { openMoscowFloor(stop,arrived?"arrival":"lift",null,fromGym ? 2 : Cr()); return; }
       if (stop !== 1 && stop !== moscowOfficeFloor) return;
       if (Wi) o6(false);
       if (o.on) { o.park(h.x,h.y,h.z,h.yaw); o.on=false; D0(); }
@@ -66471,7 +66472,7 @@ const journey = (() => {
         // The physical lift has already travelled. A map/phone shortcut
         // has a departure floor only when both stops are in Moscow.
         fromFloor: z1() || entry === "arrival" ? null : boardingFloor,
-        onStop: arriveFromVisit,
+        onStop: arriveFromVisit, suggested:journey.playing()?journey.suggestedFloor():null,
         wallet: {
           balance: () => zi.money,
           preferred: ud(),
@@ -76961,7 +76962,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
           showCity(north);
           x(id)?.click();
         },
-        returnOffice:()=>arriveFromVisit(17),
+        returnOffice:(stop=17)=>arriveFromVisit(stop,false,true),
         snack(){nn=Ei(100,nn+30)},
         pace(dt){if(dt>0)spendEnergy(dt*.56);return walkPace()},
         reward(id){
@@ -78249,7 +78250,6 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         V1 = !1,
         vu = !1,
         rs = null,
-        Xp = { 1: "Лобби", 2: "Игротека", 3: "Дринкит и столовая", 4: "Долями", 5: "Рабочий этаж", [moscowOfficeFloor]: "Рабочий этаж" },
         Wp = { call: 0.7, enter: 0.95, select: 1, close: 0.45, ride: 1.15, open: 0.5, exit: 0.92 },
         RZ = x("deckswitch");
       // One local pose survives switching the world behind the closed
@@ -78284,9 +78284,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         return bt ? (kt === 2 ? 2 : kt ? 1 : 5) : moscowOfficeFloor;
       }
       function iB(B) {
-        if(B<0)return ["Дрифт · Подкова","Дрифт · Змейка","Дрифт · Шпильки"][-B-2];
-        if (!no && B === 5) return "T-Pay";
-        return B === 2 && !no ? "Тренажёрный зал" : B === 1 && no ? "Вестибюль" : Xp[B];
+        return window.iskraLift.label(B,no);
       }
       function Rn() {
         return bt ? U0.scene : e;
@@ -78362,19 +78360,10 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
             x("ePause").setAttribute("aria-pressed","false"),
             (x("ePause").textContent = "Пауза"),
             (x("eCity").textContent = Sc() + "  ·  Лифт"),
-            RZ.replaceChildren();
-          for (let B of liftStops[no ? 1 : 0]) {
-            let z = document.createElement("button");
-            (z.id = "deck" + B),
-              (z.dataset.n = B),
-              (z.disabled = B === ns),
-              (z.innerHTML = "<b>" + B + "</b><span>" + iB(B) + (z.disabled ? " · здесь" : "") + "</span>"),
-              (z.onclick = () => {
-                Vr(), Nu(B);
-              }),
-              RZ.append(z);
-            if(journey.playing()&&B===journey.suggestedFloor())z.classList.add("nextStop");
-          }
+            window.iskraLift.deck({
+              from:ns, north:no, suggested:journey.playing()?journey.suggestedFloor():null,
+              onSelect:B=>{ Vr(); Nu(B); }
+            });
           (Qu = 0), Vm("call"), Yt("callButton");
         }
       }
@@ -78632,7 +78621,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
             if (Ve) return Nu(+(Ke[Le] || RZ.querySelector("button.nextStop:not([disabled])") || (!no&&Ke.find(b=>+b.dataset.n===(ns===1?moscowOfficeFloor:1))) || Ke[0]).dataset.n), !0;
             if (/^(Digit|Numpad)[0-9]$/.test(z)) {
               let tt = Number(z.slice(-1));
-              return Nu(!no && ns === 1 && (tt === 1 || tt === 7) ? moscowOfficeFloor : tt), !0;
+              return Nu(!no && (tt === 7 || ns === 1 && tt === 1) ? moscowOfficeFloor : tt), !0;
             }
           }
           Ke[Math.max(0, Le)]?.focus();

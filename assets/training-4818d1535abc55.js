@@ -1166,13 +1166,14 @@ window.iskraTraining=function(env){
         }else if(phase==="mix"||phase==="serve"){
           glass.kick=shakes?(shakes%2?-1:1)*Math.sin(Math.min(1,(clock-shakeAt)/.39)*Math.PI):0;
         }
-        if(!reduce||dirty||room.detail){
-          dirty=false;
-          if(scene==="bag")centres=draw(clock,mask,reduce);
-          if(scene==="shaker")draw(clock,glass,reduce);
-          if(scene==="sauna")draw(clock,rest==="sauna"?"":ending||rest,reduce);
-        }
+        if(!reduce||dirty||room.detail)paintStory(reduce);
         return true;
+      }
+      function paintStory(reduce){
+        dirty=false;
+        if(scene==="bag")centres=draw(clock,mask,reduce);
+        if(scene==="shaker")draw(clock,glass,reduce);
+        if(scene==="sauna")draw(clock,rest==="sauna"?"":ending||rest,reduce);
       }
       // A horizontal stroke over the shaker and a tap on its action are equivalent.
       let stroke=null;
@@ -1350,7 +1351,7 @@ window.iskraTraining=function(env){
       }
       // Only a completed set, rep or packing step can move the quest cursor.
       // Visiting other equipment is independent of the saved workout.
-      let walk=null,practice=false;
+      let walk=null,practice=false,lift=null,liftPhase="";
       const backToFloor=x("gymRoam");
       function currentGoal(){
         if(seq<4)return "bag";
@@ -1408,12 +1409,11 @@ window.iskraTraining=function(env){
         be("gym");root.hidden=false;x("gymBoard").hidden=x("gymPause").hidden=false;
         x("gymRest").hidden=true;
         x("gymLift").hidden=!env.canTrain(moscow);
-        x("gymStops").hidden=true;
         paused=false;state.hop=fx=0;state.side=1;
         practice=false;restoreWorkout();
         document.body.classList.add("isTraining");
         if(room.explore){
-          walk??=window.iskraGymFloor.controller(root,Bi,calm,visit,Yt);
+          walk??=window.iskraGymFloor.controller(root,Bi,calm,visit);
           roam(!samePlace);
         }else if(seq<4)pack();
         else if(seq===4){
@@ -1427,6 +1427,7 @@ window.iskraTraining=function(env){
       }
       function exit(){
         if(env.mode!=="gym")return;
+        lift?.dispose();lift=null;
         walk?.enable(false);practice=false;
         change("off");paused=false;root.hidden=true;x("gymRest").hidden=true;
         dismiss();room.leave();document.body.classList.remove("isTraining");
@@ -1439,7 +1440,6 @@ window.iskraTraining=function(env){
         if(value&&phase==="charge")ready();
         walk?.reset();backToFloor.hidden=!walk||phase==="walk";
         paused=value;owner=swipe=null;x("gymRest").hidden=!value;
-        x("gymStops").hidden=true;
         x("gymRest").querySelector("strong").textContent="Передышка";
         x("gymBoard").hidden=value;x("gymPause").hidden=value;
         if(value)x("gymResume").focus({preventScroll:true});else focusAction();env.resetClock();
@@ -1480,6 +1480,7 @@ window.iskraTraining=function(env){
         }else release();
       }
       function tick(dt){
+        if(lift){tickLift(dt);return}
         if(paused)return;
         const prev=elapsed;elapsed+=dt;
         if(phase==="walk"){walk.update(dt);room.explore(walk.p,dt);return}
@@ -1537,39 +1538,42 @@ window.iskraTraining=function(env){
       act.onpointercancel=act.onlostpointercapture=ev=>{if(owner===ev.pointerId&&phase==="charge")ready()};
       act.onclick=ev=>{if(opensChoices()||!ev.detail){down("assist");up("assist")}};
       act.oncontextmenu=ev=>ev.preventDefault();
+      function tickLift(dt){
+        if(lift.paused)return;
+        const still=calm(),doors=still?1:N0((lift.elapsed-.12)/.5);
+        const step=liftPhase==="enter"?(still?1:N0(lift.entered/.65)):liftPhase==="select"?1:0;
+        if(walk)room.explore(walk.liftPose(doors,step),dt);
+        if(liftPhase==="call"&&doors===1){
+          liftPhase="ready";Yt("arrival");lift.ready();
+        }else if(liftPhase==="enter"&&step===1){
+          liftPhase="select";lift.choose();
+        }
+      }
       x("gymLift").onclick=()=>{
-        if(env.mode!=="gym" || !env.canTrain(moscow))return;
-        pause(true);
-        const stops=moscow
-          ? [[17,"Рабочий этаж"],[5,"T-Pay"],[4,"Долями"],[3,"Дринкит и столовая"],[1,"Лобби"]]
-          : [[5,"Рабочий этаж"],[2,"Игротека"],[1,"Вестибюль"]];
-        const list=x("gymStops");
-        list.replaceChildren(...stops.map(([stop,name])=>{
-          const button=document.createElement("button");
-          button.dataset.stop=stop;
-          button.textContent=stop+"　"+name;
-          button.onclick=()=>{
-            if(!paused || env.mode!=="gym")return;
-            exit();
-            env.takeLift(stop,moscow);
-          };
-          return button;
-        }));
-        if(moscow&&env.pool){
-          const button=document.createElement("button");
-          button.textContent="2　Бассейн рядом с залом";
-          button.onclick=()=>{if(paused&&env.mode==="gym"){exit();env.pool()}};
-          list.append(button);
-        }
-        if(env.backrooms){
-          const button=window.iskraFloors.backroomsButton(()=>{
-            if(paused&&env.mode==="gym")env.backrooms(()=>button.focus());
-          });
-          list.append(button);
-        }
-        list.hidden=false;
-        x("gymRest").querySelector("strong").textContent="Лифт · "+x("gymCity").textContent;
-        list.firstChild.focus({preventScroll:true});
+        if(lift||env.mode!=="gym"||!env.canTrain(moscow))return;
+        const wasPaused=paused;
+        pause(true);root.hidden=true;
+        liftPhase="call";Vr();Yt("callButton");
+        lift=window.iskraLift.panel({
+          // In Petersburg number 2 belongs to the games room, not the gym.
+          from:moscow?2:null,north:!moscow,
+          onEnter(){liftPhase="enter"},
+          onCancel(){
+            lift=null;root.hidden=false;
+            // The shaker and sauna share their actors with the hall.
+            if(scene&&room.detail)draw=room.detail(scene);
+            if(wasPaused){
+              if(phase==="walk")room.explore(walk.p,0);
+              else if(draw)paintStory(calm());
+              else room.render(state,0);
+              x("gymResume").focus({preventScroll:true});
+            }else pause(false);
+            env.resetClock();
+          },
+          onBackrooms:after=>env.backrooms(after),
+          onSelect(stop){lift=null;exit();env.takeLift(stop,moscow)},
+          extra:moscow&&env.pool?{label:"Бассейн рядом с залом",run(){lift=null;exit();env.pool()}}:null
+        });
       };
       x("gymPause").onclick=()=>pause(true);
       x("gymResume").onclick=()=>pause(false);
@@ -1583,11 +1587,11 @@ window.iskraTraining=function(env){
       document.addEventListener("visibilitychange",()=>{if(document.hidden)pause(true)});
       window.addEventListener("blur",()=>pause(true));
       window.addEventListener("keydown",ev=>{
-        if(env.mode!=="gym"||window.iskraFloors?.active||ev.ctrlKey||ev.altKey||ev.metaKey)return;
+        if(lift||env.mode!=="gym"||window.iskraFloors?.active||ev.ctrlKey||ev.altKey||ev.metaKey)return;
         ev.stopImmediatePropagation();
         if(ev.code==="Tab"){
           ev.preventDefault();
-          const buttons=(paused?[...x("gymStops").children,x("gymResume"),backToFloor,x("gymLift"),x("gymExit")]:
+          const buttons=(paused?[x("gymResume"),backToFloor,x("gymLift"),x("gymExit")]:
             [...root.querySelectorAll("#gymWalk button"),...choices.children,act,x("gymLift"),x("gymPause"),x("gymExit")]).filter(btn=>!btn.disabled&&!btn.closest("[hidden]"));
           const n=buttons.indexOf(document.activeElement);
           buttons[(n+(ev.shiftKey?-1:1)+buttons.length)%buttons.length].focus({preventScroll:true});return;
@@ -1616,7 +1620,7 @@ window.iskraTraining=function(env){
         }
         if(!["KeyE","Enter","NumpadEnter","Space"].includes(ev.code))return;
         ev.preventDefault();if(ev.repeat)return;
-        if(ev.target===x("gymLift")||x("gymStops").contains(ev.target)){ev.target.click();return;}
+        if(ev.target===x("gymLift")){ev.target.click();return;}
         if(paused){if(ev.target===backToFloor)backToFloor.click();else if(ev.target===x("gymExit"))exit();else pause(false);return;}
         if(ev.target===x("gymExit")||ev.target===x("gymPause")){ev.target.click();return;}
         if(choices.childElementCount){
@@ -1625,7 +1629,7 @@ window.iskraTraining=function(env){
         down(ev.code);
       },true);
       window.addEventListener("keyup",ev=>{
-        if(window.iskraFloors?.active)return;
+        if(lift||window.iskraFloors?.active)return;
         if(env.mode==="gym"&&phase==="walk"){
           ev.stopImmediatePropagation();walk.key(ev.code,false);return;
         }

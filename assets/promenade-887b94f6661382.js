@@ -165,11 +165,11 @@ window.iskraPromenade=async function(opts){
   const ev=new AbortController(),listen=(el,type,fn)=>el.addEventListener(type,fn,{capture:true,signal:ev.signal});
   const player={x:0,z:0},axis={x:0,z:0},keys=new Set(),mark=new T.Vector3(),focus=new T.Vector3();
   let scene,layout,world,shade,feet,level=clamp(-opts.floor-2,0,2),floor,frame,last=0,time=0;
-  let yaw,pitch,heading,stride=0,steps=0,boom,walking=[],target,near,speaker,drag,stickId,mode='walk',arriving=0;
+  let yaw,pitch,heading,stride=0,steps=0,boom,walking=[],target,near,speaker,drag,stickId,mode='walk',boardStart=0;
   let curling=!!opts.curling,extras=[],boost=0,ride=null;
   // Lift phases use visible time. Keep movement and the rest of the world on
   // the capped simulation step, even when a frame takes hundreds of ms.
-  let liftStart=0,hiddenAt=0;
+  let lift=null,hiddenAt=0;
   function amenity(id,label,x,z,w,d,yaw=0) {
     const mod=id==='yoga'?window.iskraYoga(T):window.iskraVending(T);
     const group=mod.build();
@@ -532,7 +532,7 @@ window.iskraPromenade=async function(opts){
     }
     const pavel=garage?null:kit.playerPavel(scene);
     const coach=garage?scene.getObjectByName('Никита'):null;
-    world={T,scene,renderer,camera,hero,pavel,coach,court:layout.court,rink:layout.rink,tick:t=>layout.tick(t,player,false)};
+    world={T,scene,renderer,camera,hero,pavel,coach,racers:layout.racers,court:layout.court,rink:layout.rink,tick:t=>layout.tick(t,player,false)};
     const tex=document.createElement('canvas');tex.width=tex.height=96;
     const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48);
     g.addColorStop(0,'#000416b3');g.addColorStop(.52,'#03081b65');g.addColorStop(1,'#0a0c1a00');
@@ -550,18 +550,18 @@ window.iskraPromenade=async function(opts){
   function setMode(next){
     if(next!=='walk'&&next!=='finch')hush();
     if(mode==='finch'&&next!=='finch')releaseLens();
-    if(next.startsWith('lift'))liftStart=performance.now();
     reset();mode=panel.dataset.mode=next;
     const walk=mode==='walk';
-    menu.hidden=mode!=='menu'&&mode!=='cabin';nav.setAttribute('aria-expanded',String(!menu.hidden));
+    menu.hidden=mode!=='menu';nav.setAttribute('aria-expanded',String(!menu.hidden));
     talk.hidden=mode!=='talk';nav.hidden=!walk&&menu.hidden;exit.hidden=mode==='boarding'||mode==='game'||mode==='liftRide';
-    if(mode==='cabin')nav.hidden=true;
+    if(mode==='cabin'||mode.startsWith('lift'))exit.hidden=true;
     action.hidden=pin.hidden=true;help.hidden=!walk||touch;stick.hidden=!touch||!walk;
     bird.hidden=true;bar.hidden=mode!=='finch';
     if(walk)panel.focus({preventScroll:true});
   }
   function close(notify=true){
     if(mode==='end')return;
+    lift?.dispose();lift=null;
     hush();mode='end';cancelAnimationFrame(frame);watch.disconnect();ev.abort();
     disposePlace();renderer.dispose();renderer.forceContextLoss();
     panel.close();panel.remove();if(notify)opts.close();
@@ -571,7 +571,9 @@ window.iskraPromenade=async function(opts){
     feet.forEach(foot=>foot.visible=false);
     layout.beforeRide?.();
     const done=()=>{
-      if(renderer.getContext().isContextLost()){fallback();return}
+      // Drift handles context loss on our canvas itself. Closing its 2D
+      // fallback must not immediately launch a second race.
+      if(renderer.getContext().isContextLost())return garage?close():fallback();
       if(direct){close();return}
       scene.add(hero);hero.visible=shade.visible=true;hero.scale.setScalar(.54);hero.rotation.set(0,PI-heading,0);
       if(world.pavel){
@@ -581,7 +583,7 @@ window.iskraPromenade=async function(opts){
       layout.afterRide?.();last=0;setMode('walk');fit();frame=requestAnimationFrame(loop);
     };
     const game=garage?window.iskraDrift:curling?window.iskraCurling:window.iskraGarden;
-    game.open({sound:opts.sound,skin:opts.skin,floor,direct,world:garage?null:world,close:done});
+    game.open({sound:opts.sound,skin:opts.skin,floor,direct,world,close:done});
   }
   const clearance=.3;
   function inside(x,z,pad=clearance){
@@ -616,10 +618,22 @@ window.iskraPromenade=async function(opts){
   function callLift(){
     setMode('liftCall');yaw=heading=PI;pitch=0;
     layout.setLift(false);
-    action.textContent='Лифт едет…';action.hidden=false;action.disabled=true;
+    if(sound())window.iskraBridge.effect('click');
+    lift=window.iskraLift.panel({
+      from:floor,limited:!window.iskraLife.fullOffice,
+      onEnter:enterLift,onSelect:travel,onCancel:leaveLift,
+      onBackrooms:after=>{
+        setMode('game');cancelAnimationFrame(frame);
+        opts.backrooms(()=>{
+          if(renderer.getContext().isContextLost()){fallback();return}
+          last=0;setMode('cabin');after();frame=requestAnimationFrame(loop);
+        });
+      }
+    });
   }
   function dropCabin(){
     if(!ride)return;
+    ride.trip?.dispose();
     if(hero.parent===ride.room)scene.add(hero);
     const set=new Set();
     ride.room.traverse(o=>{
@@ -637,57 +651,49 @@ window.iskraPromenade=async function(opts){
     const room=new T.Scene(),pose=window.iskraCabin(T,room,true);
     ride={room,pose,to:floor};
     room.add(hero);
-    choices(true);
+    setMode('cabin');lift.choose();
   }
   function travel(to){
-    ride.to=to;setMode('liftRide');
+    lift=null;ride.to=to;setMode('liftRide');
+    if(to>=3&&to<=5)window.iskraFloors.prepare(to);
+    if(reduce){arrive();return}
     if(sound())window.iskraBridge.effect('slide');
+    ride.trip=window.iskraLift.parkingRide({ride:drawRide},floor,to,opts.skin,fx=>{
+      if(sound())window.iskraBridge.effect(fx);
+    });
   }
   function leaveLift(){
-    dropCabin();layout.setLift(false);action.disabled=false;
+    lift=null;dropCabin();layout.setLift(false);
     player.x=0;player.z=14.42;setMode('walk');fit();
   }
-  function drawRide(elapsed){
-    const progress=mode==='liftRide'?(reduce?1:clamp(elapsed/(ride.to===17?2.45:1.55),0,1)):0;
-    const eased=clamp((progress-.2)/.6,0,1),t=eased*eased*(3-2*eased);
-    const open=1-min(1,progress*5,(1-progress)*5);
-    ride.pose(Math.round(floor+(ride.to-floor)*t),open>0?0:Math.sign(ride.to-floor),open,t,ride.to);
-    hero.visible=true;hero.rotation.set(0,PI,0);hero.position.set(.13,.018,.2);
-    kit.poseWalker(hero,reduce?0:time,0,opts.skin||0);
-    camera.fov=camera.aspect<.9?63:48;
-    camera.position.set(0,1.52,camera.aspect<.9?4.3:3.58);camera.lookAt(0,1.1,-.38);camera.updateProjectionMatrix();
-    renderer.render(ride.room,camera);
-    if(progress===1){
-      if(sound())window.iskraBridge.effect('arrival');
-      if(ride.to===17){close();window.iskraLife?.returnOffice()}else changeFloor(-ride.to-2);
-    }
+  function arrive(){
+    const to=ride.to;
+    if(to<0){changeFloor(-to-2);return}
+    close();
+    if(window.iskraLife.fullOffice)window.iskraLife.returnOffice(to);
+    else window.iskraFloors.open({floor:to,entry:'arrival',skin:opts.skin,sound:opts.sound});
   }
-  function choices(lift=false){
-    setMode(lift?'cabin':'menu');menu.replaceChildren();
+  function drawRide(actor,t,number,direction,open,progress,to){
+    ride.pose(number,direction,open,progress,to);
+    hero.visible=true;hero.rotation.set(0,actor.angle,0);hero.position.set(actor.x,.018,actor.z);
+    kit.poseWalker(hero,reduce?0:t,actor.stride,opts.skin||0);
+    const portrait=clamp((1.08-camera.aspect)/.58,0,1),x=actor.x*portrait*.8;
+    camera.fov=48+portrait*10;
+    camera.position.set(x,1.58,max(3.3+portrait*.75,1.52/camera.aspect)+actor.z*.69);
+    camera.lookAt(x,1.09,-.6+actor.z*.69);camera.updateProjectionMatrix();
+    renderer.render(ride.room,camera);
+  }
+  function choices(){
+    setMode('menu');menu.replaceChildren();
     function item(label,fn){
       const b=document.createElement('button');b.textContent=label;b.onclick=fn;menu.append(b);
     }
-    if(lift){
-      ['−2  ·  Подкова','−3  ·  Змейка','−4  ·  Шпильки'].forEach((label,i)=>{
-        if(i!==level)item(label,()=>travel(-2-i));
-      });
-      item('17  ·  Вернуться в офис',()=>travel(17));
-      const button=window.iskraFloors.backroomsButton(()=>{
-        setMode('game');cancelAnimationFrame(frame);
-        opts.backrooms(()=>{
-          if(renderer.getContext().isContextLost()){fallback();return}
-          last=0;setMode('cabin');button.focus();frame=requestAnimationFrame(loop);
-        });
-      });
-      menu.append(button);
-    }else{
       for(const s of layout.spots){
         if(s.id==='east')continue;
         const names={sun:'В оранжерею',tea:'Чай с облепихой',vendo:'К автомату с едой',yoga:'Йога в саду',car:'К машине',coach:'К Никите',lift:'К лифту',court:'К корту',rink:'Кёрлинг у ёлки',exit:'К входу в офис',tree:'К ёлке',bench:'В беседку'};
         item(names[s.id]||s.label,()=>go(s));
       }
-    }
-    item(lift?'Выйти из кабины':'Назад',lift?leaveLift:()=>setMode('walk'));menu.firstChild.focus();
+    item('Назад',()=>setMode('walk'));menu.firstChild.focus();
   }
   let teaUntil=-1,orbitUntil=-1;
   function use(spot){
@@ -718,7 +724,7 @@ window.iskraPromenade=async function(opts){
     }
     curling=spot.id==='rink';
     if(reduce){play();return}
-    setMode('boarding');arriving=time;
+    setMode('boarding');boardStart=performance.now();
   }
   function dismiss(){
     if(mode==='cabin'||mode.startsWith('lift'))return leaveLift();
@@ -736,8 +742,6 @@ window.iskraPromenade=async function(opts){
     if(mode==='walk'&&e.code==='KeyF'&&!bird.hidden&&!e.ctrlKey&&!e.metaKey){
       e.preventDefault();if(!e.repeat)portrait();return;
     }
-    if(mode==='liftReady'&&['KeyE','Enter','Space'].includes(e.code)){e.preventDefault();if(!e.repeat)enterLift();return}
-    if(mode==='cabin'&&/^Digit[1-5]$/.test(e.code)){e.preventDefault();if(!e.repeat)menu.children[+e.code.slice(-1)-1]?.click();return}
     if(mode!=='walk')return;
     if(e.code==='Tab')return;
     if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
@@ -755,7 +759,7 @@ window.iskraPromenade=async function(opts){
   listen(document,'visibilitychange',()=>{
     hush();reset();last=0;
     if(document.hidden)hiddenAt=performance.now();
-    else if(mode.startsWith('lift'))liftStart+=performance.now()-max(hiddenAt,liftStart);
+    else if(mode==='boarding')boardStart+=performance.now()-max(hiddenAt,boardStart);
   });
   listen(window,'pagehide',hush);
   function stickMove(e){
@@ -871,7 +875,7 @@ window.iskraPromenade=async function(opts){
       p.body.position.set(p.x,.02,p.z);p.shadow.position.set(p.x,.036,p.z);
     }
   }
-  function view(dt){
+  function view(dt,zoom=0){
     const portrait=camera.aspect<.87;
     hero.visible=shade.visible=mode!=='talk';
     if(mode!=='walk'||drag)teaUntil=orbitUntil=-1;
@@ -902,7 +906,7 @@ window.iskraPromenade=async function(opts){
       camera.fov=portrait?48:38;
       camera.lookAt(x,y-(portrait?.19:.116),z);
     }else{
-      const dx=-sin(yaw),dz=cos(yaw),zoom=mode==='boarding'?clamp((time-arriving)/.45,0,1):0;
+      const dx=-sin(yaw),dz=cos(yaw);
       const radius=(portrait?3.6:3.12)-zoom*.92;
       let clear=radius;
       for(let d=.1;d<=radius+.12;d+=.1)if(!inside(player.x+dx*d,player.z+dz*d,.09)){
@@ -951,24 +955,33 @@ window.iskraPromenade=async function(opts){
     if(document.hidden){frame=requestAnimationFrame(loop);return}
     const dt=last?clamp((now-last)/1000,0,.065):0;last=now;
     if(mode!=='menu')time+=dt;
-    const elapsed=mode.startsWith('lift')?(performance.now()-liftStart)*.001:0;
-    if(ride){drawRide(elapsed);if(mode!=='end')frame=requestAnimationFrame(loop);return}
+    if(lift?.paused){frame=requestAnimationFrame(loop);return}
+    if(ride){
+      if(ride.trip){
+        if(ride.trip.tick(dt))arrive();
+      }else drawRide({x:.13,z:.2,angle:PI,stride:0},time,floor,0,.94,0,floor);
+      if(mode!=='end')frame=requestAnimationFrame(loop);
+      return;
+    }
     if(mode==='liftCall'){
+      const elapsed=lift.elapsed;
       if(elapsed>=.16||reduce)layout.setLift(true);
       if(elapsed>=.7||reduce){
-        setMode('liftReady');action.disabled=false;action.hidden=false;
-        action.textContent=(touch?'':'E  ·  ')+'Войти в лифт';
+        setMode('liftReady');lift.ready();
         if(sound())window.iskraBridge.effect('arrival');
       }
     }
     if(mode==='liftEnter'){
-      const amount=reduce?1:clamp(elapsed/.45,0,1);
+      const amount=reduce?1:clamp(lift.entered/.45,0,1);
       player.z=14.42+1.93*amount;stride=1;
       if(amount===1){chooseInside();frame=requestAnimationFrame(loop);return}
     }
-    step(dt);view(dt);prompt();
+    // The camera push is timed independently of the 65 ms physics cap.
+    // Hand off before drawing another costly garage frame when it finishes.
+    const zoom=mode==='boarding'?(performance.now()-boardStart)/450:0;
+    if(zoom>=1){play();return}
+    step(dt);view(dt,zoom);prompt();
     paint();
-    if(mode==='boarding'&&time-arriving>.45){play();return}
     frame=requestAnimationFrame(loop);
   }
   const watch=new ResizeObserver(fit);watch.observe(panel);

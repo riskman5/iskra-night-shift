@@ -189,8 +189,8 @@ window.iskraCabin=function(T,scene,parking){
   for(let i=0;i<9;i++)box(i%3?steel:brass,-1.345,.84+i*.044,-1.828,.398,.019,.05);
   box(brass,1.344,1.388,-1.818,.424,1.49,.082);
   box(channel,1.344,1.388,-1.769,.404,1.463,.024);
-  const buttons=parking?[17,5,4,-2,-3,-4]:[17,5,4,3,2,1];
-  const keys=paint(160,768,(g,w,h)=>{
+  const buttons=window.iskraLift.stops[0],spacing=1.143/buttons.length;
+  const keys=paint(160,128*buttons.length,(g,w,h)=>{
     g.fillStyle='#0e1016';g.fillRect(0,0,w,h);
     g.textAlign='center';g.textBaseline='middle';g.font='600 56px Onest, sans-serif';
     buttons.forEach((value,i)=>{
@@ -200,8 +200,8 @@ window.iskraCabin=function(T,scene,parking){
       g.fillStyle='#fff2d5';g.fillText(value,80,y+3);
     });
   });
-  plate(keys,1.344,1.45,-1.753,.238,1.143);
-  const chosen=new T.Mesh(new T.TorusGeometry(.083,.007,6,36),glow(0xffcd46));
+  plate(keys,1.344,1.45,-1.753,spacing*1.25,1.143);
+  const chosen=new T.Mesh(new T.TorusGeometry(spacing*.44,.006,6,36),glow(0xffcd46));
   chosen.position.set(1.344,0,-1.742);scene.add(chosen);
   for(let j=0;j<3;j++)for(let i=-4;i<=4;i++)rod(steel,1.344+i*.024,.734+j*.024,-1.754,.005,.014);
 
@@ -289,7 +289,7 @@ window.iskraCabin=function(T,scene,parking){
     const id=number+':'+direction;
     if(id!==previous){show(number,direction);previous=id}
     const button=buttons.indexOf(destination);
-    chosen.visible=button>=0;chosen.position.y=1.45+(2.5-button)*1.143/6;
+    chosen.visible=button>=0;chosen.position.y=1.45+((buttons.length-1)/2-button)*spacing;
     doors[0].position.x=-(.457+open*.925);
     doors[1].position.x=.457+open*.925;
     doorway.intensity=2.1+open*10;
