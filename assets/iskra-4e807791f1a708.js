@@ -78234,6 +78234,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
       }
       let zl = "",
         Su = 0,
+        cabinMark = 0,
         L1 = 0,
         ns = moscowOfficeFloor,
         Nr = moscowOfficeFloor,
@@ -78249,7 +78250,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         vu = !1,
         rs = null,
         Xp = { 1: "Лобби", 2: "Игротека", 3: "Дринкит и столовая", 4: "Долями", 5: "Рабочий этаж", [moscowOfficeFloor]: "Рабочий этаж" },
-        Wp = { call: 1.45, enter: 1.95, select: 1, close: 0.81, ride: 2.35, open: 0.8, exit: 1.86 },
+        Wp = { call: 0.7, enter: 0.95, select: 1, close: 0.45, ride: 1.15, open: 0.5, exit: 0.92 },
         RZ = x("deckswitch");
       // One local pose survives switching the world behind the closed
       // doors. The office and lobby have opposite world-space headings.
@@ -78378,7 +78379,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         }
       }
       function Vm(B) {
-        (zl = B), (Su = 0), (L1 = 0);
+        (zl = B), (Su = 0), (L1 = 0), (cabinMark = performance.now());
         if(B==="enter"||B==="close")Object.assign(passenger,{x:.074,z:1.942,yaw:Math.PI-.58,stride:0});
         cabinControls();
         let z = B === "select",
@@ -78413,7 +78414,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         Nr=B;
         x("eCity").textContent=Sc()+"　/　Лифт　·　"+ns+" → "+Nr;
         Yt("click");document.activeElement?.blur();Vm("close");
-        if(!no && Nr>=3 && Nr<=5)window.iskraFloors?.prepare?.();
+        if(!no && (garage.includes(Nr) || (Nr>=3 && Nr<=5)))window.iskraFloors?.prepare?.(Nr);
       }
       function nB() {
         iQ(Rn(), m, R, t, le, Sl, zl, L1, ns, Nr, h, passenger);
@@ -78439,9 +78440,11 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         if (!no && moscowSideStops.includes(Nr)) {
           Z3(Rn());Al=false;x("elevate").classList.remove("held");
           ln(0,bt?9.72:7.1,bt?Di:0);if(!bt)se=Di;
-          ie=false;be("play");Xi(0,true);f0(0);
+          ie=false;be("play");Xi(0,true);
+          // The annex and parking cover the office until their close event
+          // resumes fg(). Restore the camera but skip a hidden office frame.
           if (Nr < 0) window.iskraFloors.activity("drift",tl,Sl,Nr);
-          else if (Nr === 2) gymQuest.open(true);
+          else if (Nr === 2) { f0(0); gymQuest.open(true); }
           else openMoscowFloor(Nr,"arrival");
           return;
         }
@@ -78465,10 +78468,14 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
               : !bt && Ne && de("Павел на связи · " + xa[qe].label, 3));
       }
       function Op(B) {
-        Su += B;
+        // The 100 ms physics cap keeps walking safe. The doors and floor
+        // display follow elapsed time even when rendering falls below 10 FPS.
+        const now = performance.now();
+        Su += (now - cabinMark) * .001;
+        cabinMark = now;
         cabinStep(B);
         const floors=Math.abs(ns-Nr);
-        const duration=zl==="ride"?Wp.ride+Math.min(2.4,.15*floors):Wp[zl];
+        const duration=zl==="ride"?Wp.ride+.07*floors:Wp[zl];
         let z = duration * (fr ? 0.48 : 1);
         if (
           ((L1 = $i(Su / z, 0, 1)),
@@ -78477,13 +78484,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
           zl === "ride")
         ) {
           let Re = Math.round(K0(ns, Nr, E0(L1)));
-          const waiting=L1===1&&!no&&Nr>=3&&Nr<=5&&window.iskraFloors?.preparing;
-          uZ("eNotice", waiting ? "Открываем этаж "+Nr+"…" : (ns > Nr ? "↓  " : "↑  ")+"Этаж "+Re);
-          if(waiting){
-            // Let the player keep walking while the annex scripts arrive.
-            // Skip remains available even on a stalled connection.
-            Ur(0,0);f0(B);return;
-          }
+          uZ("eNotice", (ns > Nr ? "↓  " : "↑  ")+"Этаж "+Re);
           if(L1>=1)rB();
         }
         if (L1 >= 1)
@@ -78512,7 +78513,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         ["taxi", "cabin", "plan"].includes(p) &&
           ((Al = B),
           (x("ePause").textContent = x("taxiPause").textContent = B ? "Продолжить" : "Пауза"),
-          p === "cabin" && (cabinControls(),x("ePause").setAttribute("aria-pressed",String(B))),
+          p === "cabin" && (cabinMark=performance.now(),cabinControls(),x("ePause").setAttribute("aria-pressed",String(B))),
           x("elevate").classList.toggle("held", B && p === "cabin"),
           x("taxicab").classList.toggle("held", B && p === "taxi"),
           p === "plan" &&

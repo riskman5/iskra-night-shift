@@ -443,9 +443,7 @@ body.north #ending{max-width:9em}
 #tableLabels{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
 #tableLabels span{position:absolute;left:0;top:0;padding:.48em .76em;background:#11141ac9;border:1px solid #ffffff32;color:#fff5e2;box-shadow:0 3px 22px #0d0a0b50;border-radius:7px;font-size:clamp(14px,1.15vw,19px);font-weight:480;white-space:nowrap}
 #tableLabels span:after{content:'';position:absolute;left:50%;top:100%;height:20px;width:1px;background:linear-gradient(#ffcf4d,#ffef8a56)}
-#traversal{z-index:99;pointer-events:auto;display:grid;place-items:center;background:linear-gradient(107deg,#181920,#090b0f);color:#ffdf81;font-size:clamp(24px,4vw,50px);font-weight:600;letter-spacing:-.035em}
-#traversal{background:linear-gradient(0deg,#070e1bea,#10162544),url("./assets/sky-11efd30c294b17.jpg") center/cover}
-#traversal span{align-self:end;margin-bottom:max(11vh,env(safe-area-inset-bottom));text-shadow:0 2px 24px #080917}
+#traversal{z-index:99;pointer-events:auto}
 body.onFloor #day:before{display:none}body.onFloor #hint{max-width:min(90%,620px)}
 @media(max-width:820px){
  #dock #floorMap,#dock #how{width:42px;height:42px;min-height:42px;padding:0}
@@ -3279,7 +3277,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @media(max-height:668px) and (min-width:651px){#gymConsole,#gym.isWorking #gymConsole{bottom:max(2.4vh,env(safe-area-inset-bottom))}}
 #gym #gymFrame{position:absolute;inset:0;width:100%;height:100%;z-index:-3;pointer-events:none;background:#101324}
 #gym.gymLite:before{content:"";position:absolute;inset:0;pointer-events:none;background:inherit;z-index:-2}
-#gym.gymWaiting:after{content:"Открываем зал…";font:650 clamp(16px,3vh,28px) Onest,sans-serif;position:absolute;left:0;right:0;top:43%;text-align:center;padding:12px;background:#101324dd;pointer-events:none;z-index:-1}
+#gym.gymWaiting:after{content:"Открываем зал…";font:550 clamp(15px,2.1vh,20px) Onest,sans-serif;position:absolute;left:var(--pad);top:max(13vh,calc(66px + env(safe-area-inset-top)));color:#ffe29b;text-shadow:0 2px 6px #020510;pointer-events:none;z-index:-1}
 /* Workout dialogue sits at the edge of the shot, outside the action. */
 #gym #workScene{position:absolute;inset:0;width:100%;height:100%;z-index:-3;touch-action:manipulation}
 #gym.closeUp:before,#gym:not(.gymLite):before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-2;background:linear-gradient(#06081b94,transparent 23%,transparent 60%,#070915d1)}
@@ -4091,7 +4089,7 @@ const iskraHeadReady = new Promise(ready=>{
 </style>
 <link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
 <script src="./assets/sre-88e4229a9d734e.js"></script>
-<script src="./assets/lift-192ffa51da829f.js"></script>
+<script src="./assets/lift-36259f10cc6cf4.js"></script>
 <script src="./assets/district-2778fc1e7233bc.js"></script>
 <script>
 // Projecting light boxes at the doors and enamel floor markers on the columns.
@@ -4138,7 +4136,7 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
 </script>
 <script src="./assets/life-9ecb18bfb33b2a.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-de45af0d9c1025.js"></script>
+<script src="./assets/floors-673c138156f9de.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -6021,10 +6019,44 @@ window.iskraLena={open,get won(){return info.won},get active(){return !!session}
  #title #buttons.shiftStart,#lightShift.liteTitle #lightActions{width:clamp(256px,45vw,314px)}
  #title #buttons.shiftStart :is(#duelHome,#homeMore),#lightShift.liteTitle #lightActions :is(#duelLite,#liteMore){font-size:14px}
 }
-#outingLoad{background:#101b32;color:#fff4db;border:1px solid #fff3;border-radius:20px;padding:24px;font:550 18px Onest,sans-serif}
-#outingLoad::backdrop{background:#020718be}
-#outingLoad span{display:block;margin-bottom:14px}
-#outingLoad button{background:transparent;color:#ffdb70;min-height:44px;border:0;padding:0 12px 0 0;font:inherit;cursor:pointer}
+/* Keep the city and the destination visible while WebGL prepares the first frame. */
+#outingLoad[open],#traversal:not([hidden]){
+ position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;
+ padding:max(24px,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right),24px) max(7vh,env(safe-area-inset-bottom),24px) max(6vw,env(safe-area-inset-left),24px);
+ margin:0;border:0;border-radius:0;background:#0b1222;isolation:isolate;overflow:hidden;
+ display:flex;align-items:center;align-content:flex-end;column-gap:24px;flex-wrap:wrap;
+ color:#fffaf0;text-align:left;text-shadow:0 2px 14px #000b;font:540 17px/1.3 Onest,sans-serif;
+}
+#outingLoad::backdrop{background:#0b1222}
+:is(#outingLoad,#traversal):before{
+ content:"";position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(0deg,#060b18 0%,#091024b0 28%,#0a1c4333 66%,#07112a55),url("./assets/midnight-8a133f7632e1c8.webp") 58% center/cover;
+}
+:is(#outingLoad,#traversal) span{
+ display:block;flex-basis:100%;font-size:clamp(28px,4.6vw,64px);font-weight:620;letter-spacing:-.03em;line-height:1.13;
+}
+#outingLoad:after,#traversal:after{
+ content:attr(data-place);order:-1;flex-basis:100%;white-space:pre-wrap;
+ color:#ffdf89;text-transform:uppercase;letter-spacing:.13em;font-size:clamp(12px,1.15vw,16px);font-weight:660;margin-bottom:.75em;
+}
+#traversal:after{content:"Искра"}
+:is(#outingLoad,#traversal) span:after,#floorRide.waiting strong:after{
+ content:"";display:block;width:min(78vw,390px);height:2px;margin:22px 0 11px;
+ background:linear-gradient(90deg,transparent 25%,#ffda72 50%,transparent 75%) 0 50%/250% 100% no-repeat,#ffffff42;
+}
+#floorRide.waiting strong:after{width:100%;margin-top:10px}
+#outingLoad button{background:transparent;color:#ffe7a4;min-height:44px;border:0;padding:0 4px 0 0;font:inherit;cursor:pointer}
+#outingLoad button:is(:hover,:focus-visible){color:white;text-decoration:underline;text-underline-offset:.35em;text-decoration-color:#ffda72}
+#outingLoad button:focus-visible{outline:2px solid transparent}
+#outingLoad.issue{overflow:auto;touch-action:pan-y;align-content:safe flex-end}
+#outingLoad.issue span{max-width:35em;font-size:clamp(18px,2.3vw,32px);line-height:1.32;margin-bottom:12px}
+#outingLoad.issue span:after{display:none}
+@media(prefers-reduced-motion:no-preference){
+ #outingLoad[open]:not(.issue):before,#traversal:not([hidden]):before{animation:arrivalSky 14s ease-in-out infinite alternate}
+ #outingLoad[open] span:after,#traversal:not([hidden]) span:after,#floorRide.waiting strong:after{animation:arrivalLine 1.65s ease-in-out infinite alternate}
+ @keyframes arrivalSky{to{transform:scale(1.09) translateX(-1%)}}
+ @keyframes arrivalLine{from{background-position:0 50%}to{background-position:100% 50%}}
+}
 dialog.modeLibrary{
  --edge:max(6vw,env(safe-area-inset-left),22px);width:100%;height:100%;
  position:fixed;inset:0;border:0;max-height:none;max-width:none;margin:0;
@@ -6420,7 +6452,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-6f59bd90f7d5dc.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-4e807791f1a708.js';
  document.head.append(startLink);
 }
 
@@ -11649,14 +11681,14 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-6f59bd90f7d5dc.js',bytes:5015408};
+ const engine={url:'./assets/iskra-4e807791f1a708.js',bytes:5015559};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',
-   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-df3740dc383a3a.js',winter:'./assets/winter-b57e4f0ce371c7.js',
+   curling:'./assets/curling-0616a64d68dd26.js',promenade:'./assets/promenade-abee6c3e00133a.js',winter:'./assets/winter-b57e4f0ce371c7.js',
    drift:['./assets/nikita-d317a14cba659c.js','./assets/drift-4cf2e8718279aa.js'],garden:['./assets/garden-154848c83cf10f.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
@@ -11721,10 +11753,10 @@ window.iskraStartLite = function(){
      drinkit:'./assets/view-drinkit-portrait-59c31d70701bc5.webp',
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-9e46665b6e8b6c.js',cabin:'./assets/cabin-61c12df39da663.js',
-   level5:'./assets/tpay-34ac103b830280.js',level4:'./assets/dolyame-0186402f722239.js',
+   view:'./assets/floor-view-136895b4230700.js',cabin:'./assets/cabin-61c12df39da663.js',
+   level5:'./assets/tpay-7f635270aaf44d.js',level4:'./assets/dolyame-0186402f722239.js',
    lunch:['./assets/canteen-cc772f4e590ad3.js','./assets/corridor-ba60965c2b1798.js'],
-   crew:'./assets/crew-98efc5c896bb30.js',arcades:'./assets/arcades-7c2f9cfdbb05c4.js',
+   crew:'./assets/crew-945a7ff9001de4.js',arcades:'./assets/arcades-7c2f9cfdbb05c4.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
    kadr:'./assets/kadr-d5d14b1df5d380.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-543e05fb2ebd45.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',

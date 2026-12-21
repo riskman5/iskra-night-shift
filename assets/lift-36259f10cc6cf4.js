@@ -56,9 +56,15 @@ function axis(){
 // One trip owns the controls until the destination is ready. The original
 // campaign uses its own doors, floor geometry and animation timeline.
 function journey(root,view,from,to,skin,cancel,sound){
-  const direction=Math.sign(to-from),duration=2.55+.12*Math.abs(to-from);
+  const direction=Math.sign(to-from),duration=1.15+.07*Math.abs(to-from);
+  const closeTime=.4,arrival=closeTime+duration,openTime=.48;
+  // A slow frame must not turn a short trip into a long one. Only the
+  // movement of the passenger is integrated with a capped physics step.
+  let stamp=performance.now();
+  function resetClock(){stamp=performance.now()}
+  document.addEventListener('visibilitychange',resetClock);
   const actor={x:0,z:.24,angle:Math.PI,stride:0,skin};
-  let time=0,paused=false,skipped=false,clock=0,first=true,announced=false;
+  let time=0,paused=false,skipped=false,clock=0,announced=false;
   const notice=root.querySelector('strong'),pause=root.querySelector('#floorPause');
   const skip=root.querySelector('#floorSkip');
   Object.assign(root.dataset,{from,to,direction:direction>0?'up':'down'});
@@ -66,7 +72,7 @@ function journey(root,view,from,to,skin,cancel,sound){
   root.hidden=false;
   skip.textContent='Пропустить';
   function hold(value){
-    paused=value;
+    paused=value;resetClock();
     pause.textContent=paused?'Продолжить':'Пауза';
     pause.setAttribute('aria-pressed',String(paused));
     root.classList.toggle('held',value);
@@ -84,20 +90,23 @@ function journey(root,view,from,to,skin,cancel,sound){
   const ease=f=>f*f*(3-2*f);
   function tick(dt,loaded){
     if(paused)return false;
-    if(!announced&&(skipped||time+dt>=duration+.55)){
+    const now=performance.now(),elapsed=(now-stamp)/1000;
+    stamp=now;
+    if(!announced&&(skipped||time+elapsed>=arrival)){
       announced=true;sound('arrival');
     }
     if(skipped){
       if(loaded)return true;
       if(skip.textContent!=='Вернуться')skip.textContent='Вернуться';
     }
-    if(first){first=false;dt=0}
-    clock+=dt;time=skipped?duration+.55:time+dt;
+    clock+=dt;time=skipped?arrival:time+elapsed;
     // At a slow connection stay here, in control, until the room is ready.
-    if(!loaded)time=Math.min(duration+.55,time);
-    const progress=ease(clamp((time-.55)/duration,0,1));
-    const arriving=time>=duration+.55;
-    const door=ease(clamp(arriving?(time-duration-.55)/.72:1-time/.55,0,1));
+    if(!loaded)time=Math.min(arrival,time);
+    const progress=ease(clamp((time-closeTime)/duration,0,1));
+    const arriving=time>=arrival;
+    root.classList.toggle('waiting',arriving&&!loaded);
+    if(loaded&&time>=arrival+openTime)return true;
+    const door=ease(clamp(arriving?(time-arrival)/openTime:1-time/closeTime,0,1));
     const number=Math.round(from+(to-from)*progress);
     const label=arriving?(loaded?'Этаж '+to:'Открываем этаж '+to+'…'):
       (direction===1?'↑　':'↓　')+'Этаж '+number;
@@ -113,13 +122,15 @@ function journey(root,view,from,to,skin,cancel,sound){
     }
     actor.x=nx;actor.z=nz;
     view.ride(actor,clock,number,arriving?0:direction,door,progress,to);
-    return time>=duration+1.39&&loaded;
+    return false;
   }
   function key(code){
     if(code==='KeyP'||(paused&&code==='Escape'))hold(!paused);
     else if(['Escape','Enter','Space','KeyE'].includes(code))finish();
   }
   function dispose(){
+    document.removeEventListener('visibilitychange',resetClock);
+    root.classList.remove('waiting');
     controls(false);root.hidden=true;
     skip.onclick=pause.onclick=null;
   }

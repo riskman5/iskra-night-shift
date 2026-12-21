@@ -167,6 +167,9 @@ window.iskraPromenade=async function(opts){
   let scene,layout,world,shade,feet,level=clamp(-opts.floor-2,0,2),floor,frame,last=0,time=0;
   let yaw,pitch,heading,stride=0,steps=0,boom,walking=[],target,near,speaker,drag,stickId,mode='walk',arriving=0;
   let curling=!!opts.curling,extras=[],boost=0,ride=null;
+  // Lift phases use visible time. Keep movement and the rest of the world on
+  // the capped simulation step, even when a frame takes hundreds of ms.
+  let liftStart=0,hiddenAt=0;
   function amenity(id,label,x,z,w,d,yaw=0) {
     const mod=id==='yoga'?window.iskraYoga(T):window.iskraVending(T);
     const group=mod.build();
@@ -491,8 +494,10 @@ window.iskraPromenade=async function(opts){
     if(mode==='game'||mode==='end')return;
     const w=panel.clientWidth,h=panel.clientHeight;
     if(!w||!h)return;
-    renderer.setPixelRatio(min(devicePixelRatio,1.7,Math.sqrt(2350000/(w*h))));
-    renderer.setSize(w,h,false);camera.aspect=w/h;
+    const ratio=min(devicePixelRatio,1.7,Math.sqrt(2350000/(w*h)));
+    if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
+      renderer.setDrawingBufferSize(w,h,ratio);
+    camera.aspect=w/h;
     camera.near=.035;camera.far=185;camera.zoom=1;
     camera.updateProjectionMatrix();
   }
@@ -545,6 +550,7 @@ window.iskraPromenade=async function(opts){
   function setMode(next){
     if(next!=='walk'&&next!=='finch')hush();
     if(mode==='finch'&&next!=='finch')releaseLens();
+    if(next.startsWith('lift'))liftStart=performance.now();
     reset();mode=panel.dataset.mode=next;
     const walk=mode==='walk';
     menu.hidden=mode!=='menu'&&mode!=='cabin';nav.setAttribute('aria-expanded',String(!menu.hidden));
@@ -608,7 +614,7 @@ window.iskraPromenade=async function(opts){
     walking=waypoints(player,spot,corners,clearPath)||[];
   }
   function callLift(){
-    setMode('liftCall');arriving=time;yaw=heading=PI;pitch=0;
+    setMode('liftCall');yaw=heading=PI;pitch=0;
     layout.setLift(false);
     action.textContent='Лифт едет…';action.hidden=false;action.disabled=true;
   }
@@ -624,7 +630,7 @@ window.iskraPromenade=async function(opts){
     set.forEach(o=>o.dispose());ride=null;
   }
   function enterLift(){
-    setMode('liftEnter');arriving=time;
+    setMode('liftEnter');
     player.x=0;player.z=14.42;
   }
   function chooseInside(){
@@ -634,15 +640,15 @@ window.iskraPromenade=async function(opts){
     choices(true);
   }
   function travel(to){
-    ride.to=to;arriving=time;setMode('liftRide');
+    ride.to=to;setMode('liftRide');
     if(sound())window.iskraBridge.effect('slide');
   }
   function leaveLift(){
     dropCabin();layout.setLift(false);action.disabled=false;
     player.x=0;player.z=14.42;setMode('walk');fit();
   }
-  function drawRide(){
-    const progress=mode==='liftRide'?(reduce?1:clamp((time-arriving)/(ride.to===17?3.5:2.1),0,1)):0;
+  function drawRide(elapsed){
+    const progress=mode==='liftRide'?(reduce?1:clamp(elapsed/(ride.to===17?2.45:1.55),0,1)):0;
     const eased=clamp((progress-.2)/.6,0,1),t=eased*eased*(3-2*eased);
     const open=1-min(1,progress*5,(1-progress)*5);
     ride.pose(Math.round(floor+(ride.to-floor)*t),open>0?0:Math.sign(ride.to-floor),open,t,ride.to);
@@ -746,7 +752,11 @@ window.iskraPromenade=async function(opts){
   });
   listen(window,'keyup',e=>{if(panel.open&&mode!=='game'){e.stopImmediatePropagation();keys.delete(e.code)}});
   listen(window,'blur',e=>{if(e.target===window)reset()});
-  listen(document,'visibilitychange',()=>{hush();reset();last=0});
+  listen(document,'visibilitychange',()=>{
+    hush();reset();last=0;
+    if(document.hidden)hiddenAt=performance.now();
+    else if(mode.startsWith('lift'))liftStart+=performance.now()-max(hiddenAt,liftStart);
+  });
   listen(window,'pagehide',hush);
   function stickMove(e){
     if(e.pointerId!==stickId)return;
@@ -938,20 +948,21 @@ window.iskraPromenade=async function(opts){
   }
   function loop(now){
     if(mode==='end'||mode==='game')return;
+    if(document.hidden){frame=requestAnimationFrame(loop);return}
     const dt=last?clamp((now-last)/1000,0,.065):0;last=now;
-    if(mode!=='menu'&&!document.hidden)time+=dt;
-    if(ride){drawRide();if(mode!=='end')frame=requestAnimationFrame(loop);return}
+    if(mode!=='menu')time+=dt;
+    const elapsed=mode.startsWith('lift')?(performance.now()-liftStart)*.001:0;
+    if(ride){drawRide(elapsed);if(mode!=='end')frame=requestAnimationFrame(loop);return}
     if(mode==='liftCall'){
-      const d=time-arriving;
-      if(d>.41||reduce)layout.setLift(true);
-      if(d>1.16||reduce){
+      if(elapsed>=.16||reduce)layout.setLift(true);
+      if(elapsed>=.7||reduce){
         setMode('liftReady');action.disabled=false;action.hidden=false;
         action.textContent=(touch?'':'E  ·  ')+'Войти в лифт';
         if(sound())window.iskraBridge.effect('arrival');
       }
     }
     if(mode==='liftEnter'){
-      const amount=reduce?1:clamp((time-arriving)/.64,0,1);
+      const amount=reduce?1:clamp(elapsed/.45,0,1);
       player.z=14.42+1.93*amount;stride=1;
       if(amount===1){chooseInside();frame=requestAnimationFrame(loop);return}
     }
@@ -988,11 +999,15 @@ window.iskraPromenade=async function(opts){
     if(mode==='end')return;
     if(renderer.extensions.has('KHR_parallel_shader_compile'))try{
       renderer.compile(scene,camera);
-      const deadline=performance.now()+8000;
-      do{
+      // No RAF is running yet. Submit the work now and let the first draw
+      // finish any remaining links. On cancellation allow extra time before
+      // disposing in-flight programs; the dialog has already closed.
+      renderer.getContext().flush();
+      const start=performance.now();
+      while(performance.now()-start<(cancelled()?8000:750)&&renderer.info.programs?.some(p=>p.isReady&&!p.isReady())){
         await later(16);
         if(mode==='end')return;
-      }while(performance.now()<deadline&&renderer.info.programs?.some(p=>p.isReady&&!p.isReady()));
+      }
     }catch{/* As on other devices, compile on first draw if necessary. */}
     if(mode==='end')return;
     if(cancelled()){close(false);return}

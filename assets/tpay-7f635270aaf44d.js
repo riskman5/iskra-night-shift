@@ -11,9 +11,9 @@ window.iskraTPay = function(a) {
   const ink='#151924', gold='#ffdd2d', mint='#68e4b5';
   let seed=339;
   const rng=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
-  function sheet(w,h){
+  function sheet(w,h,readable=false){
     const c=document.createElement('canvas');c.width=w;c.height=h;
-    return c.getContext('2d');
+    return c.getContext('2d',readable?{willReadFrequently:true}:undefined);
   }
   function rect(g,x,y,w,h,r,color){
     g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
@@ -60,17 +60,38 @@ window.iskraTPay = function(a) {
   }
 
   // Warm terrazzo aggregate, brass wayfinding inlays and pools of window light.
-  const floor=sheet(1536,1536);
+  const floor=sheet(1536,1536,true);
   floor.fillStyle='#938e86';floor.fillRect(0,0,1536,1536);
   for(let i=0;i<16;i++)for(let j=0;j<16;j++){
     const lum=71+rng()*2;
     floor.fillStyle='hsl(35 15% '+lum+'%)';floor.fillRect(96*i+1,96*j+1,95.3,95.3);
   }
-  for(let i=0;i<110000;i++){
-    const x=rng()*1536,y=rng()*1536,r=.4+rng()**4*2;
-    floor.fillStyle=['#ffffff63','#78604d57','#37363539','#ecba6936'][i%4];
-    floor.beginPath();floor.moveTo(x,y);floor.lineTo(x+r,y+.5);floor.lineTo(x+.6*r,y+r);floor.fill();
+  // Bake chip coverage at 1/8 px instead of filling 110,000 separate
+  // paths. Keep the RGBA palette and blend in order over the opaque tiles.
+  function aggregate(){
+    const inks=[[255,255,255,99],[120,96,77,87],[55,54,53,57],[236,186,105,54]];
+    const steps=8,sizes=32,cell=4; // largest chip extends 2.4 px + its subpixel offset
+    const width=steps*cell*sizes,height=steps*cell,atlas=sheet(width,height,true);
+    for(let n=0;n<sizes;n++)for(let j=0;j<steps;j++)for(let k=0;k<steps;k++){
+      const x=(n*steps+j)*cell+(j+.5)/steps,y=k*cell+(k+.5)/steps,r=.4+(n+.5)*2/sizes;
+      atlas.beginPath();atlas.moveTo(x,y);atlas.lineTo(x+r,y+.5);atlas.lineTo(x+.6*r,y+r);atlas.fill();
+    }
+    const mask=atlas.getImageData(0,0,width,height).data;
+    const size=floor.canvas.width,tiles=floor.getImageData(0,0,size,size),pixels=tiles.data;
+    for(let i=0;i<110000;i++){
+      const x=Math.floor(rng()*size*steps),y=Math.floor(rng()*size*steps),n=Math.floor(rng()**4*sizes);
+      const left=Math.floor(x/steps),top=Math.floor(y/steps),ink=inks[i%4];
+      const origin=((y%steps)*width+n*steps+x%steps)*cell;
+      for(let dy=0;dy<cell&&top+dy<size;dy++)for(let dx=0;dx<cell&&left+dx<size;dx++){
+        const a=mask[(origin+dy*width+dx)*4+3]*ink[3]/(255*255);
+        if(!a)continue;
+        const p=((top+dy)*size+left+dx)*4;
+        for(let c=0;c<3;c++)pixels[p+c]+=(ink[c]-pixels[p+c])*a;
+      }
+    }
+    floor.putImageData(tiles,0,0);
   }
+  aggregate();
   for(const s of [-1,1]){
     glow(floor,768+s*690,580,420,'#a8cdff9e');
     glow(floor,768+s*365,923,280,'#fff0bbbd');

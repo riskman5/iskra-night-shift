@@ -345,7 +345,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     function exterior(){
       district=window.iskraDistrict(T,scene,floor);
       if(typeof district==="function")callbacks.push(district);
-      const c=document.createElement('canvas');c.width=1536;c.height=1024;
+      // Only the vertical gradient is sampled here. Buildings use geometry.
+      const c=document.createElement('canvas');c.width=4;c.height=1024;
       const g=c.getContext('2d');
       const tint=g.createLinearGradient(0,0,0,c.height);
       tint.addColorStop(0,'#051534');tint.addColorStop(.51,'#334968');tint.addColorStop(.8,'#11192e');
@@ -583,17 +584,13 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         if(!valid())return;
       }while(!job.next().done);
       if(renderer.extensions.has("KHR_parallel_shader_compile")){
-        // Start compilation now. Poll renderer-owned programs only while
-        // the scene is current, never a disposed material after a quick exit.
+        // Submit compilation during the ride. Three links the programs
+        // needed by the first frame; unrelated programs (other layers,
+        // off-screen props) should not hold the doors closed for 8 seconds.
         renderer.compile(scene,camera);
         renderer.compile(hero,camera,scene);
         await defer();
         if(!valid())return;
-        const until=performance.now()+8000;
-        while(performance.now()<until&&renderer.info.programs?.some(p=>p.isReady&&!p.isReady())){
-          await new Promise(resolve=>setTimeout(resolve,16));
-          if(!valid())return;
-        }
       }
       building=null;
     })().catch(error=>{

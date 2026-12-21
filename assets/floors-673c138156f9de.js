@@ -104,7 +104,8 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   loading.id='outingLoad';
   loading.innerHTML='<span role="status"></span> <button type="button">Отмена</button>';
   const garage=name==='drift'||name==='race',curling=name==='curling',direct=name==='race'||name==='padel'||curling;
-  loading.firstChild.textContent=garage?'Спускаемся на парковку…':'Идём в зимний сад…';
+  loading.dataset.place=garage?'Москва   /   Этаж '+String(floor).replace('-','−'):'Москва   /   Терраса';
+  loading.firstChild.textContent=garage?'Парковка':'Зимний сад';
   document.body.append(loading);
   loading.showModal();active=true;
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -157,6 +158,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(closed)return;
     releaseProbe();
     console.warn('Загрузка площадки',error);
+    loading.classList.add('issue');
     loading.firstChild.textContent='Не удалось открыть площадку.';
     const retry=document.createElement('button');retry.textContent='Повторить';
     retry.onclick=()=>{close();activity(name,sound,skin,floor)};
@@ -172,20 +174,26 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
 }
 function load(src){
   if(!scripts.has(src))scripts.set(src,new Promise((resolve,reject)=>{
-    const el=document.createElement('script');el.src=src;el.onload=resolve;
-    el.onerror=()=>{scripts.delete(src);el.remove();reject(new Error(src))};
+    const el=document.createElement('script');el.src=src;
+    const fail=()=>{
+      clearTimeout(timeout);el.onload=el.onerror=null;
+      scripts.delete(src);el.remove();reject(new Error(src));
+    };
+    const timeout=setTimeout(fail,src===window.iskraFloorFiles.engine?45000:18000);
+    el.onload=()=>{clearTimeout(timeout);el.onload=el.onerror=null;resolve()};
+    el.onerror=fail;
     document.head.append(el);
   }));
   return scripts.get(src);
 }
-// Warm up just the annex on floor selection. A failed request is evicted
-// by load() and can be retried on arrival, including on an intermittent link.
-let warming=null;
-function prepare(){
+// Prefetch the chosen destination as soon as the physical doors start closing.
+// Reuse even unfinished requests on arrival. Failed downloads can be retried.
+function prepare(n){
   const files=window.iskraFloorFiles;
-  if(!files||warming)return;
-  warming=Promise.all([files.view,files.cabin,files.crew].map(load))
-    .catch(()=>{}).finally(()=>{warming=null});
+  if(!files)return;
+  const sources=n<0?[...files.drift,files.promenade,files.vending,files.cabin]
+    :[files.view,files.cabin,...roomFiles(files,n)];
+  Promise.all(sources.map(load)).catch(()=>{});
 }
 function roomFiles(files,n){
   return [files.crew,...(n===3?files.lunch:[files['level'+n],files.wing,files.vending,files.arcades])];
@@ -258,9 +266,9 @@ function open(opts={}){
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
   let joystick=null,look=null,axisX=0,axisY=0;
   let ride=null,loaded=false,failed=false,liftPhase='',liftTime=0,speedUntil=0;
-  let callOnArrival=false,sceneFloor=0;
+  let callOnArrival=false,sceneFloor=0,liftStamp=0;
   function showLift(phase=''){
-    liftPhase=phase;liftTime=0;dlg.dataset.landing=phase;
+    liftPhase=phase;liftTime=0;liftStamp=performance.now();dlg.dataset.landing=phase;
     if(!phase)view?.doors(0);
   }
   function waitOutside(){
@@ -278,15 +286,15 @@ function open(opts={}){
   const originFloor=opts.fromFloor;
   const destination={3:'Дринкит и столовая',4:'Долями',5:'T-Pay'};
   // A direct link and a completed ride have no direction of travel.
-  function showDestination(to,from,entry){
+  function showDestination(to,entry){
     const preview=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
-    const shot=from&&!reduced?files.sky:preview[entry==='drinkit'?'drinkit':names[to][0]];
+    const shot=preview[entry==='drinkit'?'drinkit':names[to][0]];
     loading.querySelector('small').textContent='Москва　/　'+to+' этаж';
     loading.querySelector('strong').textContent=destination[to];
     loading.style.backgroundImage='url("'+shot+'")';
     dlg.dataset.mode='loading';loading.hidden=false;
   }
-  showDestination(floor,originFloor,opts.entry);
+  showDestination(floor,opts.entry);
   function refresh(){dirty=true}
   const layout=matchMedia('(orientation: landscape)');
   function clearGesture(){
@@ -297,7 +305,11 @@ function open(opts={}){
     keys.clear();p.stride=0;refresh();clearGesture();
     route=null;
   }
-  function hidden(){if(document.hidden)pause()}
+  function hidden(){
+    last=performance.now();
+    liftStamp=last-liftTime*1000;
+    if(document.hidden)pause();
+  }
   function pause(){
     stop();
     if(ready)update(true);
@@ -961,7 +973,7 @@ function open(opts={}){
     try{
       if(sceneFloor!=='cabin')view.make('cabin');
       sceneFloor='cabin';
-      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close,sound),arriveAt};
+      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close,sound),arriveAt,to};
       ready=false;loading.hidden=true;dlg.dataset.mode='ride';
       last=performance.now();
       return true;
@@ -973,49 +985,48 @@ function open(opts={}){
     }
   }
   function finishTrip(){
-    const {trip,arriveAt}=ride;
+    const {trip,arriveAt,to}=ride;
     trip.dispose();ride=null;
     dlg.dataset.mode='walk';
     if(loaded)arriveAt();
-    else {dlg.dataset.mode='loading';loading.hidden=false}
+    else showDestination(to);
   }
   async function travel(to,next,done){
     if(ride||closed||!ready)return;
     if(to===floor&&liftPhase==='inside'){waitOutside();if(next)walk(next);return}
     showLift();
-    if(to!==floor&&[3,4,5].includes(to)){
-      ready=false;
-      // Reduced motion still gets an interruptible transfer, without the
-      // animated ride. A held request must never leave the old lift on screen.
-      if(view&&reduced)showDestination(to);
-      try{
-        await Promise.all(roomFiles(files,to).map(load));
-        if(!closed&&view&&reduced)await view.prepare(to);
-      }catch{
-        if(closed)return;
-        loading.hidden=true;
-        ready=true;waitOutside();
-        say('Лифт','Не удалось загрузить этаж',[['Повторить',()=>travel(to,next,done)],back]);return;
-      }
-      if(closed)return;
-      ready=true;
-    }
+    const moving=to!==floor;
+    const room=moving&&[3,4,5].includes(to);
     const arriveAt=()=>{
       if(done)return done();
       if(floor!==to)enter(to);
       if(next)walk(next);
     };
-    if(floor===to||!view||reduced||!beginTrip(floor,to,arriveAt)){
-      if(floor!==to)sound('arrival');
-      arriveAt();
-    }else if(!done&&[3,4,5].includes(to)){
-      // The arriving room owns its lights, callbacks and meshes. The lift
-      // continues drawing in this context until its doors can actually open.
-      loaded=false;
-      await view.prepare(to);
+    loaded=!room;
+    const riding=moving&&view&&!reduced&&beginTrip(floor,to,arriveAt);
+    if(room){
+      ready=false;
+      // Fetch while the cabin moves. Even on a stalled connection, the
+      // passenger can walk, pause or leave without losing the order.
+      if(!riding)showDestination(to);
+      try{
+        await Promise.all(roomFiles(files,to).map(load));
+        if(closed)return;
+        if(view)await view.prepare(to);
+      }catch{
+        if(closed)return;
+        ride?.trip.dispose();ride=null;
+        loading.hidden=true;
+        ready=true;waitOutside();
+        say('Лифт','Не удалось загрузить этаж',[['Повторить',()=>travel(to,next,done)],back]);return;
+      }
       if(closed)return;
       loaded=true;
-      if(!ride)arriveAt();
+    }
+    // A lost context can end the animated ride before the scripts arrive.
+    if(!ride){
+      if(moving&&!riding)sound('arrival');
+      arriveAt();
     }
   }
   function lostContext(){
@@ -1057,7 +1068,7 @@ function open(opts={}){
     if(view&&entry==='photoWing')walk(entry);
     if(view){
       view.render(p,reduced?0:performance.now()/1000);
-      dirty=false;
+      dirty=false;painted=last=performance.now();
     }
     loading.hidden=true;
     canvas.classList.add('sfArrival');
@@ -1236,14 +1247,15 @@ function open(opts={}){
       }
       return;
     }
+    if(liftPhase==='calling'||liftPhase==='entering'){
+      liftTime=(performance.now()-liftStamp)/1000;
+    }
     if(liftPhase==='calling'){
-      liftTime+=dt;
-      const t=clamp((liftTime-.45)/.72,0,1);
+      const t=clamp((liftTime-.19)/.49,0,1);
       view.doors(t*t*(3-2*t));refresh();
       if(t===1)openDoors();
     }else if(liftPhase==='entering'){
-      liftTime+=dt;
-      const t=clamp(liftTime/.6,0,1);
+      const t=clamp(liftTime/.44,0,1);
       p.z=point(names[floor][0]).z+1.87*t;p.stride=1;
       if(t===1){board();return}
       refresh();
@@ -1306,7 +1318,7 @@ function open(opts={}){
   window.dispatchEvent(new Event('iskra:duelopen'));
   // A map shortcut can start the ride before the heavier floor modules
   // arrive. Direct visits don't acquire a fictitious departure floor.
-  const rooms=Promise.all([...roomFiles(files,floor).map(load),document.fonts.load('700 18px Onest').catch(()=>{})]);
+  const rooms=Promise.all(roomFiles(files,floor).map(load));
   const start=Promise.all([window.iskraInteriorKit?null:load(files.engine),load(files.view),
     load(files.cabin).catch(()=>{})]).then(()=>{
     if(closed||failed)return;
@@ -1350,6 +1362,7 @@ async function openSpecial(name,sound=true,skin=0,after){
   active=true;
   const loading=document.createElement('dialog');
   const label=name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
+  loading.dataset.place=name==='liminal'?'Лифт   /   − −':'Искра   /   Ночная смена';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
   // Keep the keyboard in this dialog, including pause and retry states.
   function cycle(e){
@@ -1375,6 +1388,7 @@ async function openSpecial(name,sound=true,skin=0,after){
   const status=loading.firstChild,back=loading.lastChild;
   back.onclick=loading.oncancel=()=>done(false);
   function unavailable(){
+    loading.classList.add('issue');
     status.textContent='Для этой локации нужен WebGL 2. Проверь аппаратное ускорение браузера.';
     back.textContent='Вернуться';
   }
@@ -1401,11 +1415,11 @@ async function openSpecial(name,sound=true,skin=0,after){
       if(closed)return;
       if(!loading.open)loading.showModal();
       if(/creating WebGL context|WebGL 1 is not supported/i.test(error?.message||''))return unavailable();
-      console.warn(label,error);
+      console.warn(label,error);loading.classList.add('issue');
       status.textContent='Не удалось открыть. Попробовать ещё раз?';
       const again=document.createElement('button');again.textContent='Повторить';
       again.onclick=()=>{
-        again.remove();back.focus();status.textContent=label+'…';
+        again.remove();back.focus();loading.classList.remove('issue');status.textContent=label+'…';
         enter();
       };
       loading.append(again);again.focus();
@@ -1413,5 +1427,5 @@ async function openSpecial(name,sound=true,skin=0,after){
   }
   return enter();
 }
-window.iskraFloors={open,prepare,activity,walls,load,special,backroomsButton,get preparing(){return !!warming},get active(){return active}};
+window.iskraFloors={open,prepare,activity,walls,load,special,backroomsButton,get active(){return active}};
 })();

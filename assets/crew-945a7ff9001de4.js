@@ -15,6 +15,9 @@
     cook:    {tile:7, cx:130, eyes:111, gap:69, lips:183, chin:240, skin:0xc79881, hair:0x625e56, shirt:0xf2eee3, trousers:0x47474a, height:1.72},
     barista: {tile:3, cx:129, eyes:113, gap:69, lips:188, chin:246, skin:0xb9856c, hair:0x282226, shirt:0xe8ddca, trousers:0x33404a, height:1.80}
   };
+  // The atlas is common to all rooms. Project each face once, keeping only
+  // the two bitmap states for the nine roles, never the WebGL resources.
+  const faces=new Map();
   let portraits;
   function atlas() {
     if (!portraits) portraits = new Promise(resolve => {
@@ -25,6 +28,8 @@
     });
     return portraits;
   }
+  // Download alongside room construction rather than on the first NPC.
+  atlas();
   // Radii and centre of each horizontal cross-section, in metres.
   const skull = [
     [-.117,.005,.006,.058],[-.111,.028,.028,.050],[-.100,.046,.048,.035],
@@ -98,8 +103,16 @@
     material.map=texture;
     let open=null,closed=null,last=-1,live=true;
     texture.addEventListener?.('dispose',()=>{live=false});
+    function applyFace(){
+      g.putImageData(open,0,0);texture.needsUpdate=true;texture.userData.portraitReady=true;last=0;repaint?.();
+    }
     atlas().then(image=>{
       if(!image||!live)return;
+      const cached=faces.get(person);
+      if(cached){
+        ({open,closed}=cached);
+        applyFace();return;
+      }
       const tile=document.createElement('canvas');
       const sw=image.naturalWidth/4, sh=image.naturalHeight/3;
       tile.width=sw;tile.height=sh;
@@ -154,7 +167,8 @@
           closed.data[di+3]=255;
         }
       }
-      g.putImageData(open,0,0);texture.needsUpdate=true;texture.userData.portraitReady=true;last=0;repaint?.();
+      faces.set(person,{open,closed});
+      applyFace();
     });
     return shut=>{
       if(!open || Number(shut)===last || !live)return;
@@ -218,7 +232,7 @@
     }
     const skin=cloth(person.skin),hair=cloth(person.hair),shirt=cloth(person.shirt),pants=cloth(person.trousers);
     hair.map=hairTexture(T,person);hair.color.set(0xffffff);
-    const clothMap=garmentTexture(T);shirt.map=clothMap;pants.map=clothMap;
+    const clothMap=a.clothMap??=garmentTexture(T);shirt.map=clothMap;pants.map=clothMap;
     const ivory=cloth(0xece5d8),black=cloth(0x302d30),sole=cloth(0xb3a99a);
     const unitBall=new T.SphereGeometry(1,16,12),unitBox=new T.BoxGeometry(1,1,1);
     function group(parent,px,py,pz){
