@@ -38,6 +38,15 @@ window.iskraCanteen = function (a) {
     // Brass and malachite inlay follows the tray rail. Leave the outer aisle
     // in the lighter stone, so the seated diners and the stools read clearly.
     g.translate(512,512);
+    // Continue the brass guide across the doorway to the tray stack.
+    for(const [width,ink] of [[15,'#ae8a54'],[11,'#275051']]){
+      g.strokeStyle=ink;g.lineWidth=width;
+      g.beginPath();g.moveTo(-156,513);g.lineTo(-156,270);g.stroke();
+    }
+    g.fillStyle='#e1c188';
+    for(let y=301;y<512;y+=25){
+      g.beginPath();g.moveTo(-156,y-5);g.lineTo(-153,y);g.lineTo(-156,y+5);g.lineTo(-159,y);g.fill();
+    }
     for(const [d,w,c] of [[269,17,'#ae8a54'],[269,14,'#38635a'],[285,2,'#9e7c49']]){
       g.beginPath();g.roundRect(-d,-d,2*d,2*d,d-208);
       g.lineWidth=w;g.strokeStyle=c;g.stroke();
@@ -865,13 +874,35 @@ window.iskraCanteen = function (a) {
   const pos=document.createElement('canvas');
   pos.width=460;pos.height=310;
   const ui=pos.getContext('2d');
-  ui.fillStyle='#153f3f';ui.fillRect(0,0,460,310);
-  ui.fillStyle='#9dc4b8';ui.font='bold 29px Onest,sans-serif';ui.fillText('КАССА   /   01',32,50);
-  ui.fillStyle='#ffde75';ui.fillRect(32,78,390,3);
-  ui.font='bold 58px Onest,sans-serif';ui.fillStyle='#fffbea';ui.fillText('К оплате',32,169);
-  ui.font='33px Onest,sans-serif';ui.fillText('Выберите способ',32,252);
-  for(let i=0;i<3;i++){ui.beginPath();ui.lineWidth=7;ui.strokeStyle='#ffde75';ui.arc(338,143,24+i*15,-.91,.91);ui.stroke()}
-  a.plane(3.529,1.301,-8.178,.397,.269,pos,pi/2);
+  const screen=a.plane(3.529,1.301,-8.178,.397,.269,pos,pi/2);
+  screen.name='Терминал столовой';
+  let displayed;
+  function showTotal(total,paid){
+    // Repaint only on a change to the order. Visits to other stations
+    // only move the tray and must not trigger another texture upload.
+    const value=paid?-total:total;
+    if(displayed===value)return;
+    displayed=value;
+    const accent=paid?'#8bf9c2':'#ffde75';
+    const tint=ui.createLinearGradient(0,0,460,310);
+    tint.addColorStop(0,paid?'#14634f':'#1c504e');tint.addColorStop(1,'#09272c');
+    ui.fillStyle=tint;ui.fillRect(0,0,460,310);
+    ui.fillStyle=accent;ui.font='bold 34px Onest,sans-serif';
+    ui.fillText(paid?'ОПЛАЧЕНО':total?'К ОПЛАТЕ':'СТОЛОВАЯ',26,55);
+    ui.fillRect(26,80,403,4);
+    ui.fillStyle='#fffbea';ui.font='bold 95px Onest,sans-serif';
+    ui.fillText(total?total+' ₽':'Касса',23,199,285);
+    ui.font='bold 36px Onest,sans-serif';
+    ui.fillText(total&&!paid?'Выберите способ':'Приятного аппетита!',26,271,408);
+    ui.strokeStyle=accent;ui.lineWidth=12;ui.lineCap='round';ui.lineJoin='round';
+    if(paid){
+      ui.beginPath();ui.moveTo(330,158);ui.lineTo(359,185);ui.lineTo(414,122);ui.stroke();
+    }else for(let i=0;i<3;i++){
+      ui.beginPath();ui.arc(324,154,28+i*24,-.86,.86);ui.stroke();
+    }
+    screen.material.map.needsUpdate=true;
+  }
+  showTotal(0,false);
   till.plinth(3.719,1.005,-8.17,.216,.073,.279,.019,black,.012);
   till.plinth(3.66,1.08,-8.17,.076,.008,.22,.006,ink,.002);
   for(let i=0;i<12;i++){
@@ -1083,7 +1114,8 @@ window.iskraCanteen = function (a) {
     }
   }
   pad.finish();
-  function serve({mask,tray,fork,placed}){
+  function serve({mask,tray,fork,placed,total,paid}){
+    showTotal(total,paid);
     lunch.visible=tray;
     tableShadow.visible=placed;
     carrier.visible=!placed;

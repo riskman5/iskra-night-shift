@@ -286,9 +286,20 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const r=Math.max(rt,rb,.0001);
       return shape('c'+[rt/r,rb/r,n],()=>new T.CylinderGeometry(rt/r,rb/r,1,n),c,x,y,z,r,h,r);
     };
-    const ball=(x,y,z,rx,ry,rz,c)=>shape('sphere',()=>new T.SphereGeometry(1,16,10),c,x,y,z,rx,ry,rz);
+    // The many tiny bulbs along the serving line share one light mesh.
+    // Keep the original round silhouettes of full-size props.
+    const ball=(x,y,z,rx,ry,rz,c)=>floor===3&&Math.max(rx,ry,rz)<.12
+      ?shape('bead',()=>new T.SphereGeometry(1,10,6),c,x,y,z,rx,ry,rz)
+      :shape('sphere',()=>new T.SphereGeometry(1,16,10),c,x,y,z,rx,ry,rz);
+    // Store one GPU copy per canvas in this room, even when the wall
+    // menu and the order kiosks show the same artwork. Materials stay local.
+    const prints=new WeakMap();
     function plane(x,y,z,w,h,source,ry=0){
-      const map=new T.CanvasTexture(source);map.colorSpace='srgb';map.anisotropy=4;
+      let map=prints.get(source);
+      if(!map){
+        map=new T.CanvasTexture(source);map.colorSpace='srgb';map.anisotropy=4;
+        prints.set(source,map);
+      }
       const m=new T.MeshBasicMaterial({map,transparent:true,side:2,alphaTest:.02});
       return shape('plane',()=>new T.PlaneGeometry(1,1),m,x,y,z,w,h,1,ry);
     }

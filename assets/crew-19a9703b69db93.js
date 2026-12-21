@@ -128,8 +128,13 @@
       const meridians=Array.from({length:w},(_,i)=>{
         const angle=((i+.5)/w-.5)*Math.PI*2;
         const edge=hairline(angle,person.tile);
-        return [Math.sin(angle),Math.cos(angle),edge+.00065*Math.sin(115*angle)+.00055*Math.cos(188*angle)];
+        const cos=Math.cos(angle);
+        return {sin:Math.sin(angle),hairY:edge+.00065*Math.sin(115*angle)+.00055*Math.cos(188*angle),
+          cheek:smooth((cos-.07)/.48),beard:smooth((cos-.07)/.7),fringe:smooth((cos-.17)/.24)};
       });
+      // Outside the front hemisphere all three masks vanish. Fill those
+      // pixels with the row's skin tone without sampling the portrait.
+      const rgba=new Uint32Array(open.data.buffer),lids=new Uint32Array(closed.data.buffer);
       // Project only skin onto the face. The source portraits already have
       // ears, hair and a background; those must never wrap around the cheek.
       for(let j=0;j<h;j++){
@@ -139,24 +144,28 @@
         const sy=person.eyes-(y-.014)*(y>.014?1015:(person.lips-person.eyes)/.070);
         const brow=smooth((.089-y)/.021),chin=smooth((person.chin-sy)/12);
         const temple=.070-.021*jaw-.014*smooth((y-.018)/.048)-(person.tile===4||person.tile===0?.011:0)*smooth((-y-.040)/.047);
-        for(let i=0;i<w;i++){
-          const [sin,cos,edgeY]=meridians[i];
-          const x=sin*radius,ax=Math.abs(x);
+        const base=1-.10*smooth((-y-.064)/.046),row=j-top;
+        for(let c=0;c<3;c++)open.data[j*w*4+c]=skin[c]*base;
+        open.data[j*w*4+3]=255;
+        rgba.fill(rgba[j*w],j*w,(j+1)*w);
+        if(row>=0&&row<36)lids.fill(rgba[j*w],row*w,(row+1)*w);
+        for(let i=w/4;i<3*w/4;i++){
+          const m=meridians[i];
+          const x=m.sin*radius,ax=Math.abs(x);
           const sx=x0+x*scale;
-          const blend=brow*chin*smooth((cos-.07)/.48)*smooth((temple-ax)/.014);
+          const blend=brow*chin*m.cheek*smooth((temple-ax)/.014);
           const idx=sample(sx,sy), dst=(j*w+i)*4;
           const orbit=Math.abs(ax-.0315);
           const eye=y>0&&y<.026&&orbit<.019?gaussian(orbit,.015)*gaussian(y-.014,.006):0;
-          const stubble=beard?smooth((cos-.07)/.7)*smooth((.018-y-1.6*(.070-ax))/.03+.8):0;
-          const root=smooth((y-edgeY+.006)/.008)*smooth((cos-.17)/.24);
-          const shade=(1-.10*smooth((-y-.064)/.046))*(1-.38*stubble);
+          const stubble=beard?m.beard*smooth((.018-y-1.6*(.070-ax))/.03+.8):0;
+          const root=smooth((y-m.hairY+.006)/.008)*m.fringe;
+          const shade=base*(1-.38*stubble);
           for(let c=0;c<3;c++){
             const edge=skin[c]*shade;
             const face=data[idx+c]*(1.069+eye*.19)+eye*6;
             open.data[dst+c]=(edge+(face-edge)*blend)*(1-root*.51);
           }
           open.data[dst+3]=255;
-          const row=j-top;
           if(row<0||row>=36)continue;
           const di=(row*w+i)*4,ex=(Math.abs(sx-x0)-person.gap/2)/18;
           const ey=sy-person.eyes,arc=Math.sqrt(Math.max(0,1-ex*ex));
@@ -180,20 +189,35 @@
     };
   }
 
-  function hairTexture(T,person) {
-    const canvas=document.createElement('canvas'), w=768,h=128;
-    canvas.width=w;canvas.height=h;
-    const g=canvas.getContext('2d'), pixels=g.createImageData(w,h);
-    const base=[person.hair>>16,(person.hair>>8)&255,person.hair&255];
+  // One colour-independent strand pattern for all nine roles. Retain only
+  // the scalar field (768 KiB), never canvases or WebGL textures.
+  let strandPattern;
+  function makeStrands(w,h){
+    const field=new Float64Array(w*h);
     for(let j=0;j<h;j++)for(let i=0;i<w;i++){
       const u=i/w*Math.PI*2, v=j/h;
       const sweep=u+.022*Math.sin(u+v*5)+.011*Math.cos(u*5+v*2);
       const bundles=.057*Math.cos(23*sweep)+.052*Math.sin(37*sweep+v*1.7);
       const strands=.072*Math.cos(147*sweep+6*Math.sin(3*sweep))+.046*Math.sin(231*sweep)+.032*Math.sin(318*sweep);
-      const sheen=.11*Math.sin(Math.PI*v)*Math.cos(u-.5)*Math.cos(u-.5);
-      const k=.88+bundles+strands+sheen, idx=(j*w+i)*4;
-      for(let c=0;c<3;c++)pixels.data[idx+c]=base[c]*k+(bundles+strands)*28+sheen*33;
-      pixels.data[idx+3]=255;
+      field[j*w+i]=bundles+strands;
+    }
+    return field;
+  }
+  function hairTexture(T,person) {
+    const canvas=document.createElement('canvas'), w=768,h=128;
+    canvas.width=w;canvas.height=h;
+    const g=canvas.getContext('2d'), pixels=g.createImageData(w,h);
+    const base=[person.hair>>16,(person.hair>>8)&255,person.hair&255];
+    const pattern=strandPattern??=makeStrands(w,h);
+    const gloss=Float64Array.from({length:w},(_,i)=>Math.cos(i/w*Math.PI*2-.5));
+    for(let j=0;j<h;j++){
+      const light=.11*Math.sin(Math.PI*(j/h));
+      for(let i=0;i<w;i++){
+        const sheen=light*gloss[i]*gloss[i],grain=pattern[j*w+i];
+        const k=.88+grain+sheen,idx=(j*w+i)*4;
+        for(let c=0;c<3;c++)pixels.data[idx+c]=base[c]*k+grain*28+sheen*33;
+        pixels.data[idx+3]=255;
+      }
     }
     g.putImageData(pixels,0,0);
     const map=new T.CanvasTexture(canvas);map.colorSpace='srgb';map.anisotropy=4;return map;

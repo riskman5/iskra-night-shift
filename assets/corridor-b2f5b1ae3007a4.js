@@ -155,6 +155,39 @@ window.iskraCorridor = function (a) {
     reflection.addColorStop(1, '#f2ac7300');
     g.fillStyle = reflection;
     g.fillRect(0, 0, 512, 1024);
+    // Brass inlay in the granite leads to the serving line, with a blue
+    // branch at the coffee counter. Bake it before adding the reflections.
+    g.save();
+    g.translate(184,0);
+    g.scale(1,8.15*2/22);
+    const rail=new Path2D('M0 1242 V154 Q0 108 -46 108 H-71 Q-101 108 -101 78 V0');
+    const cafe=new Path2D('M0 792 H109');
+    const gold=g.createLinearGradient(0,0,0,1230);
+    for(const [at,c] of [[0,'#99744a'],[.18,'#edce85'],[.37,'#987851'],[.57,'#e0b773'],
+      [.69,'#ffdd93'],[.85,'#b79764'],[1,'#edcf8a']])gold.addColorStop(at,c);
+    g.lineCap='round';
+    for(const [path,c] of [[rail,'#153c40'],[cafe,'#1d357c']]){
+      for(const [width,color] of [[19,'#151c25'],[16,gold],[12,c]]){
+        g.strokeStyle=color;g.lineWidth=width;g.stroke(path);
+      }
+    }
+    g.fillStyle=gold;
+    for(let y=170;y<1240;y+=28){
+      if(Math.abs(y-792)<58||Math.abs(y-300)<44)continue;
+      g.beginPath();g.moveTo(0,y-6);g.lineTo(3,y);g.lineTo(0,y+6);g.lineTo(-3,y);g.fill();
+    }
+    function inset(x,y,r,tone,mark){
+      g.save();g.translate(x,y);
+      for(const [radius,ink] of [[r+2,'#161f28'],[r,gold],[r-3,tone]]){
+        g.fillStyle=ink;g.beginPath();g.arc(0,0,radius,0,tau);g.fill();
+      }
+      g.strokeStyle='#f3d9a1';g.lineWidth=3.3;g.lineJoin='round';g.stroke(new Path2D(mark));
+      g.restore();
+    }
+    inset(0,300,32,'#123a39','M-7 16V-2 M-14 -16V-6 Q-14 0 -7 0 Q0 0 0 -6 V-16 M-7 -16 V-5 M11 16 V-16 Q5 -12 5 1 H11');
+    inset(0,792,27,'#193267','M-8 -11L4 0L-8 11 M3 -11L15 0L3 11');
+    inset(109,792,35,'#193267','M-17 -6H13 L11 4 Q9 12 -2 12 Q-14 12 -15 5 Z M13 -5 Q27 -5 14 5 H11 M-19 17 H17 M-8 -12 Q-5 -15 -9 -20 M2 -12 Q5 -15 1 -20');
+    g.restore();
     // Window spill, pools of downlight and edge occlusion on the stone.
     for(let i=0;i<11;i++){
       const glow=g.createRadialGradient(0,i*93+46,3,0,i*93+46,105);

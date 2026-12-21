@@ -85,7 +85,7 @@
  #floors[open]{--edge:max(15px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right))}
  #floors #floorNav{max-width:56vw}
  #floors #floorNav i{display:none}
- #floorPlace{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ #floorPlace{max-width:100%;font-size:min(14px,4vw);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
  #floorActions button{max-width:100%}
  #floorFood{--plate:11vw}
  #floors[data-mode=reply] #floorTray{display:none}

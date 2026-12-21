@@ -242,6 +242,9 @@ function open(opts={}){
       <button id="floorCancel" aria-label="Отменить загрузку">×</button></div>`;
   const el=id=>dlg.querySelector('#floor'+id);
   const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
+  // A second tap in the same spot must not buy the drink or lunch.
+  // Walk controls are hidden (not detached) when the till opens.
+  guardReplyTaps(dlg,(before,after)=>before!==after&&after.hasAttribute('data-payment'));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound=cue=>{if(opts.sound!==false)window.iskraBridge.effect(cue)};
   const keys=new Set();
@@ -294,9 +297,14 @@ function open(opts={}){
   const originFloor=opts.fromFloor;
   const destination={3:'Дринкит и столовая',4:'Долями',5:'T-Pay'};
   // A direct link and a completed ride have no direction of travel.
+  function firstStop(n,entry){
+    if(n===3&&entry==='canteen')return canteenGoal();
+    if(n===3&&entry==='drinkit')return 'drinkit';
+    return names[n][0];
+  }
   function showDestination(to,entry){
     const preview=innerWidth<innerHeight&&files.vertical?files.vertical:files.still;
-    const shot=preview[entry==='drinkit'?'drinkit':names[to][0]];
+    const shot=preview[firstStop(to,entry)];
     loading.querySelector('small').textContent='Москва　/　'+to+' этаж';
     loading.querySelector('strong').textContent=destination[to];
     loading.style.backgroundImage='url("'+shot+'")';
@@ -408,6 +416,8 @@ function open(opts={}){
     }
   }
   function lift(){
+    // Calling from a reply leaves the current purchase unconfirmed.
+    if(choices.length)resume();
     if(view?.horns?.phase)leaveHorns();
     if(liftPhase)return;
     const key=names[floor][0];
@@ -553,6 +563,7 @@ function open(opts={}){
           showCup();
         }],change,back
       ]);
+      choices[0].setAttribute('data-payment','');
     };
     tell('Что налить для тебя?',[
       ...wallet.drinks.map(drink=>[drink.name+' · '+price(drink.price),()=>confirm(drink)]),
@@ -719,7 +730,7 @@ function open(opts={}){
     ]);
   }
   function placeTray(){
-    if(floor===3)view?.serve({mask:cart,tray,fork,placed:here==='table'&&!!paid});
+    if(floor===3)view?.serve({mask:cart,tray,fork,total:amount(cart),paid:!!paid,placed:here==='table'&&!!paid});
   }
   // Dish artwork is immutable. Keep up to four canvases for this visit
   // instead of drawing the entire order again on each change or payment.
@@ -765,6 +776,7 @@ function open(opts={}){
     const sorted=methods.slice().sort(([a],[b])=>Number(b===wallet.preferred)-Number(a===wallet.preferred));
     say('Касса   /   '+(trial?'Тренировка':'В кошельке')+'   '+price(wallet.balance()),price(total)+'. Как оплатим?',
       sorted.map(([id,label])=>[label,method(id,label)]),'sfPay');
+    for(const option of choices)if(option.dataset.key)option.setAttribute('data-payment','');
   }
   function eat(){
     if(!paid)return toCanteen();
@@ -1068,7 +1080,8 @@ function open(opts={}){
       }
     }
     displayMode();
-    if(entry==='drinkit')arrive('drinkit');
+    const start=firstStop(n,entry);
+    if(start!==names[n][0])arrive(start);
     else{
       Object.assign(p,{x:0,z:n===3?16.24:5.10,yaw:n===3?.09:0,pitch:n===5?.10:-.025,facing:0,stride:0,focus:0,shot:null,framed:false});
       if(!view)still(names[n][0]);
@@ -1126,6 +1139,7 @@ function open(opts={}){
     e.preventDefault();
     if(e.repeat)return;
     if(code==='Escape'){cancel();return}
+    if(ready&&code==='KeyL')return lift();
     if(choices.length){
       if(digit)choices[digit-1]?.click();
       if(code==='ArrowDown'||code==='ArrowUp'){
@@ -1139,7 +1153,6 @@ function open(opts={}){
     if(!ready)return;
     if(view?.horns?.phase){
       if(code==='KeyJ')return navigation();
-      if(code==='KeyL')return lift();
       if(digit===2)return leaveHorns();
       if(code==='KeyE'||code==='Enter'||code==='Space'||digit===1){if(!act.hidden)act.click();return}
       if(['KeyA','KeyD','ArrowLeft','ArrowRight'].includes(code)){
@@ -1148,7 +1161,6 @@ function open(opts={}){
       return;
     }
     if(code==='KeyJ')navigation();
-    else if(code==='KeyL')lift();
     else if(code==='KeyE'||code==='Enter'||digit===1)(act.hidden?go:act).click();
     else if(digit===2&&!go.hidden)go.click();
     else if(input.has(code)&&view){keys.add(code);interruptWalk()}
@@ -1309,7 +1321,7 @@ function open(opts={}){
   dlg.addEventListener('click',e=>{if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}},true);
   el('Cancel').onclick=close;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready&&!liftPhase)navigation()};
-  el('Lift').onclick=()=>{if(ready&&!choices.length&&!nested)lift()};
+  el('Lift').onclick=()=>{if(ready&&!nested)lift()};
   el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
   go.onclick=()=>{if(view?.horns?.phase)leaveHorns();else if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
   act.onclick=run;
