@@ -24,9 +24,11 @@ window.iskraPool=(()=>{
 #pool button{font:inherit;text-shadow:inherit;pointer-events:auto;color:white;cursor:pointer;min-width:44px;min-height:44px;
  display:inline-grid;place-items:center;position:absolute;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 #pool button:focus-visible{outline:2px solid #ffda4a;outline-offset:3px}
+#pool .swimPause{right:calc(max(var(--x),env(safe-area-inset-right)) + 48px);top:var(--y)}
+#pool .swimPause:before{content:'';height:15px;width:6px;border-inline:3px solid;filter:drop-shadow(0 1px 3px #071125)}
 #pool .swimExit{right:max(var(--x),env(safe-area-inset-right));top:var(--y);font-size:30px}
 #pool .swimScore{position:absolute;top:calc(var(--y) + 10px);left:var(--x);font-weight:680;letter-spacing:-.02em}
-#pool .swimTip{position:absolute;bottom:var(--b);left:var(--x);font-size:clamp(14px,1.09vw,17px)}
+#pool .swimTip{max-width:calc(100% - 145px);position:absolute;bottom:var(--b);left:var(--x);font-size:clamp(14px,1.09vw,17px)}
 #pool .swimStick{border:1px solid #fffd;border-radius:50%;width:108px;height:108px;pointer-events:auto;
  position:absolute;bottom:var(--b);left:var(--x);box-shadow:0 1px 4px #0719355e,inset 0 0 16px #0e23305b}
 #pool .swimStick i{position:absolute;inset:32px;border-radius:50%;background:#ffdf5947;border:2px solid #ffe377}
@@ -38,17 +40,20 @@ window.iskraPool=(()=>{
 #pool .swimResult{position:absolute;inset:auto 0 0;text-align:center;padding:11vh 16px max(6vh,var(--b));
  background:linear-gradient(transparent,#07132ccf 42%,#071228f5)}
 #pool .swimResult strong{display:block;font-size:clamp(29px,4vw,54px);letter-spacing:-.04em;line-height:1.1;margin-bottom:24px}
+#pool .swimResult small{display:block;font-weight:600;color:#ffe36b;margin:-12px 0 18px;font-size:1em}
 #pool .swimResult button{position:relative;padding:.6em 1em;margin:0 4px}
 #pool .swimResult .primary{background:#ffdb46;border-radius:.72em;color:#151c30;text-shadow:none;font-weight:710}
 </style>
 <canvas></canvas><nav><span class="swimScore"></span>
+<button class="swimPause" aria-label="Пауза" title="Пауза (P)" aria-keyshortcuts="P"></button>
 <button class="swimExit" aria-label="Выйти из бассейна">×</button>
 <div class="swimTip">WASD · движение　 Shift · быстрее　 Мышь · обзор</div>
 <div class="swimStick"><i></i></div><button class="swimPin"></button><button class="swimAct"></button>
-<div class="swimResult" hidden><strong></strong><button class="primary">Ещё заплыв</button><button>Выйти</button></div>
+<div class="swimResult" hidden><strong></strong><small hidden></small><button class="primary">Ещё заплыв</button><button>Выйти</button></div>
 </nav>`;
     const el=s=>panel.querySelector(s),canvas=el('canvas'),score=el('.swimScore'),tip=el('.swimTip'),
       stick=el('.swimStick'),pin=el('.swimPin'),act=el('.swimAct'),result=el('.swimResult');
+    const pauseButton=el('.swimPause'),proceed=el('.primary'),record=el('.swimResult small');
     const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     document.body.append(panel);panel.showModal();panel.focus({preventScroll:true});
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.04,110),mirror=new T.PerspectiveCamera();
@@ -102,7 +107,8 @@ window.iskraPool=(()=>{
 
     // Only the sky is painted. The same city is visible in the glass and the water.
     const traffic=window.iskraDistrict(T,scene,2);
-    const skyline=map(2048,1024,(c,w,h)=>{
+    const skyline=map(1024,512,(c,w,h)=>{
+      c.scale(.5,.5);w*=2;h*=2;
       const sky=c.createLinearGradient(0,0,0,h);
       for(const [t,col] of [[0,'#10173b'],[.32,'#35488a'],[.51,'#9985bd'],[.62,'#ffb48e'],[1,'#24395b']])sky.addColorStop(t,col);
       c.fillStyle=sky;c.fillRect(0,0,w,h);
@@ -114,24 +120,33 @@ window.iskraPool=(()=>{
     const white=ceramic(0xebf1f6),navy=ceramic(0x134786),red=ceramic(0xf44523);
     const steel=ceramic(0xa6cceb,.2,.39),light=basic(0xfff7d8),blueLight=basic(0x96edff);
     const decking=new T.ShaderMaterial({
+      uniforms:{stone:{value:null}},
       vertexShader:`varying vec3 p;
         void main(){p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
       fragmentShader:`varying vec3 p;
+        uniform sampler2D stone;
         void main(){
+          // Stationary samples at two scales give the stone mineral flecks and wet patches.
+          vec3 grain=texture2D(stone,p.zx*3.7).rgb-.5;
+          vec3 polish=texture2D(stone,p.xz*.81).rgb-.5;
           vec2 uv=p.xz*1.6;
-          vec2 d=abs(fract(uv)-.5);
-          vec2 aa=max(vec2(.003),.5*fwidth(uv));
-          vec2 mortar=smoothstep(vec2(.488)-aa,vec2(.488)+aa,d);
-          float seam=max(mortar.x,mortar.y);
-          float v=fract(sin(dot(floor(uv),vec2(12.9898,78.233)))*4375.5453);
-          vec3 tile=mix(vec3(.39,.42,.49),vec3(.59,.62,.65),.37+.3*v);
-          float rim=max(abs(p.x)-6.25,abs(p.z)-12.5);
-          tile*=.84+.16*smoothstep(.0,.27,rim);
-          tile*=1.-.24*seam;
-          tile*=1.-.21*exp(-abs(abs(p.x)-9.25));
-          tile*=.88+.12*cos(p.z*1.62);
-          vec2 q=abs(p.xz);
+          vec2 px=max(vec2(.0005),fwidth(p.xz));
+          vec2 q=abs(p.xz),edge=q-vec2(6.25,12.5);
+          float rim=max(edge.x,edge.y);
+          vec2 d=.5-abs(fract(uv)-.5);
+          vec2 aa=.8*px;
+          vec2 seam=smoothstep(.009-aa,.009+aa,d);
+          float face=min(seam.x,seam.y);
+          vec2 bevel=seam-smoothstep(.022-aa,.022+aa,d);
+          vec2 id=fract(floor(uv)*vec2(.1031,.1437));
+          float v=fract(17.37*dot(id,id.yx+2.1));
+          vec3 tile=mix(vec3(.345,.397,.461),vec3(.522,.579,.602),.16+.68*v);
+          tile+=.046*grain.r+.034*polish.g+.038*grain.b;
+          tile*=.66+.34*face+.18*dot(bevel,sign(.5-fract(uv)));
+          tile*=.84+.16*smoothstep(.0,.42,rim);
+          tile*=1.-.21*exp(-abs(q.x-9.25));
+          tile*=.90+.10*cos(p.z*1.62);
           vec2 lounge=(q-vec2(8.8,0.))*vec2(1.69,1.);
           lounge.y=.75*min(q.y,min(abs(q.y-5.7),abs(q.y-12.5)));
           vec2 block=vec2(2.4*(mod(p.x+1.25,2.5)-1.25),2.5*(p.z+12.94));
@@ -140,8 +155,33 @@ window.iskraPool=(()=>{
           vec3 ray=reflect(normalize(p-cameraPosition),vec3(0.,1.,0.));
           float band=abs(p.x+ray.x*5./max(.1,ray.y));
           float spec=min(abs(band-4.),min(abs(band-1.9),abs(band-7.2)));
-          tile+=vec3(.17,.14,.12)*exp(-spec*1.82);
-          tile+=vec3(.04,.1,.17)*exp(-abs(rim-.15)*3.);
+          float gleam=exp(-spec*1.85);
+          tile+=vec3(.17,.15,.13)*gleam*face*(1.+.48*polish.r+.32*grain.g);
+          tile+=vec3(.06,.12,.19)*exp(-abs(rim-.15)*3.);
+          // Flush steel grille with a glazed mosaic border. Fade slats to their
+          // average colour when their spacing falls below a screen pixel.
+          bool side=edge.x>edge.y;
+          float w=side?px.x:px.y;
+          if(abs(rim-.366)<.19+w){
+            float axis=(side?p.z:p.x)*12.5;
+            float pitch=(side?px.y:px.x)*12.5;
+            float fog=smoothstep(.34,.92,pitch);
+            float a=abs(fract(axis+.5)-.5);
+            float rib=mix(1.-smoothstep(.24-.5*pitch,.24+.5*pitch,a),.48,fog);
+            vec3 metal=mix(vec3(.025,.051,.089),vec3(.39,.52,.65)+.28*gleam,rib);
+            metal+=.18*smoothstep(.046,.07,abs(rim-.27));
+            float coverage=1.-smoothstep(.08-.5*w,.08+.5*w,abs(rim-.27));
+            tile=mix(tile,metal,coverage);
+            vec2 uv2=vec2(axis,(rim-.37)*12.5);
+            vec2 joint=abs(fract(uv2)-.5);
+            float shade=fract(dot(floor(uv2),vec2(.618,.371)));
+            float enamel=1.-smoothstep(.39,.5,max(joint.x,joint.y));
+            vec3 glass=mix(vec3(.014,.065,.145),vec3(.025,.305,.435),shade);
+            glass=mix(vec3(.30,.40,.48),glass,enamel);
+            glass=mix(glass,vec3(.08,.23,.34),max(fog,smoothstep(.024,.065,w)));
+            glass+=vec3(.09,.13,.18)*gleam;
+            tile=mix(tile,glass,1.-smoothstep(.08-.5*w,.08+.5*w,abs(rim-.45)));
+          }
           gl_FragColor=vec4(tile,1.);
           #include <colorspace_fragment>
         }`
@@ -155,10 +195,6 @@ window.iskraPool=(()=>{
       bar(white,0,.073,12.58*s,12.72,.096,.16);
       bar(blueLight,6.24*s,.043,0,.014,.026,25);
       bar(blueLight,0,.043,12.49*s,12.5,.026,.015);
-      bar(frame,6.52*s,.1,0,.15,.006,25.9);
-      bar(frame,0,.1,12.79*s,12.92,.006,.15);
-      for(let i=-161;i<=161;i++)bar(steel,6.52*s,.104,i*.08,.14,.006,.036);
-      for(let i=-80;i<=80;i++)bar(steel,i*.08,.104,12.79*s,.036,.006,.14);
       // Floor to ceiling glazing, handrails and skirting.
       for(let i=-6;i<=6;i++){
         bar(frame,9.76*s,2.85,i*2.83,.15,5.7,.1);
@@ -273,10 +309,16 @@ window.iskraPool=(()=>{
       const pixels=c.createImageData(n,n),d=pixels.data,density=new Float32Array(n*n);
       const idx=(x,y)=>(x&255)+n*(y&255);
       const waves=[[2,3,1],[4,-2,.82],[-4,5,.64],[6,3,.44],[8,-7,.39],[4,12,.32],[-15,9,.22],[14,17,.14]];
+      // Integer frequencies repeat every n pixels. Sample each phase once per wave.
+      const slopes=waves.map(([a,b,p])=>{
+        const norm=hypot(a,b);
+        const table=Float64Array.from({length:n},(_,i)=>sin(i*tau/n+p*41)*p/norm);
+        return {a,b,table};
+      });
       for(let y=0;y<n;y++)for(let x=0;x<n;x++){
         let dx=0,dy=0;
-        for(const [a,b,p] of waves){
-          const q=sin((x*a+y*b)*tau/n+p*41)*p/hypot(a,b);
+        for(let k=0;k<slopes.length;k++){
+          const {a,b,table}=slopes[k],q=table[(x*a+y*b)&255];
           dx+=a*q;dy+=b*q;
         }
         const i=idx(x,y)*4;
@@ -294,6 +336,7 @@ window.iskraPool=(()=>{
       c.putImageData(pixels,0,0);
     });
     ripples.colorSpace='';ripples.wrapS=ripples.wrapT=1000;
+    decking.uniforms.stone.value=ripples;
     const wake=Array.from({length:6},()=>new T.Vector3(0,0,-10));
     const swimmer=new T.Vector3(),clock={value:0};
     const surface=new T.ShaderMaterial({
@@ -313,6 +356,7 @@ window.iskraPool=(()=>{
           wave=vec3(.009*cos(f)*vec2(4.5,2.1)+.006*cos(g)*vec2(-1.6,3.8),0.);
           for(int i=0;i<6;i++){
             float age=clock-wake[i].z;
+            if(age>=1.3)continue;
             vec2 diff=wp.xz-wake[i].xy;
             float radius=length(diff),r=radius-age*1.61;
             float strength=exp(-r*r*5.1)*max(0.,1.-age*.77);
@@ -386,17 +430,36 @@ window.iskraPool=(()=>{
 
     // Mirror the eye and target around y=0. The near clip plane is the
     // surface itself, excluding everything submerged from the reflection.
-    const focus=new T.Vector3();
+    const focus=new T.Vector3(),prevEye=new T.Vector3(),prevFocus=new T.Vector3();
+    const fur=hero.userData.beard?.material;
+    const outside=(pos,cam,edge)=>abs(pos)>edge+1&&Math.sign(pos)*cam>edge+1;
+    let reflectedAt=-1;
     function reflect(){
       const eye=camera.position;
+      // The waves sample this image every frame. Reuse it briefly only at rest.
+      if(time-reflectedAt<.1&&eye.equals(prevEye)&&focus.equals(prevFocus))return;
+      reflectedAt=time;prevEye.copy(eye);prevFocus.copy(focus);
       mirror.position.set(eye.x,-eye.y,eye.z);
       mirror.up.set(0,-1,0);mirror.lookAt(focus.x,-focus.y,focus.z);
       mirror.updateMatrixWorld();mirror.projectionMatrix.copy(camera.projectionMatrix);
       const m=mirror.matrixWorld.elements,p=mirror.projectionMatrix.elements;
       const s=2/(abs(m[1])/p[0]+abs(m[5])/p[5]-m[9]+m[13]*(1+p[10])/p[14]);
       p[2]=m[1]*s;p[6]=m[5]*s;p[10]=m[9]*s+1;p[14]=m[13]*s;
-      water.visible=false;renderer.setRenderTarget(reflection);
-      renderer.render(scene,mirror);renderer.setRenderTarget(null);water.visible=true;
+      // With the camera and the whole goat beyond the same edge, rays to
+      // her reflection cross dry decking. Keep a metre for the horns and ripples.
+      hero.visible=!(outside(player.x,eye.x,6.25)||outside(player.z,eye.z,12.5));
+      // The solid coat is enough below the ripple filter. Restore the shared
+      // strand material even if the renderer loses its context mid-pass.
+      const strands=fur?.visible;
+      if(fur)fur.visible=false;
+      water.visible=false;
+      try{
+        renderer.setRenderTarget(reflection);renderer.render(scene,mirror);
+      }finally{
+        water.visible=hero.visible=true;
+        if(fur)fur.visible=strands;
+        renderer.setRenderTarget(null);
+      }
     }
     const shadeTex=map(96,96,c=>{
       const g=c.createRadialGradient(48,48,1,48,48,48);
@@ -421,7 +484,7 @@ window.iskraPool=(()=>{
     const bubbleMat=basic(0xd0faff);
     const drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),bubbleMat,32);
     drops.frustumCulled=false;scene.add(drops);
-    const splashes=Array.from({length:32},()=>({age:1}));
+    const splashes=Array(32).fill(null);
     let sprayIndex=0;
     function spray(x,z,n,energy){
       if(reduce)return;
@@ -433,9 +496,11 @@ window.iskraPool=(()=>{
     }
     function bubbles(dt){
       let n=0;
-      for(const d of splashes){
+      for(let i=0;i<splashes.length;i++){
+        const d=splashes[i];if(!d)continue;
         d.age+=dt;
-        const t=d.age,h=.06+t*(d.vy-4.9*t);if(h<=0)continue;
+        const t=d.age,h=.06+t*(d.vy-4.9*t);
+        if(h<=0){splashes[i]=null;continue}
         tmp.position.set(d.x+d.vx*t,h,d.z+d.vz*t);
         tmp.scale.set(d.r,1.5*d.r,d.r);tmp.rotation.set(0,0,t);
         tmp.updateMatrix();drops.setMatrixAt(n++,tmp.matrix);
@@ -449,17 +514,23 @@ window.iskraPool=(()=>{
     let raf,last=0,time=0,ended=false,won=false,state='',target=null,drag=null,stickId=null;
     let yaw=0,pitch=.15,heading=0,swim=0,stride=0,nearWater=false,dash=false;
     let current=0,timer=0,trail=0,ripple=0,pace=0;
+    let paused=false,width=0,height=0;
     function fit(){
       const w=panel.clientWidth,h=panel.clientHeight;
       if(!w||!h)return;
       const ratio=min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h)));
-      renderer.setPixelRatio(ratio);renderer.setSize(w,h,false);camera.aspect=w/h;
+      if(w===width&&h===height&&ratio===renderer.getPixelRatio())return;
+      width=w;height=h;reflectedAt=-1;
+      if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
+      renderer.setSize(w,h,false);camera.aspect=w/h;
       const k=min(1,Math.sqrt(329000/(w*h)));
       reflection.setSize(Math.round(w*k),Math.round(h*k));
+      if(!result.hidden)draw();
     }
     const watch=new ResizeObserver(fit);watch.observe(panel);fit();
-    function stop(){
-      target=drag=stickId=null;keys.clear();axis.x=axis.z=0;stick.firstChild.style.transform='';
+    function stop(keepTarget=false){
+      if(!keepTarget)target=null;
+      drag=stickId=null;keys.clear();axis.x=axis.z=0;stick.firstChild.style.transform='';
     }
     function close(notify=true){
       if(ended)return;
@@ -476,17 +547,45 @@ window.iskraPool=(()=>{
       panel.close();panel.remove();if(notify)done(won);
     }
     leave=close;
-    function phase(value){
-      state=panel.dataset.state=value;
-      const over=state==='win'||state==='loss';
-      result.hidden=!over;tip.hidden=touch||over;stick.hidden=!touch||over;act.hidden=over;
-      pin.hidden=over;
-      if(over){
-        stop();
-        if(state==='win')won=true;
-        el('.swimResult strong').textContent=state==='win'?'Заплыв за '+timer.toFixed(1).replace('.',',')+' с':'Время вышло';
-        el('.primary').focus({preventScroll:true});
+    const seconds=t=>(t/10).toFixed(1).replace('.',',')+' с';
+    function showRecord(tenths){
+      try{
+        const key='iskra.pool.best.1',best=Number(localStorage.getItem(key));
+        const better=!(Number.isInteger(best)&&best>0&&best<=220)||tenths<best;
+        if(better)localStorage.setItem(key,String(tenths));
+        record.textContent=(better?'Новый рекорд':'Личный рекорд')+' · '+seconds(better?tenths:best);
+        record.hidden=false;
+      }catch{} // Storage may be blocked in a private tab.
+    }
+    function hud(){
+      panel.dataset.state=paused?'pause':state;
+      const over=state==='win'||state==='loss',blocked=paused||over;
+      result.hidden=!blocked;tip.hidden=touch||blocked;stick.hidden=!touch||blocked;
+      act.hidden=pin.hidden=pauseButton.hidden=blocked;
+      record.hidden=true;
+      if(blocked){
+        const tenths=Math.round(timer*10);
+        el('.swimResult strong').textContent=paused?'Пауза':state==='win'?'Заплыв за '+seconds(tenths):'Время вышло';
+        if(state==='win')showRecord(tenths);
+        proceed.textContent=paused?'Продолжить':'Ещё заплыв';
+        proceed.focus({preventScroll:true});
       }else panel.focus({preventScroll:true});
+    }
+    function pause(){
+      if(!result.hidden)return;
+      paused=true;cancelAnimationFrame(raf);
+      stop(true);
+      hud();
+    }
+    function resume(){
+      paused=false;hud();view();last=0;raf=requestAnimationFrame(loop);
+    }
+    function phase(value){
+      state=value;reflectedAt=-1;
+      const over=state==='win'||state==='loss';
+      if(over)stop();
+      if(state==='win')won=true;
+      hud();
       gates.forEach(({root,inner},i)=>{
         root.visible=i>=current&&!over;
         root.material=i===current?live:standby;inner.visible=i===current;
@@ -494,32 +593,44 @@ window.iskraPool=(()=>{
     }
     function restart(){
       player.x=0;player.z=13.9;swim=heading=yaw=stride=current=timer=0;pitch=.15;
-      nearWater=dash=false;wake.forEach(v=>v.z=-10);
-      phase('deck');
+      nearWater=dash=false;pace=trail=ripple=0;
+      wake.forEach(v=>v.z=-10);splashes.fill(null);
+      phase('deck');last=0;raf=requestAnimationFrame(loop);
     }
     function aim(){
       if(!result.hidden)return;
-      target=gates[current];dash=false;
+      target=gates[current];
     }
     function action(){
-      if(!result.hidden){restart();return}
+      if(!result.hidden)return;
       if(!pin.hidden)dash=!dash;else aim();
     }
     el('.swimExit').onclick=()=>close();el('.swimResult button:last-child').onclick=()=>close();
-    el('.primary').onclick=restart;pin.onclick=aim;act.onclick=action;
+    pauseButton.onclick=pause;
+    proceed.onclick=()=>{
+      if(result.hidden)return;
+      if(paused)resume();else restart();
+    };
+    pin.onclick=aim;act.onclick=action;
     panel.oncancel=e=>{e.preventDefault();close()};
     on(canvas,'webglcontextlost',e=>{e.preventDefault();close()});
-    on(window,'blur',e=>{if(e.target===window)stop()});
-    on(document,'visibilitychange',()=>{last=0;stop()});
+    function suspend(){
+      if(state==='race')pause();
+      else stop();
+    }
+    on(window,'blur',e=>{if(e.target===window)suspend()});
+    on(document,'visibilitychange',()=>{last=0;if(document.hidden)suspend()});
     on(window,'keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
       e.stopImmediatePropagation();
       if(e.code==='Escape'){e.preventDefault();close();return}
+      if(e.repeat){e.preventDefault();return}
       if(['Enter','Space'].includes(e.code)&&document.activeElement?.tagName==='BUTTON'&&panel.contains(document.activeElement))return;
       e.preventDefault();
-      if(e.repeat)return;
+      if(e.code==='KeyP'){if(paused)resume();else pause();return}
+      if(!result.hidden){if(e.code==='KeyE')proceed.click();return}
       keys.add(e.code);
-      if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'){if(result.hidden)aim();else restart()}
+      if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter')aim();
       if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))target=null;
     });
     on(window,'keyup',e=>keys.delete(e.code));
@@ -531,11 +642,11 @@ window.iskraPool=(()=>{
       stick.firstChild.style.transform='translate('+axis.x*37+'px,'+axis.z*37+'px)';
     }
     on(stick,'pointerdown',e=>{
-      if(stickId!==null)return;
+      if(stickId!==null||!result.hidden)return;
       target=null;e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e);
     });
     on(stick,'pointermove',moveStick);
-    on(stick,'lostpointercapture',e=>{
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])on(stick,event,e=>{
       if(e.pointerId===stickId){stickId=null;axis.x=axis.z=0;stick.firstChild.style.transform=''}
     });
     on(canvas,'pointerdown',e=>{
@@ -665,20 +776,23 @@ window.iskraPool=(()=>{
       if(!pin.hidden){
         if(pin.textContent!==label)pin.textContent=label;
         const w=pin.offsetWidth*.5+7;
-        pin.style.left=clamp((mark.x+1)*panel.clientWidth*.5,w,panel.clientWidth-w)+'px';
-        pin.style.top=max(101,(1-mark.y)*panel.clientHeight*.5)+'px';
+        pin.style.left=clamp((mark.x+1)*width*.5,w,width-w)+'px';
+        pin.style.top=max(105,(1-mark.y)*height*.5)+'px';
       }
-      const caption=pin.hidden?label:dash?'Медленнее':'Быстрее';
+      const caption=pin.hidden?(current?'К кольцу':'К старту'):dash?'Медленнее':'Быстрее';
       if(act.textContent!==caption)act.textContent=caption;
       act.hidden=!touch&&!pin.hidden;
+    }
+    function draw(){
+      view();reflect();renderer.render(scene,camera);
     }
     function loop(now){
       if(ended)return;
       const dt=last?clamp((now-last)/1000,0,.066):0;last=now;
       if(!document.hidden){
-        time+=dt;traffic?.(time);step(dt);view();reflect();renderer.render(scene,camera);
+        time+=dt;traffic?.(time);step(dt);draw();
       }
-      raf=requestAnimationFrame(loop);
+      if(result.hidden)raf=requestAnimationFrame(loop);
     }
     phase('deck');raf=requestAnimationFrame(loop);
   }

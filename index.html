@@ -6,6 +6,7 @@ window.iskraDutyPortrait="./assets/masha-duty-0cfb2962b88c08.webp";
 const dutyLink=location.hash==='#sre'||location.hash==='#incident';
 const practiceTable=({'#billiards':0,'#smash':1,'#hockey':2,'#kicker':3})[location.hash];
 const practiceLink=practiceTable !== undefined;
+const poolLink=location.hash==='#pool';
 if(dutyLink){
   const portrait=document.createElement('link');
   portrait.rel='preload';portrait.as='image';portrait.fetchPriority='high';
@@ -6852,7 +6853,7 @@ window.iskraMenu = function(library){
 <div id="medalToast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <img src="./assets/cover-4c1befc3389863.jpg" id="firstSnow" alt="" hidden loading="lazy" fetchpriority="low">
 <script>
-if(!dutyLink&&!practiceLink&&!window.canPlay3D()){
+if(!dutyLink&&!practiceLink&&!poolLink&&!window.canPlay3D()){
  const poster=document.getElementById('firstSnow');
  poster.fetchPriority='high';
  poster.loading='eager';
@@ -11760,7 +11761,7 @@ window.iskraStartLite = function(deferredPosters){
     actions.querySelector('.primary').focus({preventScroll:true});
   };
   function intro(){
-    // A direct match or briefing needs the menu art only on the first return.
+    // Direct links can defer the menu art until the first return.
     if(deferredPosters){deferredPosters();deferredPosters=null}
     const next=['Новогодняя смена', state.gifts===3?'Четвёртая коробка':'Три посылки',
       state.notes===4?'Рейс Т-27':'Четыре ноты','Теннис с Павлом','Вторая партия',
@@ -12078,20 +12079,21 @@ window.iskraStartLite = function(deferredPosters){
   if((location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))&&window.night25){intro();window.night25.open({sound:audio,roof:true,selected:Number(location.hash.slice(-1))-1,guest:true});return;}
   if(location.hash==='#night'&&window.night25){intro();window.night25.open({sound:audio});return;}
   if(practiceLink){match(practiceTable,true,true);return;}
-  if(dutyLink&&window.iskraSRE){
-    // The menu is covered by the briefing. Fetch its artwork on the first return.
+  if((poolLink&&window.iskraFloors?.special)||(dutyLink&&window.iskraSRE)){
+    // Fetch the menu artwork on first return, including a cancelled load.
     main.hidden=true;
     window.addEventListener('iskra:duelclose',()=>{
       main.hidden=false;intro();
       actions.querySelector('.primary').focus({preventScroll:true});
     },{once:true});
-    if(location.hash==='#incident')visitIncident(false);
+    if(poolLink)window.iskraFloors.special('pool',audio);
+    else if(location.hash==='#incident')visitIncident(false);
     else visitMasha(false);
     return;
   }
-  if(['#liminal','#poolrooms','#pool','#2359','#echo','#link','#parallax'].includes(location.hash)){
+  if(['#liminal','#poolrooms','#2359','#echo','#link','#parallax'].includes(location.hash)){
     intro();
-    const room=location.hash==='#parallax'?'parallax':location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':location.hash==='#pool'?'pool':'liminal';
+    const room=location.hash==='#parallax'?'parallax':location.hash==='#echo'?'echo':location.hash==='#link'?'link':location.hash==='#2359'?'aftertime':'liminal';
     window.iskraFloors.special(room,audio);return
   }
   if(['#drift','#garden','#race','#padel','#curling'].includes(location.hash)){intro();window.iskraFloors.activity(location.hash.slice(1),audio);return;}
@@ -12191,7 +12193,7 @@ window.iskraStartLite = function(deferredPosters){
    lunch:['./assets/canteen-a21ed27c11388c.js','./assets/corridor-b2f5b1ae3007a4.js'],
    crew:'./assets/crew-19a9703b69db93.js',arcades:'./assets/arcades-62f845cd0c0d09.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
-   kadr:'./assets/kadr-d5d14b1df5d380.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-543e05fb2ebd45.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   kadr:'./assets/kadr-d5d14b1df5d380.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-820019ff013f7c.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',
    aftertime:'./assets/aftertime-001b9f1267ac73.js'
  };
@@ -12362,7 +12364,7 @@ window.iskraStartLite = function(deferredPosters){
   for(const image of document.querySelectorAll('#firstSnow, #gallery .posters img'))image.loading='eager';
  }
  if (!window.canPlay3D()) {
-   const deferMenu=practiceLink||(dutyLink&&window.iskraSRE);
+   const deferMenu=practiceLink||poolLink||(dutyLink&&window.iskraSRE);
    if(!deferMenu)warmPosters();
    iskraHeadReady.then(()=>window.iskraStartLite(deferMenu ? warmPosters : null));
    return;
