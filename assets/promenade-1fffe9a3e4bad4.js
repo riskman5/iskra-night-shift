@@ -500,6 +500,12 @@ window.iskraPromenade=async function(opts){
     camera.aspect=w/h;
     camera.near=.035;camera.far=185;camera.zoom=1;
     camera.updateProjectionMatrix();
+    // The loop is idle while the call, panel or trip is paused.
+    if(ride?.trip)ride.trip.redraw();
+    else if(lift?.paused){
+      if(ride)drawCabin();
+      else {view(0);paint()}
+    }
   }
   function disposePlace(){
     if(!scene)return;
@@ -672,6 +678,9 @@ window.iskraPromenade=async function(opts){
     close();
     if(window.iskraLife.fullOffice)window.iskraLife.returnOffice(to);
     else window.iskraFloors.open({floor:to,entry:'arrival',skin:opts.skin,sound:opts.sound});
+  }
+  function drawCabin(){
+    drawRide({x:.13,z:.2,angle:PI,stride:0},time,floor,0,.94,0,floor);
   }
   function drawRide(actor,t,number,direction,open,progress,to){
     ride.pose(number,direction,open,progress,to);
@@ -954,12 +963,12 @@ window.iskraPromenade=async function(opts){
     if(mode==='end'||mode==='game')return;
     if(document.hidden){frame=requestAnimationFrame(loop);return}
     const dt=last?clamp((now-last)/1000,0,.065):0;last=now;
-    if(mode!=='menu')time+=dt;
     if(lift?.paused){frame=requestAnimationFrame(loop);return}
+    if(mode!=='menu')time+=dt;
     if(ride){
       if(ride.trip){
         if(ride.trip.tick(dt))arrive();
-      }else drawRide({x:.13,z:.2,angle:PI,stride:0},time,floor,0,.94,0,floor);
+      }else drawCabin();
       if(mode!=='end')frame=requestAnimationFrame(loop);
       return;
     }

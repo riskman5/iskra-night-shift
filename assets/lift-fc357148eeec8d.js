@@ -200,7 +200,7 @@ function parkingRide(view,from,to,skin,sound){
   const trip=journey(root,view,from,to,skin,()=>{},sound);
   ui.key=trip.key;
   dialog.showModal();dialog.focus({preventScroll:true});
-  return {tick:dt=>trip.tick(dt,true),dispose(){trip.dispose();ui.dispose()}};
+  return {tick:dt=>trip.tick(dt,true),redraw:trip.redraw,dispose(){trip.dispose();ui.dispose()}};
 }
 
 
@@ -239,6 +239,17 @@ function journey(root,view,from,to,skin,cancel,sound){
   hold(false);
   const clamp=(a,b,c)=>Math.min(c,Math.max(a,b));
   const ease=f=>f*f*(3-2*f);
+  // Resizing the WebGL drawing buffer erases the frozen frame. Rebuild
+  // only its projection, without advancing the clock, input or audio.
+  function draw(){
+    const progress=ease(clamp((time-closeTime)/duration,0,1));
+    const arriving=time>=arrival;
+    const door=ease(clamp(arriving?(time-arrival)/openTime:1-time/closeTime,0,1));
+    const number=Math.round(from+(to-from)*progress);
+    view.ride(actor,clock,number,arriving?0:direction,door,progress,to);
+    return number;
+  }
+  function redraw(){if(paused)draw()}
   function tick(dt,loaded){
     if(paused)return false;
     const now=performance.now(),elapsed=(now-stamp)/1000;
@@ -253,15 +264,9 @@ function journey(root,view,from,to,skin,cancel,sound){
     clock+=dt;time=skipped?arrival:time+elapsed;
     // At a slow connection stay here, in control, until the room is ready.
     if(!loaded)time=Math.min(arrival,time);
-    const progress=ease(clamp((time-closeTime)/duration,0,1));
     const arriving=time>=arrival;
     root.classList.toggle('waiting',arriving&&!loaded);
     if(loaded&&time>=arrival+openTime)return true;
-    const door=ease(clamp(arriving?(time-arrival)/openTime:1-time/closeTime,0,1));
-    const number=Math.round(from+(to-from)*progress);
-    const label=arriving?(loaded?'Этаж '+to:'Открываем этаж '+to+'…'):
-      (direction===1?'↑　':'↓　')+'Этаж '+number;
-    if(notice.textContent!==label)notice.textContent=label;
     const {x,y}=axis(),distance=dt*1.72;
     const nx=clamp(actor.x+x*distance,-1.16,1.16),nz=clamp(actor.z-y*distance,-1.10,1.14);
     const stride=distance?Math.hypot(nx-actor.x,nz-actor.z)/distance:0;
@@ -272,7 +277,10 @@ function journey(root,view,from,to,skin,cancel,sound){
       actor.angle+=Math.atan2(Math.sin(angle),Math.cos(angle))*(1-Math.exp(-dt*15));
     }
     actor.x=nx;actor.z=nz;
-    view.ride(actor,clock,number,arriving?0:direction,door,progress,to);
+    const number=draw();
+    const label=arriving?(loaded?'Этаж '+to:'Открываем этаж '+to+'…'):
+      (direction===1?'↑　':'↓　')+'Этаж '+number;
+    if(notice.textContent!==label)notice.textContent=label;
     return false;
   }
   function key(code){
@@ -285,7 +293,7 @@ function journey(root,view,from,to,skin,cancel,sound){
     controls(false);root.hidden=true;
     skip.onclick=pause.onclick=null;
   }
-  return {tick,key,dispose};
+  return {tick,key,redraw,dispose};
 }
 window.iskraLift={controls,axis,journey,deck,label,stops,panel,parkingRide};
 })();

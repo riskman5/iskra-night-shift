@@ -195,7 +195,10 @@ function prepare(n){
     :[files.view,files.cabin,...roomFiles(files,n)];
   Promise.all(sources.map(load)).catch(()=>{});
 }
-function roomFiles(files,n){
+function roomFiles(files,n,webgl=true){
+  // The stills use the same controller. Only the two playable cabinets
+  // also need scripts in that mode, including after loss of a 3D context.
+  if(!webgl)return n===3?[]:[files.arcades];
   return [files.crew,...(n===3?files.lunch:[files['level'+n],files.wing,files.vending,files.arcades])];
 }
 function open(opts={}){
@@ -261,6 +264,11 @@ function open(opts={}){
     finishMeal(){cash+=50;return true}
   };
   const project={design:'',tested:false,launched:false};
+  let probe=null;
+  function releaseProbe(){
+    probe?.getExtension('WEBGL_lose_context')?.loseContext();
+    probe=null;
+  }
   let view=null,dirty=true,frame=0,last=0,painted=0,closed=false,ready=false,nested=false;
   let floor=[4,5].includes(opts.floor)?opts.floor:3,here='',route=null,order=opts.order;
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
@@ -325,7 +333,7 @@ function open(opts={}){
     layout.removeEventListener('change',clearGesture);
     window.removeEventListener('resize',resize);
     canvas.removeEventListener('webglcontextlost',lostContext);
-    dlg.close();dlg.remove();view?.dispose();
+    dlg.close();dlg.remove();view?.dispose();releaseProbe();
     window.dispatchEvent(new Event('iskra:duelclose'));
     if(origin?.isConnected)origin.focus({preventScroll:true});
     opts.onClose?.();
@@ -429,7 +437,7 @@ function open(opts={}){
         panel=null;
         if(mission)return followIncident();
         if(to>=3&&to<=5)return travel(to);
-        if(to<0)prepare(to);
+        if(to<0&&view)prepare(to);
         travel(to,null,()=>{
           close();
           if(opts.onStop)opts.onStop(to);
@@ -713,6 +721,9 @@ function open(opts={}){
   function placeTray(){
     if(floor===3)view?.serve({mask:cart,tray,fork,placed:here==='table'&&!!paid});
   }
+  // Dish artwork is immutable. Keep up to four canvases for this visit
+  // instead of drawing the entire order again on each change or payment.
+  const plates=[];
   function updateTray(){
     el('Tray').hidden=floor!==3||!tray;
     const food=el('Plates');food.replaceChildren();
@@ -720,9 +731,12 @@ function open(opts={}){
     placeTray();refresh();
     if(!tray)return;
     for(const [i,d] of dishes.entries())if(cart&(1<<i)){
-      const pic=document.createElement('canvas');
-      pic.setAttribute('role','img');pic.setAttribute('aria-label',d.name);pic.title=d.name;
-      window.iskraInteriorKit.drawDish(pic,i);food.append(pic);
+      if(!plates[i]){
+        const pic=document.createElement('canvas');
+        pic.setAttribute('role','img');pic.setAttribute('aria-label',d.name);pic.title=d.name;
+        drawDish(pic,i);plates[i]=pic;
+      }
+      food.append(plates[i]);
     }
     el('Cost').textContent=cart?(paid?'Оплачено · ':'')+price(amount(cart)):fork?'Поднос и приборы':'Поднос';
   }
@@ -1003,7 +1017,7 @@ function open(opts={}){
       // passenger can walk, pause or leave without losing the order.
       if(!riding)showDestination(to);
       try{
-        await Promise.all(roomFiles(files,to).map(load));
+        await Promise.all(roomFiles(files,to,!!view).map(load));
         if(closed)return;
         if(view)await view.prepare(to);
       }catch{
@@ -1029,6 +1043,7 @@ function open(opts={}){
     if(view.horns?.phase)leaveHorns();
     const destination=route?goal:here;
     const renderer=view;
+    cancelAnimationFrame(frame);
     view=null;stop();displayMode();
     if(liftPhase==='calling')openDoors();
     else if(liftPhase==='entering')board();
@@ -1070,8 +1085,15 @@ function open(opts={}){
     if(!act.hidden)act.focus({preventScroll:true});else go.focus({preventScroll:true});
   }
   function resize(){
-    if(view)view.fit();
-    else if(ready)still(here);
+    if(view){
+      view.fit();
+      // Resizing clears the drawing buffer even while the simulation is paused.
+      if(ride)ride.trip.redraw();
+      else if(ready&&panel?.paused){
+        if(liftPhase==='inside'&&sceneFloor==='cabin')paintCabin(painted);
+        else view.render(p,reduced?0:painted/1000);
+      }
+    }else if(ready)still(here);
     refresh();
   }
   function down(e){
@@ -1219,6 +1241,9 @@ function open(opts={}){
     }else p.stride=stride;
     update();
   }
+  function paintCabin(now){
+    view.ride({x:.22,z:.25,angle:pi,stride:0,skin:p.skin},reduced?0:now/1000,floor,0,.94,0,floor);
+  }
   function tick(now){
     if(closed)return;
     frame=requestAnimationFrame(tick);
@@ -1231,7 +1256,7 @@ function open(opts={}){
     if(!ready)return;
     if(liftPhase==='inside'&&sceneFloor==='cabin'){
       if(dirty||(!reduced&&now-painted>85)){
-        view.ride({x:.22,z:.25,angle:pi,stride:0,skin:p.skin},reduced?0:now/1000,floor,0,.94,0,floor);
+        paintCabin(now);
         dirty=false;painted=now;
       }
       return;
@@ -1307,15 +1332,22 @@ function open(opts={}){
   window.dispatchEvent(new Event('iskra:duelopen'));
   // A map shortcut can start the ride before the heavier floor modules
   // arrive. Direct visits don't acquire a fictitious departure floor.
-  const rooms=Promise.all(roomFiles(files,floor).map(load));
-  const start=Promise.all([window.iskraInteriorKit?null:load(files.engine),load(files.view),
+  // Use the renderer's own canvas, before requesting the engine. Some browsers
+  // expose WebGL2RenderingContext even when getContext cannot allocate a buffer.
+  try{
+    if(window.WebGL2RenderingContext)probe=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
+  }catch{}
+  const rooms=Promise.all(roomFiles(files,floor,!!probe).map(load));
+  const start=probe&&Promise.all([window.iskraInteriorKit?null:load(files.engine),load(files.view),
     load(files.cabin).catch(()=>{})]).then(()=>{
     if(closed||failed)return;
     if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
     try{
-      if(window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'}))view=window.iskraFloorView(canvas,window.iskraInteriorKit,files,refresh);
-      if(view)canvas.addEventListener('webglcontextlost',lostContext,{once:true});
+      if(!probe.isContextLost())view=window.iskraFloorView(canvas,window.iskraInteriorKit,files,refresh);
     }catch{view=null}
+    if(!view){releaseProbe();return}
+    probe=null; // the renderer owns the context now
+    canvas.addEventListener('webglcontextlost',lostContext,{once:true});
     if(view&&window.iskraCabin&&!reduced&&originFloor&&originFloor!==floor)
       beginTrip(originFloor,floor,()=>enter(floor,opts.entry));
     frame=requestAnimationFrame(tick);
@@ -1328,7 +1360,7 @@ function open(opts={}){
     if(!ride)enter(floor,opts.entry);
   }).catch(err=>{
     if(closed)return;
-    failed=true;
+    failed=true;releaseProbe();
     if(ride){ride.trip.dispose();ride=null}
     console.error('Загрузка этажа',err);loading.hidden=true;
     say('Лифт','Не удалось загрузить этаж. Проверим соединение?',[
@@ -1410,5 +1442,382 @@ async function openSpecial(name,sound=true,skin=0,after){
   }
   return enter();
 }
-window.iskraFloors={open,prepare,activity,walls,load,special,get active(){return active}};
+// Shared with the campaign menu. The tray also works in browsers without WebGL.
+    function drawDish(i, e) {
+      i.width = i.height = 320;
+      let t = i.getContext("2d"),
+        { cos: l, sin: n, PI: r } = Math,
+        a = 2 * r;
+      t.lineCap = t.lineJoin = "round";
+      let s = 51467 + e,
+        c = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+      function o(M, k) {
+        return k.split(" ").forEach((A, p, se) => M.addColorStop(p / (se.length - 1), "#" + A)), M;
+      }
+      let f = (M, k, A, p, se) => o(t.createLinearGradient(M, k, A, p), se),
+        Z = (M, k, A, p) => o(t.createRadialGradient(M, k, 0, M, k, A), p);
+      function $(M, k, A = 1) {
+        M && ((t.fillStyle = M), t.fill()), k && ((t.lineWidth = A), (t.strokeStyle = k), t.stroke());
+      }
+      function m(M, k, A, p, se, C, oe) {
+        t.beginPath(), t.ellipse(M, k, A, p, 0, 0, a), $(se, C, oe);
+      }
+      function R(M, k, A, p = 1) {
+        let se = new Path2D(M);
+        k && ((t.fillStyle = k), t.fill(se)), A && ((t.lineWidth = p), (t.strokeStyle = A), t.stroke(se));
+      }
+      function j(M, k, A, p, se) {
+        t.save(), t.translate(M, k), t.rotate(A), t.scale(p, p), se(), t.restore();
+      }
+      function u(M, k, A, p) {
+        for (let se = 0; se < M; se++) {
+          let C = c() * a,
+            oe = Math.sqrt(c());
+          p(l(C) * oe * k, n(C) * oe * A, se);
+        }
+      }
+      function d(M, k, A, p, se, C, oe = "#fff3c75e", ce = "#59230746") {
+        u(se, A, p, (re, le) => {
+          (t.fillStyle = c() < 0.5 ? oe : ce), t.fillRect(M + re, k + le, C * c() + 0.4, C * c() + 0.4);
+        });
+      }
+      function I(M, k, A, p) {
+        t.save(), t.translate(M, k), t.scale(1, p / A), m(0, 0, A, A, Z(0, 0, A, "35151494 47170570 53280836 43230700")), t.restore();
+      }
+      function g(M) {
+        let k = M ? 135 : 165,
+          A = M ? 94 : 104;
+        I(169, 216, 151, 91),
+          I(161, 222, 122, 61),
+          M
+            ? (m(160, 239, 74, 31, f(84, 214, 227, 226, "b1a598 84776c bbb3ac")),
+              R("M22 137 Q37 261 160 264 Q283 261 298 137Z", f(28, 214, 294, 166, "eee3d0 fffdf2 dad2ca 938678 aca19a d9ceba")))
+            : m(160, k + 9, 138, A, f(22, 130, 294, 176, "f0e9dc e9dbc4 bca790 9e8977 d3c7b7")),
+          m(160, k, 139, A, f(59, 63, 251, 237, "fffef8 d8cbbc fffbf3"), "#fffbef", 2),
+          m(160, k, 132, A - 5, null, "#ae6d3666", 1),
+          m(160, k, M ? 123 : 114, M ? 81 : 84, f(90, 78, 218, 227, "998979 e7dcd2 fffef9"), "#fff8e4", 1);
+      }
+      function J(M, k, A, p, se = !1) {
+        j(M, k, A, p, () => {
+          R(
+            "M0 0 C-13 -5 -15 -23 0 -35 C13 -23 16 -9 0 0",
+            f(-11, -21, 11, -16, se ? "587324 23451a 547c19" : "adc837 669523 274914"),
+          ),
+            R("M0 1 Q-1 -11 0 -31 M0 -9 L-8 -18 M0 -15 L8 -23 M0 -19 L-6 -25", null, "#deea886b", 1.35),
+            R("M-7 -12 Q-11 -20 -2 -30", null, "#f6ffd258", 2);
+        });
+      }
+      function S(M, k, A) {
+        I(M, k - 5, 39 * A, 26 * A);
+        for (let p = 0; p < 5; p++) J(M, k, p * 1.26 - 0.6, (0.7 + 0.4 * c()) * A, p === 3);
+      }
+      function Q(M, k, A) {
+        j(M, k, c() * a, A, () => {
+          m(1, 2, 21, 18, "#49170067"),
+            m(0, 0, 20, 17, Z(-7, -7, 28, "ff9f3c f54019 e4220e 870d05")),
+            m(-1, -2, 16, 13, "#ef4522", "#ff9163", 1.6);
+          for (let p = 0; p < 3; p++)
+            j(-1, -2, (p * a) / 3, 1, () => {
+              m(0, -7, 7, 4, "#ad190a");
+              for (let se = -1; se <= 1; se++) m(se * 4, -7 + c() * 3, 1.5, 1.1, "#ffd67b");
+              R("M0 0L4 -3L2 0L5 5Z", "#ffb765");
+            });
+          m(-10, -11, 5, 2, "#fff7cead");
+        });
+      }
+      function D() {
+        g(!0),
+          m(160, 145, 117, 71, f(95, 90, 205, 209, "dc6007 ffa20c f58200 e87008"), "#ffc65b", 2),
+          m(160, 145, 112, 68, null, "#85340e52", 2),
+          d(159, 145, 110, 66, 1320, 1, "#fff09e61", "#bd490b5d"),
+          t.save(),
+          t.translate(160, 143),
+          t.scale(1, 0.66);
+        for (let M = 0; M < 220; M++) {
+          let k = M * 0.071,
+            A = 6 + k * 4.9;
+          m(l(k) * A, n(k) * A, 1.7 + n(k) * 1.2, 2.9 + l(k * 0.65) * 1.55, "#fff6cd");
+        }
+        u(30, 98, 94, (M, k) => m(M, k, 1 + c() * 2, 1 + c() * 2, "#ffeab3c3")), t.restore();
+        for (let M = 0; M < 14; M++)
+          j(105 + M * 7 + c() * 24, 180 - M * 4.8 + c() * 14, c() * r, 0.55 + 0.45 * c(), () => {
+            m(0, 0, 9, 3.6, "#804c0f8a"), m(0, -1, 8, 3, f(0, -4, 0, 2, "cad36a 66822f 334315")), m(0, -2, 6, 0.6, "#f0dd8e9c");
+          });
+        d(147, 148, 58, 36, 76, 1.9, "#8e2508a8", "#482705e7"), S(150, 134, 0.94);
+      }
+      function N() {
+        g(!1),
+          I(166, 167, 128, 94),
+          j(156, 149, -0.2, 1, () => {
+            m(0, 0, 106, 75, f(0, -70, 0, 74, "dd5e12 f98713 892606"));
+            for (let M = 0; M < 62; M++) {
+              let k = M * 2.4 + c() * 0.45,
+                A = (1 - M / 77) * 57;
+              j(l(k) * A, n(k) * A * 0.83, (c() - 0.5) * 1.65, 0.66 + 0.35 * c(), () => {
+                t.beginPath(),
+                  t.ellipse(0, 0, 39 + 19 * c(), 22 + 15 * c(), 0, c() * r, r * (1.4 + c() * 0.6)),
+                  $(null, "#71300ec9", 10),
+                  $(null, f(-15, -32, 2, 32, M % 3 ? "ffc63c ffda6a f7a721 d35409" : "ff9c15 ff7e0b ba2707"), 7),
+                  $(null, "#fff5b392", 1.6);
+              });
+            }
+          });
+        for (let [M, k] of [
+          [83, 152],
+          [130, 97],
+          [185, 192],
+          [225, 112],
+          [113, 215],
+          [249, 166],
+        ])
+          Q(M, k, 1.06);
+        J(120, 178, -1.5, 0.85),
+          J(192, 145, 1.4, 1.15),
+          S(155, 132, 1.23),
+          d(160, 150, 107, 77, 100, 1.6, "#fffaf3", "#45710b"),
+          u(39, 100, 71, (M, k) => j(160 + M, 153 + k, c() * r, 1, () => m(0, 0, 3 + c() * 5, 1.2, "#ffefbd")));
+      }
+      function v(M, k, A) {
+        j(M, k, A, 1, () => {
+          I(6, 19, 69, 54);
+          for (let p = 19; p >= 0; p -= 3) m(0, p, 50, 37, f(-51, 1, 52, 8, "b45c12 efb353 ffda81 db8632 98440d"));
+          m(0, 0, 50, 36, Z(-7, -7, 57, "ffde8a f6ad3c d87918 ffdb87")),
+            u(100, 41, 29, (p, se) => m(p, se, c() * 7, c() * 4, "#af440d55")),
+            d(0, 0, 47, 34, 560, 1.8, "#fffdf7b8", "#bb5f1b75"),
+            d(0, 0, 45, 33, 160, 2, "#fffdf6", "#fffce6c9");
+        });
+      }
+      function H() {
+        g(!1),
+          m(159, 164, 112, 77, Z(143, 125, 120, "ac0830 980326 e32736")),
+          v(114, 123, 0.12),
+          v(207, 131, -0.18),
+          v(153, 185, -0.1),
+          R(
+            "M118 182 Q112 163 139 156 C160 147 174 156 176 139 C205 163 210 185 188 194 Q151 224 118 182",
+            f(130, 157, 182, 193, "fffdf2 fffdf9 f1d9be"),
+          );
+        for (let [M, k] of [
+          [89, 170],
+          [115, 187],
+          [174, 144],
+          [152, 152],
+          [229, 187],
+          [201, 222],
+          [71, 152],
+          [213, 211],
+        ])
+          I(M + 2, k + 5, 20, 16),
+            m(M, k, 11, 10.5, Z(M - 4, k - 6, 17, "a5a6d5 5a6097 27244d 111123")),
+            m(M + 2, k - 5, 4, 3, "#181531", "#a8afd4a1", 1.4);
+        for (let [M, k] of [
+          [175, 169],
+          [206, 195],
+          [87, 193],
+        ])
+          j(M, k, -1 + c() * 2, 1, () => {
+            R("M0 22 Q-36 -5 -12 -16 C27 -30 23 13 0 22", Z(-8, -8, 32, "ff9785 fa2825 d30725 850728"));
+            for (let A = 0; A < 5; A++)
+              for (let p = 0; p < 5 - A / 2; p++) m(-11 + p * 5 + A * 1.1, -11 + A * 6 + c() * 2, 0.95, 1.7, "#ffdc85");
+          });
+        S(137, 156, 0.81);
+      }
+      function q() {
+        g(!0), m(160, 145, 115, 69, "#47501b");
+        let M = [
+          [88, 101],
+          [134, 153],
+          [205, 166],
+          [177, 88],
+          [251, 124],
+          [78, 151],
+          [134, 198],
+        ];
+        for (let k = 0; k < 90; k++) {
+          let A = k * 2.4,
+            p = 91 * (1 - k / 105);
+          J(160 + l(A) * p, 133 + n(A) * p * 0.71, A + 1 + c(), 1 + c() * 0.56, k % 4 === 0);
+        }
+        M.forEach(([k, A]) => Q(k, A, 1)),
+          u(12, 104, 63, (k, A) => {
+            (k += 160), (A += 137), m(k, A, 10, 9, Z(k - 4, A - 5, 13, "a48b6d 51372b 120d0b")), m(k + 3, A - 3, 4, 3, "#110b05");
+          });
+        for (let [k, A] of [
+          [112, 126],
+          [190, 121],
+          [148, 94],
+          [168, 180],
+          [236, 153],
+          [97, 173],
+        ])
+          j(k, A, c() - 0.5, 0.9, () => {
+            I(3, 6, 28, 20),
+              R("M-17 -5 L17 -7 L17 11 L-6 20 L-17 12Z", "#e3cfac"),
+              R("M-6 2 L17 -7 L17 11 L-6 20Z", "#bfae8d"),
+              R("M-17 -5 L6 -14 L17 -7 L-6 3Z", "#fffef5"),
+              d(0, -5, 12, 6, 26, 1.2, "#aa9b7f", "#f3edd6");
+          });
+        S(146, 131, 0.88), d(161, 142, 91, 57, 71, 1.9, "#fff4bd", "#403428");
+      }
+      function h() {
+        I(166, 242, 138, 53);
+        let M = "M242 119 C316 72 320 204 235 212";
+        R(M, null, "#817163aa", 21),
+          R(M, null, "#bdb4a664", 14),
+          R(M, null, "#fffaf3", 5),
+          m(146, 232, 84, 40, f(61, 207, 221, 231, "ffffffba e6dcd29e a7a29dab ffffffa8")),
+          R(
+            "M40 110 L62 235 C75 282 221 276 229 235 L252 110Z",
+            f(43, 144, 245, 146, "b9a691fb e9d6b4a1 ffb7199c d48e438e 84705f96"),
+            "#b5a796aa",
+            2,
+          ),
+          R("M49 128 L69 231 C79 270 216 268 224 229 L243 128Z", f(53, 133, 240, 198, "d95f08 ff9f05 ffbe13 f98c04 bc3a02")),
+          m(146, 127, 97, 44, Z(119, 110, 115, "ffdb7a ffa40b e45408"), "#ffeb97", 3);
+        for (let k = 0; k < 46; k++) {
+          let A = c() * a,
+            p = c() * 87,
+            se = 146 + p * l(A),
+            C = 127 + p * n(A) * 0.47;
+          m(se, C, 8, 6, Z(se - 3, C - 3, 10, "ffce64 ff8121 f14400 a83407")), m(se - 3, C - 3, 2, 1, "#fff5b3");
+        }
+        j(173, 111, 0.26, 1, () => {
+          t.scale(1, 0.62), m(0, 0, 48, 48, "#fff0b0", "#ff9411", 6);
+          for (let k = 0; k < 10; k++)
+            t.beginPath(), t.arc(0, 0, 40, (k * a) / 10 + 0.04, ((k + 1) * a) / 10), t.lineTo(0, 0), $(k % 2 ? "#ff9412" : "#ffb112");
+          d(0, 0, 38, 39, 204, 1.9, "#fff6b3aa", "#ff773b94");
+        }),
+          j(145, 150, -0.69, 1, () => {
+            R("M0 6L0 -109", null, "#566212", 3);
+            for (let k = 0; k < 16; k++)
+              for (let A of [-1, 1])
+                j(0, -k * 6, (0.3 + c() * 0.53) * A, 0.51 + 0.43 * c(), () =>
+                  m(0, -15, 2, 17, k % 3 ? "#737a24" : "#35461b", "#a6a860", 0.6),
+                );
+          }),
+          d(146, 206, 72, 40, 388, 2.4, "#ffeb6596", "#cd5a0277"),
+          m(146, 110, 105, 54, null, "#a89d868c", 6),
+          m(146, 109, 105, 55, null, "#fffefbdc", 4),
+          R("M57 147 L72 224 Q73 230 85 236 L75 155Z", "#fff8cbaa"),
+          R("M97 169 L104 235 M211 167 L202 230", null, "#fff7b77e", 3),
+          R("M238 157 L226 223 M78 251 Q139 280 214 251", null, "#fffdf7eb", 4);
+      }
+      function F(M) {
+        I(164, 229, 157, 77),
+          m(150, 206, 130, 77, f(45, 177, 219, 278, "fffbed e6dace bca693")),
+          m(150, 200, 132, 76, f(54, 157, 237, 235, "ebe5d9 fffffc e8d8c4 feeeda"), "#fffaf3", 2),
+          I(153, 208, 114, 64);
+        let k = "M226 112 C317 76 306 207 224 206";
+        R(k, null, "#a38975", 24),
+          R(k, null, f(266, 110, 253, 211, "fffeed f7e4ca b09981 e5d9c9"), 20),
+          R("M248 109 C283 102 292 130 279 156", null, "#ffffffcf", 4),
+          m(143, 216, 71, 30, "#b59d85"),
+          R(
+            "M38 118 C39 192 61 244 143 244 C219 244 244 200 248 117Z",
+            f(47, 190, 246, 170, "f1eadc ffffff e7dbcf bcaa97 998473 ccc0b2"),
+          ),
+          R("M62 163 Q68 206 105 223 Q80 197 82 171Z", "#ffffff76"),
+          m(143, 116, 105, 64, f(71, 58, 157, 177, "fffff9 f2e4d0 ffffff")),
+          m(143, 115, 96, 56, f(103, 66, 208, 154, "957962 dac8aa fff9f1")),
+          m(143, 123, 92, 50, M ? Z(119, 99, 121, "ab5d35 742e14 431c0e") : Z(119, 104, 117, "dda061 c58042 a14a16"), "#e8ac62", 3),
+          d(143, 123, 89, 48, 600, 1.5, "#fffbea5a", "#7034116c");
+        for (let A = 0; A < 180; A++) {
+          let p = a * c(),
+            se = 0.9 + c() * 0.09;
+          m(143 + 92 * se * l(p), 123 + 50 * se * n(p), 1.9 * c(), 1.4 * c(), c() > 0.4 ? "#fff1cdb0" : "#3917065c");
+        }
+        if (!M)
+          j(142, 123, -0.14, 1, () => {
+            for (let A of [-1, 1])
+              for (let p = 0; p < 6; p++)
+                j(0, 37 - p * 6.9, 0, 1, () => {
+                  t.scale(A * (1 - p * 0.084), 1 - p * 0.072),
+                    R("M2 0 C15 -15 62 -11 54 -41 C74 -11 28 -14 2 0", "#fff6d9"),
+                    R("M6 -7 Q38 -22 47 -27 Q36 -17 6 -7", "#fff5dcba");
+                });
+            R("M0 40 Q-1 10 -15 -7 C-36 -29 -9 -40 0 -23 C11 -41 32 -26 16 -8 Q4 2 0 40", "#fff7db");
+          });
+        else {
+          for (let [A, p] of [
+            [113, 104],
+            [140, 110],
+            [169, 94],
+            [185, 118],
+            [101, 132],
+            [131, 141],
+            [163, 132],
+            [153, 104],
+          ])
+            j(A, p, c() * 1.7 - 0.85, 0.7 + c() * 0.43, () => {
+              I(1, 7, 25, 20),
+                t.beginPath(),
+                t.roundRect(-16, -12, 32, 27, 8),
+                $(f(-15, -4, 15, 10, "fff8e7 f6ebd7 dfae88")),
+                m(0, -8, 15, 7, "#fffcf0");
+            });
+          d(138, 118, 54, 31, 65, 2, "#80411388", "#bd61168a");
+        }
+        for (let A = 0; A < 2; A++)
+          j(125 + A * 37, 87, 0, 1, () =>
+            R("M0 0 C34 -34 -26 -45 5 -78 C-9 -46 47 -39 0 0", f(0, 0, 0, -78, "fffdeb1c fffbeba3 ffffff00")),
+          );
+      }
+      function _() {
+        I(166, 206, 149, 74),
+          I(152, 154, 128, 65),
+          j(159, 142, -0.18, 1, () => {
+            R(
+              "M-96 98 C-148 32 -124 -73 -4 -80 C99 -79 156 19 102 98 C80 100 75 35 31 34 Q0 28 -28 32 C-83 37 -69 99 -96 98Z",
+              f(0, -80, 0, 111, "fcb644 c65812 a74303 da771a 903105"),
+            );
+            for (let k of [-1, 1]) {
+              t.save(), t.scale(k, 1);
+              for (let A = 0; A < 7; A++) {
+                let p = 1.42 - A * 0.217,
+                  se = 102 * n(p),
+                  C = 84 - 99 * l(p),
+                  oe = 17 + A * 3,
+                  ce = 33 + A * 5;
+                j(se, C, 1.37 - A * 0.19, 1, () => {
+                  t.scale(oe / 31, ce / 63);
+                  let re = "M-35 -43 Q-26 -78 15 -67 Q51 -60 43 -14 Q39 35 0 62 Q-10 66 -33 40 Q-16 -7 -35 -43Z";
+                  R(re, f(14, -58, -12, 58, "ffb640 fadd78 f8981f d46212 a53708 782201"), "#bb5009", 1.7),
+                    t.save(),
+                    t.clip(new Path2D(re));
+                  for (let le = 0; le < 23; le++) {
+                    let $e = -46 + le * 4 + c() * 2;
+                    t.beginPath(),
+                      t.moveTo($e, -70),
+                      t.bezierCurveTo($e + 30, -52, $e + 15, 32, $e - 16, 61),
+                      $(null, le % 3 ? "#fff5a953" : "#88220374", 0.9 + c() * 2.8);
+                  }
+                  d(1, -5, 60, 85, 500, 2.3, "#fff6d352", "#761c0556"),
+                    R("M-16 -42 Q6 -53 22 -37 Q0 -45 -16 -42", "#fff9cb8c"),
+                    t.restore(),
+                    R("M14 -67 Q51 -60 43 -14 Q39 35 0 62", null, "#ffe59c", 2.7);
+                });
+              }
+              t.restore();
+            }
+            j(-1, -5, -0.025, 1, () => {
+              let k = "M-51 -65 Q-14 -97 51 -70 Q43 -6 9 41 Q0 59 -12 44 Q-45 10 -51 -65";
+              R(k, f(-10, -73, 1, 51, "ffa121 ffb847 d55409 d56b17 742201"), "#9b370e", 2), t.save(), t.clip(new Path2D(k));
+              for (let A = 0; A < 39; A++) {
+                let p = A * 3.55 - 75;
+                t.beginPath(),
+                  t.moveTo(-53, p + 10),
+                  t.quadraticCurveTo(-16, p - 16, 48, p + 7),
+                  $(null, A % 3 === 0 ? "#8c2d0756" : "#ffdd9163", 1 + c() * 2);
+              }
+              d(0, -15, 66, 90, 890, 2.4), t.restore(), R("M-51 -65 Q-45 10 -12 44 M9 41 Q43 -6 51 -70", null, "#ffe591", 3);
+            });
+          });
+        for (let M = 0; M < 42; M++) {
+          let k = c() * r;
+          j(168 + 104 * l(k), 207 + 54 * n(k), c() * r, c(), () => m(0, 0, 6, 3, "#e19a38", "#9e5c19", 1.6));
+        }
+      }
+      [D, N, H, q, () => F(!1), () => F(!0), h, _][e]();
+    }
+window.iskraFloors={open,prepare,activity,walls,load,special,drawDish,get active(){return active}};
 })();
