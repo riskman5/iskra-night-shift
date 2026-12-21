@@ -28,9 +28,17 @@
   padding:max(4vh,env(safe-area-inset-top)) max(6vw,env(safe-area-inset-right)) max(4vh,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));
 }
 #fairArcade section{align-self:end}
-#fairArcade small{font-weight:620;font-size:.73em;letter-spacing:.16em;color:var(--glow);text-transform:uppercase}
+#fairArcade small{font-weight:620;font-size:.73em;letter-spacing:.1em;color:var(--glow);text-transform:uppercase}
 #fairArcade h2{margin:.48em 0 .36em;font:510 clamp(36px,4.4vw,70px)/1.02 Onest,sans-serif;letter-spacing:-.043em}
 #fairArcade p{font:inherit;margin:0 0 1.15em;color:#e3e5f3;max-width:36ch}
+#faMeter:not([hidden]){
+  display:grid;grid-template-columns:repeat(16,1fr);gap:3px;
+  max-width:32ch;margin-bottom:.6em;
+}
+#faMeter i{height:5px;border-radius:1px;background:#d3dfff38}
+#faMeter i:nth-child(12){box-shadow:0 3px var(--glow)}
+#faMeter i.hit{background:var(--pulse);box-shadow:0 0 9px #65ffe444}
+#faMeter i.miss{background:#ff8992}
 #faStatus{display:block;color:var(--glow);font-size:.96em;font-weight:625;font-variant-numeric:tabular-nums}
 #fairArcade button{
   margin:0;padding:0 .24em;min-height:44px;
@@ -46,7 +54,7 @@
   width:44px;min-height:44px;
   padding:0;font:340 32px/1 Onest,sans-serif;
 }
-#faActions{grid-column:1;align-self:start;display:flex;gap:.45em 1.35em;flex-wrap:wrap}
+#faActions{grid-column:1;align-self:start;display:flex;gap:.25em 1em;flex-wrap:wrap}
 #faActions:empty{display:none}
 #fairArcade #faActions button:first-child{color:var(--glow);font-size:1.14em}
 #fairArcade #faActions button:before{
@@ -99,6 +107,10 @@
   background:var(--glow);color:#281845;text-shadow:none;
   box-shadow:0 0 28px #bb7bff77;
 }
+#fairArcade .faSplit button.faSuggested{
+  color:#fff1b3;background:#ffdd5721;
+  box-shadow:inset 0 0 0 2px var(--glow),0 0 18px #b68bff46;
+}
 #faBoard.faPulse{
   grid-template-columns:repeat(3,minmax(0,1fr));
   height:min(64vh,560px);
@@ -110,13 +122,15 @@
   background:linear-gradient(180deg,transparent 0%,#6bd4ff1c 66%,#9fbcff0f);
   border-bottom:1px solid #b1dbec5e;
   color:#eceef8;
-  touch-action:manipulation;
+  touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  overflow:hidden;
 }
 #fairArcade .faPulse button:before{
   content:"";width:1px;height:78%;position:absolute;
   top:0;left:50%;background:linear-gradient(transparent,#b7ebffaa);
 }
-#fairArcade .faPulse button b,#fairArcade .faPulse button i{
+#fairArcade .faPulse button b,#fairArcade .faPulse button i:before{
   box-sizing:border-box;
   position:absolute;top:78%;left:50%;transform:translate(-50%,-50%);
   display:grid;place-items:center;
@@ -129,7 +143,10 @@
   box-shadow:0 0 0 6px #cdeeff16;
 }
 #fairArcade .faPulse button i{
-  top:5%;width:min(35%,5vh,40px);border:0;
+  position:absolute;inset:0;pointer-events:none;
+}
+#fairArcade .faPulse button i:before{
+  content:"";top:0;width:min(35%,5vh,40px);border:0;
   background:var(--glow);
   box-shadow:0 0 22px #ffdb8188;
 }
@@ -146,8 +163,16 @@
   background:var(--glow);text-shadow:none;border-color:#ffc400;
   box-shadow:0 0 0 7px #ffdd4544,0 0 32px #ffb82c88;
 }
-#fairArcade .faPulse.faDone button b{background:#0e433d;border-color:var(--pulse);color:var(--pulse)}
-@media(orientation:portrait),(max-width:560px){
+#fairArcade .faPulse.faDone button b{top:50%;color:#aac2cd}
+#fairArcade .faPulse.faDone button span{bottom:18%;color:#c6d6df}
+#fairArcade .faPulse.faDone button:before{display:none}
+#fairArcade .faPulse.faDone .faStar b{
+  color:var(--glow);border-color:currentColor;background:#2c2930;
+  box-shadow:0 0 0 6px #ffcf5a20,0 0 30px #ffb82c4d;
+}
+#fairArcade .faPulse.faDone .faStar span{color:var(--glow)}
+#fairArcade #faActions button:disabled{opacity:.52}
+@media(orientation:portrait){
   #fairArcade .faWrap{
     grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;
     gap:clamp(16px,4vh,32px);max-width:660px;
@@ -169,10 +194,32 @@
   #fairArcade p{font-size:15px;margin-bottom:.6em}
   #faBoard.faPulse{height:min(70dvh,290px)}
 }
-@media(max-height:570px) and (orientation:portrait){
+@media(max-height:650px) and (orientation:portrait){
   #fairArcade .faWrap{gap:10px;padding-block:max(17px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-bottom))}
   #fairArcade h2{font-size:30px}
   #faBoard.faPulse{height:42dvh}
+}
+@media(orientation:landscape) and (max-width:760px){
+  #fairArcade .faWrap{
+    grid-template-columns:minmax(0,.93fr) minmax(0,1.07fr);
+    gap:6px 3.2vw;
+    padding:max(2vh,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(2vh,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+  }
+  #fairArcade h2{font-size:clamp(23px,5vw,32px);margin:.29em 0}
+  #fairArcade p,#faStatus{font-size:14px}
+  #fairArcade p{margin-bottom:.55em}
+  #fairArcade small{font-size:10px;letter-spacing:.04em}
+  #faBoard{gap:6px}
+  #faActions{gap:0 .4em;font-size:13px}
+  #faBoard.faSplit b{font-size:1.04em}
+  #faBoard.faSplit>div{padding:.35em .2em;gap:.22em}
+  #faBoard.faSplit>div:before{font-size:.64em;top:.94em}
+  #fairArcade .faSplit button{min-height:44px;font-size:clamp(12px,2.4vw,15px)}
+}
+@media(max-width:390px){
+  #faActions{font-size:15px;column-gap:.7em}
+  #fairArcade small{font-size:10.5px}
+  #faStatus{font-size:.88em}
 }
 @media(pointer:coarse){
   #fairArcade .faSplit button:before{display:none}

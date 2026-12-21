@@ -623,6 +623,9 @@ function open(opts={}){
       return;
     }
     if(k==='anton'){
+      if(shift.done)return talk(anton,'Чек № 18 на 260 ₽ у меня! Два капучино отдал, списание одно. Успели, пока пенка не осела.',[
+        ['В Дринкит',()=>travel(3,'drinkit')],...more()
+      ]);
       if(shift.pos)return talk(anton,'Заказ № 18 оплачен. Кофе уже готов, а подтверждение для кассы где-то задержалось.',more());
       const tap=(steady=false)=>{
         let aligned=steady||reduced;
@@ -814,9 +817,9 @@ function open(opts={}){
     if(k==='splitGame'||k==='pulseGame'){
       stop();nested=true;
       window.iskraArcades.open(floor,()=>{
-        nested=false;last=performance.now();resume();
+        view?.refreshCabinet();nested=false;last=performance.now();resume();
         act.focus({preventScroll:true});
-      });
+      },sound);
       return;
     }
     if(floor===5)return payStory(k);
@@ -845,7 +848,7 @@ function open(opts={}){
     if(k==='pulseGame')return ['Играть в «Пульс касс»',payGoal()];
     if(floor===5){
       const label={lift5:'Вызвать лифт',rita:shift.web?'Сверить заказ':'Проверить оплату',
-        anton:shift.pos?'Найти чек':'Испытать терминал',vera:shift.done?'Поговорить с Верой':'Проверить платежи',
+        anton:shift.done?'Поговорить с Антоном':shift.pos?'Найти чек':'Испытать терминал',vera:shift.done?'Поговорить с Верой':'Проверить платежи',
         museum:'Осмотреть витрину'};
       const next=payGoal();
       return [label[k],k!==next?next:{rita:'anton',anton:'vera',vera:shift.done?'lift5':'museum'}[k]];

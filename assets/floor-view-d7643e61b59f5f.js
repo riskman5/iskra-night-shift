@@ -16,7 +16,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   function layer(){
   const camera=new T.PerspectiveCamera(64,1,.035,180);
   let dispenser,doorPose,district,horns,booth;
-  let board, meal, kiosks, cabin, cup;
+  let board, meal, kiosks, cabin, cup, marquee;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
   let current=null,building=null,promise=null,needShadow=true;
   // Orbit the same rig as the main office. A shorter horizontal boom rises
@@ -142,7 +142,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   }
   function release(){
     version++;
-    dispenser?.dispose();dispenser=doorPose=district=horns=booth=null;
+    dispenser?.dispose();dispenser=doorPose=district=horns=booth=marquee=null;
     if(!scene)return;
     // Rig materials are shared with the main campaign renderer.
     scene.remove(hero);
@@ -515,7 +515,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       }
       landing();
       if(floor===4||floor===5){
-        window.iskraArcades.cabinet(a,floor);yield;
+        marquee=window.iskraArcades.cabinet(a,floor);yield;
         passage();yield;
         booth=window.iskraWing(a,floor);yield;
       }
@@ -664,7 +664,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     try{return canvas.toDataURL('image/jpeg',.9)}
     finally{renderer.setPixelRatio(prev);fit();render(p,0)}
   }
-  return {make,fit,prepare,render,ride,dispose,photo,get horns(){return horns},get booth(){return booth},doors:t=>doorPose?.(t),
+  return {make,fit,prepare,render,ride,dispose,photo,refreshCabinet:()=>marquee?.(),get horns(){return horns},get booth(){return booth},doors:t=>doorPose?.(t),
     vend:opts=>dispenser.open({...opts,renderer}),get colleague(){return colleague},payments:state=>kiosks?.(state),serve:state=>meal?.serve(state),design:(...v)=>board?.(...v)};
   }
   const layerAt=floor=>floor==='cabin'?lift:room;
@@ -674,7 +674,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     fit:()=>active.fit(),render:room.render,ride:lift.ride,photo:room.photo,
     doors:value=>active.doors(value),
     get horns(){return active.horns},get booth(){return active.booth},get colleague(){return active.colleague},
-    vend:room.vend,payments:room.payments,serve:room.serve,design:room.design,
+    vend:room.vend,refreshCabinet:room.refreshCabinet,payments:room.payments,serve:room.serve,design:room.design,
     dispose(lost=false){
       lift.dispose();room.dispose();
       renderer.dispose();
