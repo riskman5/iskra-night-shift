@@ -4,6 +4,7 @@
 <script>
 window.iskraDutyPortrait="./assets/masha-duty-0cfb2962b88c08.webp";
 const dutyLink=location.hash==='#sre'||location.hash==='#incident';
+const smashLink=location.hash==='#smash';
 if(dutyLink){
   const portrait=document.createElement('link');
   portrait.rel='preload';portrait.as='image';portrait.fetchPriority='high';
@@ -6091,7 +6092,7 @@ body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.bran
 }
 #homeLibrary section button span{display:inline}
 #homeLibrary section button svg{display:block;color:#ffdf8d;width:1.25em;height:1.25em}
-#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart,#driftStart,#gardenStart,#curlingStart,#incidentStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#homeLibrary :is(#cinemaBtn,#snowplay,#mirrorStart,#dutyStart,#driftStart,#gardenStart,#curlingStart,#smashStart,#incidentStart) svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 #homeLibrary #snowplay svg{stroke-width:1.4}
 #liteLibrary section button:before{content:"";display:block;width:6px;height:6px;border:solid #ffe39d;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:3px}
 #homeLibrary section button:is(:hover,:focus-visible),#liteLibrary section button:is(:hover,:focus-visible){color:#ffe086}
@@ -6458,7 +6459,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-6a2dd80f5754f0.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-9f2796cc3f30f6.js';
  document.head.append(startLink);
 }
 
@@ -6513,6 +6514,7 @@ if(window.canPlay3D()){
     <button id="race"><svg><use href="#ram"/></svg>Турбо</button>
     <button id="driftStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11q9-4 18 0M12 14v7M4 13l6 1m4 0 6-1"/></svg>Дрифт с Никитой</button>
     <button id="gardenStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22l6-6C3 9 10 2 15 2c9 0 9 12 0 15q-4 1-7-1M12 7l5 5M10 11l3 3m2-9 4 4"/><circle cx="18" cy="20" r="2"/></svg>Падел в зимнем саду</button>
+    <button id="smashStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a8.5 8.5 0 1 1 9 9c-2 0-3-1-5 1l-2 2-4-4 2-2c2-2 0-4 0-6ZM6 12l6 6"/><circle cx="4" cy="4" r="2.3"/></svg>Матчбол с Павлом</button>
     <button id="curlingStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8c0-3 3-4 5-4h5v2h-4v4M2 14q0-4 5-4h10q5 0 5 4v2q0 4-5 4H7q-5 0-5-4zM2 15h20"/></svg>Кёрлинг с Павлом</button>
    </section>
    <section><h3>В офисе</h3>
@@ -6848,7 +6850,7 @@ window.iskraMenu = function(library){
 <div id="medalToast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <img src="./assets/cover-4c1befc3389863.jpg" id="firstSnow" alt="" hidden loading="lazy" fetchpriority="low">
 <script>
-if(!dutyLink&&!window.canPlay3D()){
+if(!dutyLink&&!smashLink&&!window.canPlay3D()){
  const poster=document.getElementById('firstSnow');
  poster.fetchPriority='high';
  poster.loading='eager';
@@ -8614,7 +8616,7 @@ window.iskraClub = (() => {
       vN = ["Забей 6 шаров за 12 ударов", "Первым набери 5 очков", "Первым забей 3 шайбы", "Первым забей 3 гола"],
       OU = [
         "Наведи кий на цветной шар. Белый круг показывает место столкновения, жёлтый пунктир — куда пойдёт цветной шар. Удерживай кнопку для сильного удара. В следующей партии раскладка изменится. Белый шар в лузе стоит ещё одного удара.",
-        "Твоя ракетка жёлтая. Подведи её под мяч после отскока. Ракетка отбивает сама, а нажатие перед встречей усиливает удар. Кольцо отмечает отскок. После удара возвращайся к центру.",
+        "Веди жёлтую ракетку к кольцу отскока. Она бьёт сама. Для смэша нажми перед ударом.",
         "Води жёлтой битой по своей половине поля. Встречай шайбу под углом и пользуйся бортами. Рывок помогает бить в свободный угол. После первого розыгрыша подача идёт сбоку. Прикрывай ворота от ударов через борт.",
         "Ты играешь за жёлтых. Сдвигай сразу все свои ряды поперёк стола. Бей, когда мяч рядом с фигуркой. Удар краем ноги меняет угол. При обороне следи за дальним рядом и двигай вратаря.",
       ],
@@ -8682,7 +8684,14 @@ window.iskraClub = (() => {
      const end=()=>c.restore();
      function poly(points,col){c.beginPath();for(const [x,y] of points)c.lineTo(x,y);c.closePath();c.fillStyle=col;c.fill()}
      let backdrop,lastAim=0;
-    function path(s,f,stroke,w=1){let p=new Path2D(s);if(f){c.fillStyle=f;c.fill(p)}if(stroke){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(p)}}
+    // The character outlines are constant. Animate their transforms, not the SVG parser.
+    const shapes=new Map();
+    function path(s,f,stroke,w=1){
+      let p=shapes.get(s);
+      if(!p){p=new Path2D(s);shapes.set(s,p)}
+      if(f){c.fillStyle=f;c.fill(p)}
+      if(stroke){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(p)}
+    }
     function line(x,y,r,b,col,t=1){c.beginPath();c.moveTo(x,y);c.lineTo(r,b);c.strokeStyle=col;c.lineWidth=t;c.stroke()}
     function oval(x,y,w,h,f,r=0){c.beginPath();c.ellipse(x,y,w,h,r,0,tau);c.fillStyle=f;c.fill()}
     function gradient(x,y,X,Y,...pal){let g=c.createLinearGradient(x,y,X,Y);pal.forEach((v,i)=>g.addColorStop(i/(pal.length-1),v));return g}
@@ -9443,7 +9452,8 @@ window.iskraClub = (() => {
         if (m !== 1) De(win ? "hit" : "move");
       }
       cue.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || !event.isPrimary) return;
+        // One thumb can still be steering the paddle when the cue appears.
+        if (event.button !== 0 || (!event.isPrimary && event.pointerType !== "touch")) return;
         event.preventDefault();
         strike(true);
       });
@@ -9695,7 +9705,10 @@ window.iskraClub = (() => {
         if (decider) {
           l("cgLabel").textContent = "Теннис с Павлом";
           l("cgRecord").textContent = Te ? "Тренировка · 1 — 1" : "";
-          if (!Te) Z.textContent = "Повторить";
+          if (Te) l("cgText").textContent = L
+            ? "Подай мяч. После ответа Павла коснись круга для смэша."
+            : "Подай пробелом. После ответа Павла нажми показанную стрелку.";
+          else Z.textContent = "Повторить";
           $.textContent = "В меню";
         }
         if (Te && moment) {
@@ -9756,12 +9769,30 @@ window.iskraClub = (() => {
           (t.hidden = !0),
           cancelAnimationFrame(A),
           (n.width = a.width = 1),
+          (courtLayout = ""),
           (equipment=[]),
           ee.clear(),
           (He = actionPointer = -1),
           De("click"),
           i());
       }
+      // A second tap on a disappearing pause button lands on the table.
+      // Keep simultaneous paddle input and taps elsewhere responsive.
+      let menuTap;
+      l("cgCurtain").addEventListener("click", ev => {
+        if (ev.target === f || ev.target === Z) {
+          menuTap = ev.detail ? {x:ev.clientX, y:ev.clientY, time:ev.timeStamp} : null;
+        }
+      },true);
+      t.addEventListener("pointerdown", ev => {
+        if (!menuTap || R !== "play") return;
+        const {x,y,time} = menuTap;
+        menuTap = null;
+        if (ev.timeStamp - time < 190 && Math.hypot(ev.clientX-x,ev.clientY-y) < 8) {
+          ev.preventDefault();
+          ev.stopImmediatePropagation();
+        }
+      },true);
       (Z.onclick = () => {
         De("click"), Fe();
       }),
@@ -9791,6 +9822,7 @@ window.iskraClub = (() => {
           De(Se ? "gift" : "hit"));
       }
       function Pt() {
+        wakeServe();
         (Y = !1),
           (Be = C),
           De("move"),
@@ -9860,8 +9892,8 @@ window.iskraClub = (() => {
             (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "KeyW", "KeyA", "KeyS", "KeyD", "Space", "Enter", "NumpadEnter"].includes(Te) &&
               (Se.preventDefault(),
               Se.stopImmediatePropagation(),
-              We && !Se.repeat && (ee.add(Te), actionKey ? Et(Te) : (te = !1)),
-              We || (ee.delete(Te), actionKey && ni(Te))));
+              We && !Se.repeat && (ee.add(Te), actionKey ? Et(Te) : (te = !1, wakeServe())),
+              We || (ee.delete(Te), actionKey ? ni(Te) : wakeServe())));
         }
       }
       window.addEventListener("keydown", at, !0), window.addEventListener("keyup", at, !0);
@@ -9881,7 +9913,12 @@ window.iskraClub = (() => {
             (He !== -1 || (T0(et) < Ui + 25 && T0(Ut) < Ji + 25)) &&
             bs(et - Tt.x, Ut - Tt.y) > 16 &&
             (k = Hh(Ut - Tt.y, et - Tt.x));
-        } else (te = !0), (Ie.x = Nn(et, -Ui, Ui)), (Ie.y = Nn(Ut, 38, Ji - 34));
+        } else {
+          te = true;
+          Ie.x = Nn(et, -Ui, Ui);
+          Ie.y = Nn(Ut, 38, Ji - 34);
+          wakeServe();
+        }
       }
       n.addEventListener("pointerdown", (Se) => {
         R !== "play" ||
@@ -10462,13 +10499,12 @@ window.iskraClub = (() => {
           ye.fillRect(-4, -9, 8, 22),
           ye.restore();
       }
+      let courtLayout = "";
       function Ri() {
         if (R === "closed") return;
         (Q = t.clientWidth),
           (D = t.clientHeight),
           (M = Ca(devicePixelRatio || 1, 2, Sh(28e5 / (Q * D)))),
-          (n.width = a.width = Math.round(Q * M)),
-          (n.height = a.height = Math.round(D * M)),
           (q = Q < D * 0.996),
           (h = q || m === 1),
           Qe();
@@ -10479,7 +10515,19 @@ window.iskraClub = (() => {
           ct = m === 3 ? 94 : m === 1 ? 8 : 54,
           Zt = h ? (2 * (Ui + ct)) / (1 - Ji * _) : 2 * (Ji + 61),
           et = m === 1 ? (q ? 915 : 538) : h ? 2 * (Ji + 62) * F : 2 * (Ui + ct) * F;
-        (H = Ts(0.098, Ca((Q - 13) / Zt, We / et))), (N = Q * 0.5), (v = (Se + Te) * 0.5 - (m === 1 ? 39 : 7) * H), lt(), ul();
+        H = Ts(0.098, Ca((Q - 13) / Zt, We / et));
+        N = Q * .5;
+        v = (Se + Te) * .5 - (m === 1 ? 39 : 7) * H;
+        // Reuse this table on a rematch. Both orientation and the controls'
+        // measured height can change the projection, even at the same DPI.
+        const layout = [m,Q,D,M,H,v].join("/");
+        if (layout !== courtLayout) {
+          n.width = a.width = Math.round(Q * M);
+          n.height = a.height = Math.round(D * M);
+          lt();
+          courtLayout = layout;
+        }
+        ul();
       }
       window.addEventListener("resize", Ri);
       function lt() {
@@ -10503,13 +10551,27 @@ window.iskraClub = (() => {
           Te = () => (Se = (Math.imul(1664525, Se) + 1013904223) >>> 0) / 4294967296,
           We = Q * 0.081 + 26;
         s.save(), s.translate(Q * 0.5, D * 0.5), s.rotate(-0.398);
+        // Bounds of the viewport in floor coordinates after undoing the rotation.
         let ct = Q + D;
+        const dx=Math.cos(.398)*.5,dy=Math.sin(.398)*.5;
+        const woodX=dx*Q+dy*D,woodY=dy*Q+dx*D;
         for (let _t = -ct; _t < ct; _t += We)
           for (let t0 = -ct - Te() * We * 6; t0 < ct; t0 += We * 6) {
+            if(m===1 && (_t>woodX||_t+We< -woodX||t0>woodY||t0+6*We< -woodY))continue;
             (s.fillStyle = ["#4d3025", "#543226", "#45291f", "#573528", "#382627"][Math.floor(Te() * 5)]),
               s.fillRect(_t, t0, We - 1.4, We * 6 - 1.5);
             Dt(_t+1.3,t0,_t+1.3,t0+We*6-1.6,"#eab77e3b",1);
             Dt(_t+1.3,t0+1.3,_t+We-1.4,t0+1.3,"#eab77e21",1);
+            if(m===1){
+              // Wavy streaks of end-matched wood, baked once into the court.
+              for(let grain=0;grain<12;grain++){
+                const x=_t+We*(.08+.84*Te()),wave=We*.13*(Te()-.5);
+                s.beginPath();s.moveTo(x,t0);
+                s.bezierCurveTo(x+wave,t0+We,x-wave*2,t0+3*We,x+wave,t0+6*We-2);
+                s.lineWidth=.5+Te()*2.2;s.strokeStyle=grain%3?"#10091c28":"#ffc98f24";s.stroke();
+              }
+              continue;
+            }
             for (let ai = 0; ai < 35; ai++) {
               let r0 = _t + We * Te();
               Dt(r0, t0, r0 + Te() * 4, t0 + We * 6, Te() > 0.5 ? "#0704111a" : "#ffce9211", Te() * 2);
@@ -10542,6 +10604,19 @@ window.iskraClub = (() => {
             x0=x;y0=y;
             if(index%2)continue;
             const z=bulb*(.52+Te()*.82);
+            if(m===1){
+              const bulbSize=bulb*1.5;
+              poolLight(x,y,z*17,z*19,"#ff972b57");
+              if(index%6===2){
+                const bx=x-side*bulbSize*3,by=y+bulbSize*1.7,red=index%12===2;
+                Dt(x,y,bx,by,"#e9b667",bulbSize*.22);
+                poolLight(bx,by+bulbSize,bulbSize*3.3,bulbSize*2.4,"#16040f99");
+                const enamel=s.createRadialGradient(bx-bulbSize*.56,by-bulbSize*.6,0,bx,by,bulbSize*1.64);
+                enamel.addColorStop(0,"#fff5d9");enamel.addColorStop(.21,red?"#f07059":"#ffc066");
+                enamel.addColorStop(.82,red?"#610926":"#823c19");enamel.addColorStop(1,red?"#df664d":"#fbac4e");
+                dt(bx,by,bulbSize*1.6,bulbSize*1.6,enamel);
+              }
+            }
             poolLight(x,y,z*11,z*11,"#ff992c3b");
             poolLight(x,y,z*3.1,z*3.1,"#ffb13c9a");
             dt(x,y,z*1.1,z*1.14,"#ffc9768c");
@@ -10550,7 +10625,16 @@ window.iskraClub = (() => {
         }
         let et = H;
         if (((s.lineCap = "round"), (s.lineJoin = "round"), m === 1)) {
+          // Legs and the apron cast a single soft silhouette on the parquet.
           const foot=pe(0,Ji,-26),shadowW=be(0,Ji)*Ui;
+          poolLight(N,v+H*165,shadowW*1.8,foot-v+204*H,"#000618ec");
+          s.lineCap="butt";
+          for(const side of [-1,1]){
+            const x=side*Ui;
+            Dt(de(x,-Ji),pe(x,-Ji),de(x,Ji),foot,"#03061738",H*37);
+            Dt(de(x,-Ji),pe(x,-Ji),de(x,Ji),foot,"#03061758",H*18);
+          }
+          s.lineCap="round";
           poolLight(N,foot,1.21*shadowW,109*et,"#00030ef5");
           s.fillStyle=Ue(0,foot,0,foot+74*et,"#000917ca","#00081757","#00081700");
           s.fillRect(N-shadowW,foot,2*shadowW,74*et);
@@ -10561,7 +10645,7 @@ window.iskraClub = (() => {
               Dt(de(_t * 195, 332), pe(_t * 195, 332), de(_t * 207, 327), pe(_t * 207, 327, -155), "#555d75", 8 * et),
               Dt(de(_t * 188, 330), pe(_t * 188, 330, -42), de(_t * 199, 336), pe(_t * 199, 336, -144), "#9aa7bc", 2 * et);
           oi(-Ui, -Ji, Ui, Ji, -30, "#111737", "#0d1324"),
-            oi(-Ui, -Ji, Ui, Ji, -17, "#24365c", "#798eaf"),
+            oi(-Ui, -Ji, Ui, Ji, -17, Ue(N-shadowW,0,N+shadowW,0,"#253151","#608aaf","#102247","#29517b","#111929","#6688b3","#193456"), "#798eaf"),
             oi(-Ui, -Ji, Ui, Ji, -6, "#183470", "#091126"),
             oi(
               -Ui,
@@ -10569,7 +10653,7 @@ window.iskraClub = (() => {
               Ui,
               Ji,
               0,
-              Ue(N - 200 * et, pe(0, -Ji), N + 174 * et, pe(0, Ji), "#1962ac", "#0b478a", "#072f6e"),
+              Ue(N,pe(0,-Ji),N,pe(0,Ji),"#3193b7","#156499","#0c4588","#113c77","#115388"),
               "#f6fdff",
               5,
             ),
@@ -10579,14 +10663,30 @@ window.iskraClub = (() => {
             Zi(N, pe(0, Ji, -17), et * 0.37);
           s.save();oi(-Ui+3,-Ji+4,Ui-3,Ji-4,0);s.clip();
           const top=pe(0,-Ji),base=pe(0,Ji);
-          poolLight(N-120*et,top+55*et,340*et,195*et,"#b6e2fc58");
-          poolLight(N+200*et,base-85*et,277*et,120*et,"#45bde051");
-          for(let side of [-1,1]){
+          // Satin coating. Window reflections fade into the blue at the net.
+          poolLight(N-123*et,top+21*et,361*et,164*et,"#b9eafe66");
+          poolLight(N+195*et,base-18*et,348*et,154*et,"#56cef751");
+          const shine=Ue(N,top,N,base,"#defaff36","#bbebff09","#beefff00","#81ddff20");
+          for(const side of [-1,1]){
             for(let k=0;k<3;k++){
-              const xx=side*(166+38*k);
-              oi(xx-12,-Ji,xx+16,Ji,0,Ue(N,top,N,base,"#c0f7ff10","#dbf6fd03","#c1fdff19"));
+              const xx=side*(171+36*k);
+              oi(xx-13,-Ji,xx+13,Ji,0,shine);
+            }
+            // Curved screen-print along the outside edges, mirrored for both players.
+            for(const [inset,width,colour] of [[-15,30,"#041c5326"],[7,4,"#7de3ff46"],[19,2,"#95e9ff30"]]){
+              const p=(x,y)=>[de(side*(x+inset),side*y),pe(0,side*y)];
+              s.beginPath();s.moveTo(...p(122,522));
+              s.bezierCurveTo(...p(349,322),...p(63,233),...p(325,48));
+              s.strokeStyle=colour;s.lineWidth=width*et;s.stroke();
             }
           }
+          // A low-contrast lacquer grain. One paint operation for the whole surface.
+          s.beginPath();
+          for(let i=0;i<1750;i++){
+            const x=Te()*Ui*2-Ui,y=Te()*Ji*2-Ji;
+            s.rect(de(x,y),pe(x,y),1.1,.6);
+          }
+          s.fillStyle="#e1f7ff1f";s.fill();
           // Net contact and the shadow from the overhead strip lights.
           for(let z=0;z<3;z++){
             const start=pe(0,0),end=pe(0,77+23*z);
@@ -10601,11 +10701,6 @@ window.iskraClub = (() => {
               const px=de(x*side,Ji),yy=pe(0,Ji,-13);
               dt(px,yy,2.4*et,2.4*et,"#12162c","#bed2dd",et*.7);
             }
-          }
-          for (let _t = 0; _t < 6400; _t++) {
-            let t0 = Te() * Ui * 2 - Ui,
-              ai = Te() * Ji * 2 - Ji;
-            (s.fillStyle = "#fff8ed1a"), s.fillRect(de(t0, ai), pe(t0, ai), 0.81, 0.62);
           }
           ye = r;
           return;
@@ -10995,12 +11090,23 @@ window.iskraClub = (() => {
         }
         (r.globalAlpha = 1), (H0.style.transform = "scaleX(" + (le ? $e : W > 0 ? W / DN[m] : 0) + ")");
       }
+      // At rest before a tennis serve, nothing changes until the next input.
+      // Start from that input's time so an idle tab cannot advance the ball.
+      function wakeServe() {
+        if (m !== 1 || R !== "play" || A) return;
+        p = performance.now();
+        se = 0;
+        A = requestAnimationFrame(D0);
+      }
       function D0(Se) {
+        A = 0;
         if (R === "play") {
           for (se += Nn((Se - p) * 0.001, 0, 0.1), p = Se; se >= m0 && R === "play"; ) ut(), (se -= m0);
           ul();
           if(shiftMatch && !moment && matchStill===null && (m===0?g>0:!Y && !ce && C-Be>.30))matchStill=takeStill()||false;
-          R === "play" && (A = requestAnimationFrame(D0));
+          if (m === 1 && Y && !ce && !b.vx && !Ye("ArrowLeft","ArrowRight","KeyA","KeyD")
+              && (!te || b.x === Nn(Ie.x,-228,228))) return;
+          if (R === "play") A = requestAnimationFrame(D0);
         }
       }
       return { open: qe, pause: xe };
@@ -11008,7 +11114,7 @@ window.iskraClub = (() => {
     pN.titles = gh;
     return pN;
 })();
-window.iskraStartLite = function(){
+window.iskraStartLite = function(deferredPosters){
   if(document.getElementById('lightShift'))return;
   const $=id=>document.getElementById(id);
   const pictures={intro:$('firstSnow').src,box:$('clip3').querySelector('img').src,
@@ -11315,6 +11421,7 @@ window.iskraStartLite = function(){
   button('Инцидент перед полуночью',()=>visitIncident(false),'',stories);
   button('Дрифт с Никитой',()=>window.iskraFloors.activity('drift',audio),'',extras);
   button('Падел в зимнем саду',()=>window.iskraFloors.activity('garden',audio),'',extras);
+  button('Матчбол с Павлом',()=>match(1,true,true),'',extras);
   button('Кёрлинг с Павлом',()=>window.iskraFloors.activity('curling',audio),'',extras);
   if(liteGym)button('В зал с Павлом',()=>{
     show('desk','ИСКРА    /    СПОРТ','В зал с Павлом','В каком городе тренируемся? Прогресс общий для двух залов.','liteHome');
@@ -11346,6 +11453,8 @@ window.iskraStartLite = function(){
     actions.querySelector('.primary').focus({preventScroll:true});
   };
   function intro(){
+    // A direct match or briefing needs the menu art only on the first return.
+    if(deferredPosters){deferredPosters();deferredPosters=null}
     const next=['Новогодняя смена', state.gifts===3?'Четвёртая коробка':'Три посылки',
       state.notes===4?'Рейс Т-27':'Четыре ноты','Теннис с Павлом','Вторая партия',
       state.pendingNight?'Лена на связи':state.sparks===31?'Запись открытки':'Пять искр',
@@ -11476,12 +11585,15 @@ window.iskraStartLite = function(){
   function match(index,practice=false,practicePoint=false){
     if(active)return;ring();
     if(!club)club=window.iskraClub(()=>{
-      const activePractice=active.practice;
+      const {practice:activePractice,practicePoint}=active;
       active=false;delete document.body.dataset.shiftMatch;document.body.classList.remove('mentorGame');
       main.hidden=false;
-      if(activePractice)partyView();else render();
+      if(practicePoint){
+        if(!mode)intro();else partyView();
+        $('liteMore').focus({preventScroll:true});
+      }else if(activePractice)partyView();else render();
     },name=>ring(name==='clear'?3:1,0,.19));
-    active={index,practice,completed:false};main.hidden=true;
+    active={index,practice,practicePoint,completed:false};main.hidden=true;
     if(!practice)document.body.dataset.shiftMatch=index===1?'pavel':'team';
     document.body.classList.toggle('mentorGame',!practice&&index===1);club.open(index,practicePoint);
   }
@@ -11658,7 +11770,7 @@ window.iskraStartLite = function(){
   }
   if((location.hash==='#roof'||/^#wish[/][123]$/.test(location.hash))&&window.night25){intro();window.night25.open({sound:audio,roof:true,selected:Number(location.hash.slice(-1))-1,guest:true});return;}
   if(location.hash==='#night'&&window.night25){intro();window.night25.open({sound:audio});return;}
-  if(location.hash==='#smash'){intro();match(1,true,true);return;}
+  if(smashLink){match(1,true,true);return;}
   if(dutyLink&&window.iskraSRE){
     // The menu is covered by the briefing. Fetch its artwork on the first return.
     main.hidden=true;
@@ -11695,7 +11807,7 @@ window.iskraStartLite = function(){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-6a2dd80f5754f0.js',bytes:4998850};
+ const engine={url:'./assets/iskra-9f2796cc3f30f6.js',bytes:4998971};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
@@ -11943,9 +12055,9 @@ window.iskraStartLite = function(){
   for(const image of document.querySelectorAll('#firstSnow, #gallery .posters img'))image.loading='eager';
  }
  if (!window.canPlay3D()) {
-   if(dutyLink&&window.iskraSRE)window.addEventListener('iskra:duelclose',warmPosters,{once:true});
-   else warmPosters();
-   iskraHeadReady.then(()=>window.iskraStartLite());
+   const deferMenu=smashLink||(dutyLink&&window.iskraSRE);
+   if(!deferMenu)warmPosters();
+   iskraHeadReady.then(()=>window.iskraStartLite(deferMenu ? warmPosters : null));
    return;
  }
  // Before the engine owns input, the short shift can start from this

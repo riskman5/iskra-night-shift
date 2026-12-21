@@ -66064,7 +66064,7 @@ const journey = (() => {
       };
     }
 
-    let freeBridgeOrder=null, bridgeTennisReturn=null;
+    let freeBridgeOrder=null, tennisReturn=null;
     function moscowFloorsAvailable() {
       return !journey.playing() || !z1();
     }
@@ -66128,13 +66128,16 @@ const journey = (() => {
           if (source === "lift") x("mapCash").innerHTML = '<svg><use href="#bank"/></svg>' + g4();
           if (origin?.isConnected && !origin.closest("[hidden]")) origin.focus({preventScroll: true});
         },
-        onTennis() {
-          bridgeTennisReturn = {screen: source, origin};
-          C4 = false; MR = false;
-          be("sport"); U$.open(1);
-        }
+        onTennis() { practiceTennis(source,origin); }
       });
     }
+
+    function practiceTennis(screen,origin,matchPoint=false) {
+      tennisReturn = {screen,origin};
+      C4 = false; MR = false;
+      be("sport"); U$.open(1,matchPoint);
+    }
+    x("smashStart").onclick=()=>practiceTennis("home",x("homeMore"),true);
 
     // Free visits do not overwrite the campaign, even if it is in progress.
     let practiceDuty=0;
@@ -74896,9 +74899,9 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
           ));
       }
       let U$ = window.iskraClub(() => {
-          if(bridgeTennisReturn){
-            const {screen,origin}=bridgeTennisReturn;
-            bridgeTennisReturn=null;be(screen);Ie=performance.now();
+          if(tennisReturn){
+            const {screen,origin}=tennisReturn;
+            tennisReturn=null;be(screen);Ie=performance.now();
             if(origin?.isConnected)origin.focus({preventScroll:true});
             return;
           }
@@ -74916,7 +74919,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
       // One table visit may span several rematches. Credit each win at once,
       // but summarize only completed games and a newly unlocked scarf on exit.
       window.addEventListener("clubfinish", (B) => {
-        if (bridgeTennisReturn || p !== "sport" || B.detail?.game !== il) return;
+        if (tennisReturn || p !== "sport" || B.detail?.game !== il) return;
         C4 ||= { games: 0, wins: 0, unlocked: false };
         C4.games++;
         if (!B.detail.won) return;
