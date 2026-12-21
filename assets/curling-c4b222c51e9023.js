@@ -49,6 +49,7 @@ window.iskraCurlingPhysics=(()=>{
     if(b.curl)b.curl*=.24;
     onHit?.((a.x+b.x)/2,(a.z+b.z)/2,closing);
   }
+  const outside=s=>abs(s.x)+radius>=2.6||abs(s.z)+radius>=7.8;
   function step(stones,dt,onHit,brush=false){
     // Even the hardest shot travels less than 4 cm per collision check.
     const count=max(1,Math.ceil(dt*240)),h=dt/count;
@@ -63,7 +64,7 @@ window.iskraCurlingPhysics=(()=>{
       }
       for(const s of stones){
         if(s.out)continue;
-        if(abs(s.x)+radius>=2.6||abs(s.z)+radius>=7.8){
+        if(outside(s)){
           s.out=true;s.vx=s.vz=0;
         }else if(s.vx||s.vz)moving=true;
       }
@@ -71,14 +72,24 @@ window.iskraCurlingPhysics=(()=>{
     }
     return moving;
   }
-  function preview(aim,power,curl){
-    const stones=create(),s=launch(stones,0,aim,power,curl),path=[{x:s.x,z:s.z}];
-    let moving;
-    do{
-      moving=step(stones,.05);
-      path.push({x:s.x,z:s.z});
-    }while(moving);
-    return path;
+  function preview(aim,power,curl,board=[]){
+    const s=launch([],0,aim,power,curl),path=[{x:s.x,z:s.z}];
+    // Paint sparse dots, but test every physics step. A glancing hit can
+    // start and end between dots. No mutation of the stones already in play.
+    for(let i=1;;i++){
+      glide(s,1/240,false);
+      for(const stone of board){
+        if(stone.out)continue;
+        const x=s.x-stone.x,z=s.z-stone.z,d2=x*x+z*z;
+        if(d2>=diameter*diameter)continue;
+        const k=d2?diameter/sqrt(d2):0;
+        path.push({x:stone.x+x*k,z:stone.z+z*k,obstacle:stone});
+        return path;
+      }
+      const stop=outside(s)||!(s.vx||s.vz);
+      if(stop||!(i%12))path.push({x:s.x,z:s.z});
+      if(stop)return path;
+    }
   }
   const distance=s=>hypot(s.x,s.z-button);
   function result(stones){
@@ -124,21 +135,8 @@ window.iskraCurlingPhysics=(()=>{
 })();
 
 // A compact curling sheet for the winter garden. All measurements are in metres.
-window.iskraRink=function(T,scene){
-  const {PI,cos,sin,min,max}=Math,tau=2*PI;
-  const root=new T.Group(),stones=[],iceY=.055;
-  root.name='Каток';root.position.set(-14.4,0,1);scene.add(root);
-  let seed=8077;
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-  function texture(w,h,draw){
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    draw(c.getContext('2d'),w,h);
-    const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-    return tex;
-  }
-  function mesh(parent,g,m,x=0,y=0,z=0){
-    const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;
-  }
+(()=>{
+  const {PI,cos,sin}=Math,tau=2*PI;
   function pool(g,x,z,a,b,color){
     g.save();g.translate(x,z);g.scale(a,b);
     const d=g.createRadialGradient(0,0,0,0,0,1);
@@ -146,7 +144,11 @@ window.iskraRink=function(T,scene){
     g.fillStyle=d;g.fillRect(-1,-1,2,2);g.restore();
   }
   const lights=Array.from({length:11},(_,i)=>(i-5)*1.48);
-  const ice=texture(896,2688,(g,w,h)=>{
+  // Render the same linework at the density needed by each view.
+  function paintIce(g,w,h){
+    const flat=w<=320;
+    let seed=8077;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     g.translate(w/2,h/2);g.scale(w/5.2,w/5.2);
     const base=g.createLinearGradient(-2.6,0,2.6,0);
     for(const [x,c] of [[0,'#83adc9'],[.12,'#bedbeb'],[.37,'#d7e9f4'],[.62,'#d9effc'],[.87,'#bcdcef'],[1,'#82aace']])base.addColorStop(x,c);
@@ -162,39 +164,67 @@ window.iskraRink=function(T,scene){
       g.fillStyle='#bc3345';g.fillRect(-2.6,z-.042,5.2,.084);
       g.fillStyle='#fff9';g.fillRect(-2.6,z+.042,5.2,.009);
     }
-    circle(0,-4.65,.029,'#103467');
-    for(const side of [-1,1]){
-      for(let j=0;j<37;j++){
-        const n=j%3===0?.116:.059;
-        g.fillStyle='#345e9088';g.fillRect(side*2.35-(side>0?n:0),-7.2+j*.4,n,.014);
+    // The button and distance ticks are engraved under the clear topcoat.
+    circle(0,-4.65,.052,'#103467');
+    g.save();g.translate(0,-4.65);
+    for(const [r,c] of [[1.71,'#acd9ff99'],[1.12,'#3163995c'],[.54,'#ffe4cc87']]){
+      g.beginPath();g.arc(0,0,r,0,tau);g.lineWidth=.018;g.strokeStyle=c;g.stroke();
+    }
+    g.fillStyle='#e0faffaa';
+    for(let i=0;i<48;i++){
+      g.fillRect(-.015,1.71-(i%3?.085:.17),.03,i%3?.085:.17);
+      g.rotate(tau/48);
+    }
+    g.restore();
+    function crystal(x,z,size){
+      g.save();g.translate(x,z);g.scale(size,size);
+      g.strokeStyle='#4b94bb69';g.lineWidth=.09;g.beginPath();
+      for(let j=0;j<6;j++){
+        g.moveTo(0,0);g.lineTo(0,1);
+        g.moveTo(-.26,.72);g.lineTo(0,.5);g.lineTo(.26,.72);
+        g.rotate(PI/3);
       }
+      g.stroke();g.restore();
+    }
+    for(const side of [-1,1]){
+      g.fillStyle='#18477c8a';g.fillRect(side*2.38-.012,-7.8,.024,15.6);
+      g.fillStyle='#fffc';g.fillRect(side*2.42-.009,-7.8,.018,15.6);
+      for(let j=0;j<37;j++){
+        const n=j%3===0?.174:.079;
+        g.fillStyle='#254d81a1';g.fillRect(side*2.35-(side>0?n:0),-7.2+j*.4,n,.024);
+      }
+      crystal(side*1.7,1.35,.35);
+      crystal(side*1.28,1.7,.137);
+      crystal(side*.76,-7.16,.24);
+      crystal(side*1.18,-7.16,.122);
       for(const z of lights){
-        pool(g,side*2.58,z,.82,.6,'#fff0c790');
+        pool(g,side*2.48,z,.84,.65,'#fff0c79c');
+        pool(g,side*2.21,z+.03,.44,.048,'#ffeaba9a');
         pool(g,side*2.58,z,.38,.16,'#ffe9a9d8');
       }
       pool(g,side*2.47,-2.8,.17,6,'#ffffff8e');
       pool(g,side*2.08,4.2,.26,4.9,'#ffffff58');
     }
     // Long resurfacing passes, pebble frost and a few fine curling tracks.
-    for(let i=0;i<780;i++){
+    for(let i=0;i<(flat?132:580);i++){
       const x=rand()*5.2-2.6,z=rand()*19-12;
-      g.fillStyle=i%3?'#ffffff10':'#37689f0b';
+      g.fillStyle=i%3?'#ffffff1d':'#37689f0e';
       g.fillRect(x,z,.002+rand()*.028,.26+rand()*6.2);
     }
-    for(let i=0;i<560;i++){
+    for(let i=0;i<(flat?64:470);i++){
       const x=rand()*5.2-2.6,z=rand()*16-8;
       g.beginPath();g.moveTo(x,z);
       g.quadraticCurveTo(x+.13,z+.18,x+rand()*.9-.3,z+rand()*1.23);
-      g.lineWidth=.002+rand()*.004;g.strokeStyle=i%4?'#ffffff40':'#2b73a71c';g.stroke();
+      g.lineWidth=.003+rand()*.006;g.strokeStyle=i%4?'#ffffff40':'#2b73a71c';g.stroke();
     }
     for(let i=0;i<22;i++){
       const x=rand()*3-1.5;
       g.beginPath();g.moveTo(x*.52,6);g.quadraticCurveTo(x*1.6,.6,x*.65+rand()-.5,-6.8);
       g.lineWidth=.005;g.strokeStyle='#ffffff61';g.stroke();
     }
-    for(let i=0;i<28000;i++){
-      g.fillStyle=i%3?'#ffffff57':'#31577b27';
-      g.fillRect(rand()*5.2-2.6,rand()*15.6-7.8,.005+rand()*.01,.011);
+    for(let i=0;i<(flat?960:10000);i++){
+      g.fillStyle=i%3?'#ffffff62':'#31577b38';
+      g.fillRect(rand()*5.2-2.6,rand()*15.6-7.8,.007+rand()*.013,.016);
     }
     for(const s of [-1,1])for(const axis of [0,1]){
       g.save();g.rotate(axis*PI/2);g.scale(s,1);
@@ -202,7 +232,22 @@ window.iskraRink=function(T,scene){
       d.addColorStop(0,'#1a305200');d.addColorStop(.8,'#1a30524c');d.addColorStop(1,'#142444b0');
       g.fillStyle=d;g.fillRect(edge-.21,-8,.21,16);g.restore();
     }
-  });
+  }
+window.iskraRink=function(T,scene){
+  const root=new T.Group(),stones=[],iceY=.055;
+  root.name='Каток';root.position.set(-14.4,0,1);scene.add(root);
+  let seed=8077;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  function texture(w,h,draw){
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    draw(c.getContext('2d'),w,h);
+    const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+    return tex;
+  }
+  function mesh(parent,g,m,x=0,y=0,z=0){
+    const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;
+  }
+  const ice=texture(640,1920,paintIce);
   const glaze=new T.MeshStandardMaterial({map:ice,roughness:.37,metalness:.035});
   const sheet=mesh(root,new T.PlaneGeometry(5.2,15.6),glaze,0,iceY);
   sheet.rotation.x=-PI/2;
@@ -284,7 +329,7 @@ window.iskraRink=function(T,scene){
 
   // Turned granite with a pale, unpolished striking band. The ring profile
   // is shared by all six stones. Each colour has its own moulded handle.
-  function turned(rows,n=56){
+  function turned(rows,n=44){
     const pos=[],uv=[],idx=[];
     rows.forEach(([r,y],j)=>{
       for(let i=0;i<=n;i++){
@@ -298,27 +343,28 @@ window.iskraRink=function(T,scene){
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
     return g;
   }
-  const granite=texture(768,128,(g,w,h)=>{
+  const granite=texture(640,112,(g,w,h)=>{
     const d=g.createLinearGradient(0,0,0,h);
     for(const [a,c] of [[0,'#424a58'],[.22,'#69707a'],[.37,'#444a56'],[.4,'#323743'],
       [.417,'#b7b9b9'],[.565,'#979da5'],[.58,'#303444'],[.9,'#505363'],[1,'#222635']])d.addColorStop(a,c);
     g.fillStyle=d;g.fillRect(0,0,w,h);
-    for(let j=0;j<14500;j++){
-      g.fillStyle=['#17202ab0','#e4e6ed96','#0f172799','#f3dcc764'][j%4];
-      g.fillRect(w*rand(),h*rand(),.5+rand()*2.9,.45+rand()*2.6);
+    for(let j=0;j<8900;j++){
+      g.fillStyle=['#131a28e0','#e6edfcba','#131d31a6','#f4d3ab86'][j%4];
+      g.fillRect(w*rand(),h*rand(),.4+rand()*2.4,.52+rand()*2.4);
     }
   });
   const rock=new T.MeshStandardMaterial({map:granite,roughness:.32,metalness:.09});
   const stone=turned([[0,.001],[.135,.001],[.164,.012],[.19,.03],[.208,.051],
     [.22,.072],[.222,.087],[.222,.117],[.22,.13],[.209,.151],[.181,.175],[.14,.186],[0,.186]]);
-  const lid=turned([[.139,.182],[.145,.187],[.141,.196],[.112,.206],[.054,.211],[0,.211]],44);
+  const lid=turned([[.139,.182],[.145,.189],[.14,.198],[.123,.205],[.118,.2],
+    [.114,.2],[.11,.206],[.054,.211],[.033,.208],[0,.208]],40);
   const metal=new T.MeshStandardMaterial({color:0xbac7da,metalness:.53,roughness:.21});
-  const trim=new T.TorusGeometry(.144,.0037,7,44);
-  const bolt=new T.CylinderGeometry(.021,.022,.009,16);
-  const grip=new T.RoundedBoxGeometry(.208,.044,.047,3,.019);
-  const foot=new T.RoundedBoxGeometry(.064,.082,.067,3,.019);
+  const trim=new T.TorusGeometry(.144,.005,6,40);
+  const bolt=turned([[.032,-.003],[.032,.001],[.027,.003],[.02,.003],[.017,0],[.012,.004],[0,.004]],16);
+  const grip=new T.RoundedBoxGeometry(.208,.046,.049,2,.021);
+  const foot=new T.RoundedBoxGeometry(.064,.082,.067,2,.019);
   const paints=[0x1360ff,0xffcb13].map(color=>new T.MeshStandardMaterial({color,
-    roughness:.24,metalness:.06,emissive:color,emissiveIntensity:.21}));
+    roughness:.31,metalness:.08,emissive:color,emissiveIntensity:.09}));
   for(let i=0;i<6;i++){
     const s=new T.Group(),paint=paints[i%2];
     s.visible=false;s.position.y=iceY;root.add(s);stones.push(s);
@@ -331,6 +377,8 @@ window.iskraRink=function(T,scene){
   }
   return {root,stones,iceY};
 };
+window.iskraRink.paint=paintIce;
+})();
 
 /* One end, three stones each. The same simulation drives the garden and the top-down fallback. */
 window.iskraCurling={open({world,close:leave,sound,skin=0}){
@@ -373,6 +421,8 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
 #curling[data-sweep] .cBrush button{border-bottom-width:3px;color:white}
 #curling header{display:flex;position:absolute;z-index:2;align-items:center;top:var(--ct);left:var(--cx);right:var(--cx)}
 #curling header button{font-size:24px;padding:0;font-weight:400}
+#curling header button:first-of-type:before{content:"";width:6px;height:15px;border-inline:3px solid;
+  filter:drop-shadow(0 1px 3px #071125)}
 #curling header output{margin-right:auto;display:flex;align-items:center;gap:.55em}
 #curling .cOwn{color:var(--gold)}
 #curling .cOther{color:var(--blue)}
@@ -432,14 +482,26 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   #curling section{max-width:46vw}
   #curling p{font-size:14px;line-height:1.3;margin-bottom:.6em}
   #curling .cTips{display:none}
+  #curling .cAngle button{min-width:36px}
+}
+@media(max-height:500px) and (min-width:500px){
   #curling .cControls{display:flex;max-width:none;width:auto;gap:4px;justify-content:space-evenly}
   #curling input{width:12vw}
-  #curling .cAngle button{min-width:36px}
+}
+@media(max-height:500px) and (max-width:499px){
+  #curling aside{align-items:flex-end;justify-content:center;text-align:center;padding-bottom:var(--cb);
+    background:linear-gradient(0deg,#020b22fa,rgba(4,14,39,.85) 39%,transparent 95%)}
+  #curling section{max-width:28em}
+  #curling .cKicker{display:none}
+  #curling h2{font-size:25px}
+}
+@media(max-width:350px){
+  #curling header output{gap:.35em}
 }
 </style>
 <canvas></canvas>
 <header><output aria-label="Счёт в доме"><span class="cOwn">Искра</span><b>0</b><i></i><b>0</b><span class="cOther">Павел</span></output>
-  <button aria-label="Пауза">Ⅱ</button><button aria-label="Выйти">×</button></header>
+  <button aria-label="Пауза" aria-keyshortcuts="P" title="Пауза (P)"></button><button aria-label="Выйти">×</button></header>
 <footer>
   <div class="cMessage" role="status"></div><div class="cTips"></div>
   <div class="cControls">
@@ -454,14 +516,16 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   const [pause,exit,left,right,spinButton,send,brush,start]=root.querySelectorAll('button');
   const [yellow,blue]=root.querySelectorAll('header b');
   const controls=el('.cControls'),force=el('#cForce'),message=el('.cMessage'),tips=el('.cTips');
-  const canvas=world?.renderer.domElement||el('canvas'),previous=canvas.parentElement;
-  if(world)el('canvas').replaceWith(canvas);
+  const flatCanvas=el('canvas');
+  let canvas=world?.renderer.domElement||flatCanvas;
+  const previous=canvas.parentElement;
+  if(world)flatCanvas.replaceWith(canvas);
   document.body.append(root);root.showModal();
   const events=new AbortController();
   const on=(obj,name,fn)=>obj.addEventListener(name,fn,{capture:true,signal:events.signal});
-  let board=sim.create(),aim=0,power=70,curl=0,path=[],target,blocked,marker;
+  let board=sim.create(),aim=0,power=70,curl=0,path=[],target,marker;
   let mode,paused,side=1,last=0,age=0,time=0,raf,drag,sweep=0,impact;
-  let w,h,scale,closed=false,audio,sweeping=false;
+  let w,h,scale,closed=false,audio,sweeping=false,brushId=null,needsDraw=true;
   brush.textContent=touch?'Зажми, чтобы тереть лёд':'Удерживай пробел · Щётка';
   function brushIce(active){
     sweeping=active&&mode==='throw'&&!side&&!board.at(-1).hit;
@@ -493,18 +557,22 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     yellow.textContent=r.side===0?r.points:0;blue.textContent=r.side===1?r.points:0;
     return r;
   };
-  const renders=world?view3d():view2d();
+  // A short arrow shows the initial direction of the stone being struck.
+  const arrow=[[-.05,.35],[.05,.35],[.05,.7],[.15,.7],[0,.98],[-.15,.7],[-.05,.7]];
+  let renders=world?view3d():view2d();
   function setMode(next){
     const resume=mode==='pause';
     mode=root.dataset.phase=next;root.dataset.side=side?'pavel':'iskra';
-    drag=null;
+    drag=brushId=null;needsDraw=true;
     const overlay=['intro','pause','over'].includes(mode);
     el('aside').hidden=!overlay;el('footer').hidden=overlay;pause.hidden=overlay;
     controls.hidden=tips.hidden=mode!=='aim';
     brushIce(false);
     el('.cBrush').hidden=mode!=='throw'||!!side||!!board.at(-1)?.hit;
     if(overlay){
-      const r=score(),intro=mode==='intro',over=mode==='over';
+      const intro=mode==='intro',over=mode==='over';
+      // Only a settled stone scores. Pausing must not count a moving stone.
+      const r=over?sim.result(board):null;
       el('header output').style.visibility=intro?'hidden':'';
       el('.cKicker').textContent=over?'Кёрлинг  ·  Итог партии':'Зимний сад  ·  На льду';
       el('h2').textContent=intro?'Кёрлинг':!over?'Пауза':r.side<0?'Ничья':r.side?'Павел выиграл':'Искра победила!';
@@ -515,7 +583,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       }
       el('p').textContent=over?('Жёлтый — '+nearest(0)+' · Синий — '+nearest(1)):
         intro?'У каждого по три камня. Твои — жёлтые. Подведи камень ближе к центру кругов или выбей синий. Павел начинает.':
-        'Очки дают только камни в кругах, которые ближе к центру, чем лучший камень соперника. Кнопка «Прямо» меняет подкрутку. Щётка помогает дотянуть до цели.';
+        'Очки дают камни в кругах, которые ближе к центру, чем лучший камень соперника. Стрелка показывает, куда пойдёт задетый камень. Щётка продлевает скольжение.';
       start.textContent=intro?'Играть':over?'Реванш':'Продолжить';
       start.focus({preventScroll:true});
     }else{
@@ -527,6 +595,9 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       }
       root.focus({preventScroll:true});
     }
+    if(mode==='pause'){
+      cancelAnimationFrame(raf);raf=null;last=0;
+    }else requestDraw();
   }
   function adjust(x,p,spin){
     aim=clamp(Math.round(x*20)/20,-2.5,2.5);
@@ -535,16 +606,14 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     el('#cAim').textContent=aim?(aim<0?'← ':'→ ')+String(abs(aim)).replace('.',',')+' м':'Центр';
     spinButton.textContent=['Влево','Прямо','Вправо'][curl+1];
     // Clip the preview to the first real obstacle. A hollow ring marks contact.
-    path=sim.preview(aim,power,curl);
-    let obstacle;
-    blocked=path.findIndex(p=>obstacle=board.find(s=>!s.out&&hypot(s.x-p.x,s.z-p.z)<.444));
-    if(blocked>0)path.length=blocked;
+    path=sim.preview(aim,power,curl,board);
     target=path.at(-1);
+    const {obstacle}=target;
     const out=abs(target.x)+.222>=2.6||abs(target.z)+.222>=7.8;
     const hint=obstacle?(obstacle.side?'На пути синий':'На пути свой'):out?'За границу льда':'';
     marker=hint?'#bd4626':'#113e75';
     message.textContent=['Первый бросок','Второй бросок','Последний бросок'][Math.floor(board.length/2)]+(hint?' · '+hint:'');
-    renders.aim();
+    renders.aim();requestDraw();
   }
   function launch(who){
     side=who;
@@ -586,7 +655,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
   }
   function toggle(){
-    if(mode==='pause'){setMode(paused);return}
+    if(mode==='pause'){last=0;setMode(paused);return}
     if(mode==='intro'||mode==='over')return;
     paused=mode;setMode('pause');
   }
@@ -594,20 +663,31 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     w=root.clientWidth;h=root.clientHeight;
     if(!w||!h)return;
     scale=min(devicePixelRatio,2,Math.sqrt(2350000/(w*h)));
-    renders.resize();
+    drag=null;needsDraw=true;
+    renders.resize();requestDraw();
+  }
+  function requestDraw(){
+    if(!closed&&raf==null&&!document.hidden)raf=requestAnimationFrame(frame);
   }
   function frame(now){
     if(closed)return;
-    const dt=last?clamp((now-last)/1000,0,.06):0;last=now;
-    if(!document.hidden){step(dt);renders.draw(dt)}
-    raf=requestAnimationFrame(frame);
+    // Physics already subdivides a turn into 1/240 s steps. Let slow
+    // displays catch up, without counting the time spent in a hidden tab.
+    const dt=last?clamp((now-last)/1000,0,.25):0;last=now;
+    if(document.hidden){raf=null;last=0;return}
+    step(dt);
+    // A resize clears the drawing buffer even during a still result frame.
+    if(needsDraw||!reduced||mode!=='view'){renders.draw(dt);needsDraw=false}
+    raf=null;
+    if(mode!=='pause'&&(!reduced||mode==='throw'||mode==='view'))requestDraw();
+    else last=0;
   }
   function close(){
     if(closed)return;
     closed=true;events.abort();cancelAnimationFrame(raf);
-    renders.dispose();if(world)previous.prepend(canvas);
+    renders.dispose();if(world&&canvas!==flatCanvas)previous.prepend(canvas);
     audio?.close().catch(()=>{});
-    root.close();root.remove();leave?.();
+    root.close();root.remove();leave?.(!!world&&canvas===flatCanvas);
   }
   pause.onclick=toggle;exit.onclick=close;start.onclick=play;send.onclick=shoot;
   left.onclick=()=>adjust(aim-.1,power,curl);right.onclick=()=>adjust(aim+.1,power,curl);
@@ -621,7 +701,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     if(k==='Tab')return;
     if(k==='Escape'){e.preventDefault();if(!e.repeat)close();return}
     if(k==='KeyP'){e.preventDefault();if(!e.repeat)toggle();return}
-    if(k==='Enter'&&e.target.tagName==='BUTTON')return;
+    if((k==='Enter'||k==='Space')&&e.target.tagName==='BUTTON'&&e.target!==brush){
+      if(e.repeat)e.preventDefault();
+      return;
+    }
+    if(e.target===force&&k.startsWith('Arrow'))return;
     if(k==='Space'&&mode==='throw'){
       e.preventDefault();if(!e.repeat)brushIce(true);return;
     }
@@ -645,24 +729,40 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     e.stopImmediatePropagation();if(e.code==='Space')brushIce(false);
   });
   brush.onpointerdown=e=>{
-    brush.setPointerCapture(e.pointerId);brushIce(true);
+    if(brushId!==null||e.button!==0)return;
+    brushId=e.pointerId;brush.setPointerCapture(brushId);brushIce(true);
   };
-  brush.onlostpointercapture=brush.onpointercancel=brush.onpointerup=()=>brushIce(false);
-  on(canvas,'pointerdown',e=>{
-    if(mode!=='aim'||drag)return;
+  brush.onlostpointercapture=brush.onpointercancel=brush.onpointerup=e=>{
+    if(brushId===e.pointerId){brushId=null;brushIce(false)}
+  };
+  on(root,'pointerdown',e=>{
+    if(e.target!==canvas||mode!=='aim'||drag||e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
     drag={id:e.pointerId,x:e.clientX,y:e.clientY,aim,power};
   });
-  on(canvas,'pointermove',e=>{
+  on(root,'pointermove',e=>{
     if(drag?.id===e.pointerId)adjust(drag.aim+(e.clientX-drag.x)*5/min(w,720),
         drag.power+(drag.y-e.clientY)*100/max(300,h*.75),curl);
   });
-  on(canvas,'lostpointercapture',e=>{if(e.pointerId===drag?.id)drag=null});
-  on(canvas,'webglcontextlost',close);
+  for(const event of ['pointerup','pointercancel','lostpointercapture']){
+    on(root,event,e=>{if(e.pointerId===drag?.id)drag=null});
+  }
+  if(world)on(canvas,'webglcontextlost',e=>{
+    e.preventDefault();
+    if(closed||canvas===flatCanvas)return;
+    // The board, timer and input belong to the match. Change only its view.
+    if(mode!=='pause')toggle();
+    renders.dispose();canvas.replaceWith(flatCanvas);previous.prepend(canvas);
+    canvas=flatCanvas;root.dataset.renderer='2d';renders=view2d();resize();
+  });
   on(window,'resize',resize);
-  on(document,'visibilitychange',()=>{last=0;if(document.hidden&&mode!=='pause')toggle()});
+  on(document,'visibilitychange',()=>{
+    last=0;
+    if(document.hidden){if(mode!=='pause')toggle()}
+    else requestDraw();
+  });
   on(window,'blur',e=>{if(e.target===window&&mode!=='pause')toggle()});
-  setMode('intro');resize();raf=requestAnimationFrame(frame);
+  setMode('intro');resize();
   function view3d(){
     const {T,scene,renderer,camera,rink,hero,pavel}=world;
     const {root:ice,iceY:y,stones}=rink,base=ice.position;
@@ -682,6 +782,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
     const mark=circle(.222,.022,0xffd555),pulse=circle(.28,.023,0xffffff);
     const best=circle(.285,.016,0xffffff);
+    const arrowShape=new T.BufferGeometry();
+    arrowShape.setAttribute('position',new T.Float32BufferAttribute(arrow.flatMap(([x,z])=>[x,0,z]),3));
+    arrowShape.setIndex([0,1,2,0,2,6,3,4,5]);
+    const direction=add(arrowShape,0x142947);
+    direction.material.side=T.DoubleSide;
     const shade=add(new T.PlaneGeometry(1.02,1.42),0xffffff,.75);
     const smudge=document.createElement('canvas');smudge.width=smudge.height=96;
     const ctx=smudge.getContext('2d'),shadow=ctx.createRadialGradient(48,48,1,48,48,48);
@@ -765,6 +870,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
     function aimLine(){
       mark.position.set(target.x,y+.023,target.z);
+      const stone=target.obstacle;
+      if(stone){
+        direction.position.set(stone.x,y+.03,stone.z);
+        direction.rotation.y=Math.atan2(stone.x-target.x,stone.z-target.z);
+      }
       mark.material.color.set(marker);dots.material.color.set(marker);
       let count=0,x=0,z=5.85;
       for(const v of path){
@@ -774,6 +884,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       }
       dots.count=count;dots.instanceMatrix.needsUpdate=true;
     }
+    // The skinned player normally bypasses frustum culling. During the
+    // tracking shot the entire starting area can be behind the camera.
+    const clip=new T.Frustum(),vp=new T.Matrix4();
+    const launchArea={min:new T.Vector3(base.x-3,-.2,base.z+4.65),
+                      max:new T.Vector3(base.x+3,2.5,base.z+7.95)};
     let travel=0,offset=0;
     function draw(dt){
       const phase=mode==='pause'?paused:mode,pausedNow=mode==='pause';
@@ -798,6 +913,10 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       if(offset||margin)camera.setViewOffset(w,h,portrait?0:-w*.19*offset,portrait?h*(offset?.108:margin):0,w,h);
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       pose(phase,elapsed);
+      if(travel>0){
+        clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+        if(!clip.intersectsBox(launchArea))hero.visible=pavel.body.visible=false;
+      }
       stones.forEach((stone,i)=>{
         const s=board[i];
         const ready=waiting&&i===board.length;
@@ -808,6 +927,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
         stone.rotation.y=intro?i*.75:ready?aim*.15:s.angle;
       });
       mark.visible=dots.visible=waiting;
+      direction.visible=waiting&&!!target.obstacle;
       const r=phase==='view'||over||waiting?sim.result(board):null;
       best.visible=!!r?.closest;
       if(best.visible){
@@ -829,10 +949,15 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       parts.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.dispose()});
       camera.clearViewOffset();camera.zoom=1;
     }
-    return {aim:aimLine,draw,dispose,resize(){renderer.setPixelRatio(scale);renderer.setSize(w,h,false)}};
+    return {aim:aimLine,draw,dispose,resize(){
+      if(renderer.getPixelRatio()!==scale||canvas.width!==Math.floor(w*scale)||canvas.height!==Math.floor(h*scale))
+        renderer.setDrawingBufferSize(w,h,scale);
+    }};
   }
   function view2d(){
     const ctx=canvas.getContext('2d');
+    const ice=document.createElement('canvas');ice.width=288;ice.height=864;
+    window.iskraRink.paint(ice.getContext('2d'),ice.width,ice.height);
     const fill=(x,z,r,color)=>{
       ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,z,r,0,PI*2);ctx.fill();
     };
@@ -841,10 +966,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
     function rock(x,z,color,angle){
       ctx.save();ctx.translate(x,z);
-      fill(.021,.055,.25,'#14244466');fill(0,0,.235,'#192a42');fill(0,-.02,.198,'#566078');
+      fill(.027,.07,.25,'#14244472');fill(0,0,.235,'#192a42');fill(-.006,-.02,.196,'#8492a5');
+      fill(0,-.01,.161,color);fill(-.064,-.1,.04,'#ffffffb5');
       ctx.rotate(angle);
-      fill(0,0,.17,color);ctx.fillStyle='#192e49';ctx.fillRect(-.12,-.047,.24,.093);
-      ctx.fillStyle='#ffffffcb';ctx.fillRect(-.115,-.047,.22,.038);ctx.restore();
+      ctx.fillStyle='#172e51';ctx.fillRect(-.12,-.038,.24,.089);
+      ctx.fillStyle='white';ctx.fillRect(-.115,-.051,.22,.036);ctx.restore();
     }
     function draw(){
       const phase=mode==='pause'?paused:mode,waiting=phase==='aim',intro=phase==='intro';
@@ -853,22 +979,32 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       const sky=ctx.createLinearGradient(0,0,0,h);
       sky.addColorStop(0,'#1b2b51');sky.addColorStop(.51,'#476a98');sky.addColorStop(1,'#111f3d');
       ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
-      for(let i=0;i<180;i++)fill((i*179.34)%w,(i*49.21+(reduced?0:time*9))%h,.7+i%3*.45,'#ffffff8a');
-      const top=min(58,.125*h),bottom=waiting?(w<=675&&h>500?154:110):68;
+      ctx.beginPath();ctx.fillStyle='#ffffff8a';
+      for(let i=0;i<180;i++){
+        const x=(i*179.34)%w,y=(i*49.21+(reduced?0:time*9))%h,r=.7+i%3*.45;
+        ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,2*PI);
+      }
+      ctx.fill();
+      const top=min(58,.125*h),bottom=waiting?(w<=675&&(h>500||w<500)?(h<=500?116:154):h<=500?78:110):68;
       const unit=max(8,min((h-top-bottom)/15.7,w/6));
       ctx.translate(offset?w*.68:w/2,top+7.82*unit);
       ctx.scale(unit,unit);
       ctx.fillStyle='#14274d';ctx.fillRect(-2.78,-7.97,5.56,15.94);
-      const ice=ctx.createLinearGradient(-2.6,-7.8,2.6,7.8);
-      ice.addColorStop(0,'#accbe8');ice.addColorStop(.66,'#ecfaff');ice.addColorStop(1,'#bcd9fa');
-      ctx.fillStyle=ice;ctx.fillRect(-2.6,-7.8,5.2,15.6);
-      for(const s of [-1,1])for(let i=-7;i<=7;i++)fill(2.69*s,i,.049,'#ffe792');
-      ['#245bb0','#f4f9ff','#cd3b45','#f5fbff'].forEach((c,i)=>fill(0,-4.65,[1.8,1.205,.66,.238][i],c));
-      ctx.fillStyle='#27437366';ctx.fillRect(-2.6,-4.66,5.2,.025);ctx.fillRect(-.012,-7.8,.024,15.6);
-      ctx.fillStyle='#a92a4d';ctx.fillRect(-2.6,3,5.2,.06);ctx.fillRect(-2.6,-1.7,5.2,.06);
+      ctx.drawImage(ice,-2.6,-7.8,5.2,15.6);
+      for(const s of [-1,1]){
+        ctx.fillStyle='#bf9460';ctx.fillRect(s*2.696-.024,-7.8,.048,15.6);
+        for(let i=-5;i<=5;i++)fill(2.69*s,i*1.48,.076,'#ffe792');
+      }
       if(waiting){
         for(const v of path)fill(v.x,v.z,.052,marker);
         ring(target.x,target.z,.224,marker,.052);
+        const stone=target.obstacle;
+        if(stone){
+          ctx.save();ctx.translate(stone.x,stone.z);
+          ctx.rotate(-Math.atan2(stone.x-target.x,stone.z-target.z));
+          ctx.beginPath();for(const [x,z] of arrow)ctx.lineTo(x,z);
+          ctx.fillStyle='#142947';ctx.fill();ctx.restore();
+        }
         rock(0,5.85,'#ffc812',aim*.15);
       }
       const r=sim.result(board);

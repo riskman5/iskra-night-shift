@@ -126,16 +126,17 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   }
   loading.oncancel=loading.lastChild.onclick=close;
   try{
-    const sources=files[garage?'drift':'garden'].slice();
     const canvas=document.createElement('canvas');
     const webgl=!flat&&window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
     probe=webgl;
+    // The flat rink has its own renderer. Only the walk needs the kiosks.
+    const sources=curling&&!webgl?[]:files[garage?'drift':'garden'].slice();
     if(curling||webgl&&!garage)sources.push(files.curling);
     if(webgl){
       if(!window.iskraInteriorKit)sources.push(files.engine);
       if(!garage||!direct){
-        sources.push(files.promenade,files.vending);
-        if(garage)sources.push(files.cabin);else sources.push(files.yoga);
+        sources.push(files.promenade);
+        if(!direct)sources.push(files.vending,garage?files.cabin:files.yoga);
       }
       if(!garage)sources.push(files.winter);
     }

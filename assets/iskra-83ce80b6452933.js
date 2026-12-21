@@ -26109,10 +26109,12 @@ normal *= faceDirection;`,
       );
       return (e.colorSpace = Ft), (e.anisotropy = 4), e;
     }
-    var z7 = II(T7),
-      P7 = II(K7),
+    // Only Pavel and Iskra are on the standalone court. Pavel binds
+    // portraitFill and Y7 directly, without either office atlas.
+    var portraitFill = II(webAssets.portrait),
+      z7 = webAssets.courtOnly ? portraitFill : II(T7),
+      P7 = webAssets.courtOnly ? portraitFill : II(K7),
       Y7 = II(F7),
-      portraitFill = II(webAssets.portrait),
       C7 = [
         13997177, 14986386, 14128502, 14852744, 14789776, 14262404, 14460299, 10182724, 14063996, 14327171, 15115912, 14195070,
         13932406, 14326394, 14722956, 12090977, 14063996, 13208430, 14722183, 13078386, 15116949, 14196868, 13866356, 14066575,

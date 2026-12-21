@@ -576,7 +576,9 @@ window.iskraPromenade=async function(opts){
     setMode('game');cancelAnimationFrame(frame);shade.visible=false;
     feet.forEach(foot=>foot.visible=false);
     layout.beforeRide?.();
-    const done=()=>{
+    const done=finishedFlat=>{
+      // A lost rink has already continued in 2D. Do not start a second match.
+      if(curling&&finishedFlat===true){close();return}
       // Drift handles context loss on our canvas itself. Closing its 2D
       // fallback must not immediately launch a second race.
       if(renderer.getContext().isContextLost())return garage?close():fallback();
