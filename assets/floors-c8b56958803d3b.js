@@ -140,9 +140,10 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
       }
       if(!garage)sources.push(files.winter);
     }
-    await Promise.all(sources.map(load));
-    if(closed)return;
-    if(webgl&&!garage)await window.iskraCourtKit();
+    // Fetch the court models while the browser loads and parses the engine.
+    const scripts=Promise.all(sources.map(load));
+    if(webgl&&!garage)await Promise.all([scripts,window.iskraCourtKit(scripts)]);
+    else await scripts;
     if(closed)return;
     if(webgl&&!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
     const opts={sound,skin,floor,close,curling,flat:!webgl};

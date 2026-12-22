@@ -1,5 +1,5 @@
 /* Snow court outside the Moscow lobby. +Z leads back to the office. */
-window.iskraWinter=function({T,scene}){
+window.iskraWinter=function({T,scene,padelOnly=false}){
   const {PI,sin,cos,hypot,min,max}=Math,tau=PI*2;
   let seed=91031;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -20,8 +20,8 @@ window.iskraWinter=function({T,scene}){
     const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     return map;
   }
-  function mesh(geo,mat,x,y,z,rot=0){
-    const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.y=rot;scene.add(o);return o;
+  function mesh(geo,mat,x,y,z,rot=0,parent=scene){
+    const o=new T.Mesh(geo,mat);o.position.set(x,y,z);o.rotation.y=rot;parent.add(o);return o;
   }
   const basic=(args={})=>new T.MeshBasicMaterial(args);
   const lit=new T.MeshLambertMaterial(),emissive=basic(),pane=basic({transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide});
@@ -702,6 +702,10 @@ window.iskraWinter=function({T,scene}){
   block(cartX,cartZ,1.36,.51);
   pool(cartX,cartZ+.61,3.61,2.81,'#ffb04cb9');
   pool(cartX,cartZ,2.09,1.14,'#291724df');
+  // The cart sits between the baseline camera and the left service box.
+  // Share the rear glass's visibility so it returns with the garden walk.
+  const cartRoot=new T.Group();
+  cartRoot.name='Чай с облепихой';court.rear.add(cartRoot);
   function cart(x,z){
     const slat=(u,y,v,w,h,d,c,mat=lit)=>beam(x+u,y,z+v,w,h,d,c,0,mat);
     slat(0,.565,0,2.3,.57,.79,wood);
@@ -758,7 +762,7 @@ window.iskraWinter=function({T,scene}){
       const geo=new T.BufferGeometry();
       geo.setIndex(tri);geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
-      return mesh(geo,mat,X,0,Z);
+      return mesh(geo,mat,X,0,Z,0,cartRoot);
     }
     const gold=new T.MeshStandardMaterial({color:0xe7953c,roughness:.27,metalness:.65});
     // A compact analytic environment for the polished brass. Reflect the cold
@@ -804,7 +808,7 @@ window.iskraWinter=function({T,scene}){
         g.fillStyle=ao;g.fillRect(0,0,w,h);
       }
     });
-    mesh(new T.PlaneGeometry(2.51,.977),basic({map:table}),x,.925,z).rotation.x=-PI/2;
+    mesh(new T.PlaneGeometry(2.51,.977),basic({map:table}),x,.925,z,0,cartRoot).rotation.x=-PI/2;
     const ring=new T.TorusGeometry(1,.17,7,24);
     for(const s of [-1,1]){
       add(ring,lit,brass,x+s*.288,1.349,A,.083,.079,.082);
@@ -853,12 +857,11 @@ window.iskraWinter=function({T,scene}){
       g.fillStyle='#ffedc8';g.font='600 64px Onest, sans-serif';g.textAlign='center';
       g.fillText('Чай с облепихой',w/2,93,460);
     });
-    mesh(new T.PlaneGeometry(1.16,.326),basic({map:teaMark}),x,.563,z+.425);
+    mesh(new T.PlaneGeometry(1.16,.326),basic({map:teaMark}),x,.563,z+.425,0,cartRoot);
   }
-  cart(cartX,cartZ);
-  const teaJet=mesh(shaft,basic({color:0xf7a63d}),cartX,1.108,cartZ+.338);
+  const teaJet=mesh(shaft,basic({color:0xf7a63d}),cartX,1.108,cartZ+.338,0,cartRoot);
   teaJet.scale.set(.008,.102,.008);teaJet.visible=false;
-  const teaPool=mesh(shaft,basic({color:0xcd5a13}),cartX,1.076,cartZ+.342);
+  const teaPool=mesh(shaft,basic({color:0xcd5a13}),cartX,1.076,cartZ+.342,0,cartRoot);
   teaPool.name='Чай';teaJet.name='Струя';
   teaPool.scale.set(.078,.006,.078);teaPool.visible=false;
   const steamMap=texture(64,64,g=>{
@@ -867,7 +870,7 @@ window.iskraWinter=function({T,scene}){
     g.fillStyle=f;g.fillRect(0,0,64,64);
   });
   const steam=new T.InstancedMesh(disc,basic({map:steamMap,side:T.DoubleSide,transparent:true,opacity:.32,depthWrite:false}),28);
-  steam.frustumCulled=false;steam.name='Пар от самовара';scene.add(steam);
+  steam.frustumCulled=false;steam.name='Пар от самовара';cartRoot.add(steam);
   let fillAt=-50;
   function pour(t){
     if(t-fillAt<3.6)return false;
@@ -908,7 +911,7 @@ window.iskraWinter=function({T,scene}){
     if(!geometry.boundingBox)geometry.computeBoundingBox();
     const box=geometry.boundingBox.clone();
     items.forEach(([matrix],i)=>{
-      const e=matrix.elements,key=Math.floor(e[12]/6)+64*Math.floor(e[14]/6);
+      const e=matrix.elements,key=Math.floor(e[12]/3)+64*Math.floor(e[14]/3);
       if(!cells.has(key))cells.set(key,{bounds:box.clone().makeEmpty(),ids:[]});
       const cell=cells.get(key);
       cell.bounds.union(box.copy(geometry.boundingBox).applyMatrix4(matrix));
@@ -945,13 +948,17 @@ window.iskraWinter=function({T,scene}){
       m.needsUpdate=c.needsUpdate=true;
     }
   };
-  for(const [geo,materials] of batches)for(const [mat,items] of materials){
-    const chunk=new T.InstancedMesh(geo,mat,items.length);
-    items.forEach(([matrix,color],i)=>{chunk.setMatrixAt(i,matrix);chunk.setColorAt(i,new T.Color(color))});
-    if(!mat.transparent&&items.length*(geo.index||geo.attributes.position).count>30000)partition(chunk,items);
-    scene.add(chunk);
+  function flush(parent){
+    for(const [geo,materials] of batches)for(const [mat,items] of materials){
+      const chunk=new T.InstancedMesh(geo,mat,items.length);
+      items.forEach(([matrix,color],i)=>{chunk.setMatrixAt(i,matrix);chunk.setColorAt(i,new T.Color(color))});
+      if(parent===scene&&!mat.transparent&&items.length*(geo.index||geo.attributes.position).count>30000)partition(chunk,items);
+      parent.add(chunk);
+    }
+    batches.clear();
   }
-  batches.clear();
+  flush(scene);
+  if(!padelOnly){cart(cartX,cartZ);flush(cartRoot)}
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const flakes=new T.InstancedMesh(bulb,basic({color:0xdae6fa,transparent:true,opacity:.8,depthWrite:false}),reduced?150:740);
   scene.add(flakes);

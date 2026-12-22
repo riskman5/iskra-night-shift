@@ -528,7 +528,7 @@ window.iskraPromenade=async function(opts){
   function changeFloor(next){
     disposePlace();level=next;floor=-2-level;reset();
     scene=new T.Scene();
-    layout=garage?window.iskraDrift.parking({T,scene,level}):window.iskraWinter({T,scene});
+    layout=garage?window.iskraDrift.parking({T,scene,level}):window.iskraWinter({T,scene,padelOnly:direct&&!curling});
     if(!direct){
       if(garage)amenity('vendo','Выбрать перекус',-3.84,14.55,1.26,.86,PI);
       else {
@@ -569,7 +569,10 @@ window.iskraPromenade=async function(opts){
     if(mode==='end')return;
     lift?.dispose();lift=null;
     hush();mode='end';cancelAnimationFrame(frame);watch.disconnect();ev.abort();
-    disposePlace();renderer.dispose();renderer.forceContextLoss();
+    disposePlace();
+    const lost=renderer.getContext().isContextLost();
+    renderer.dispose();
+    if(!lost)renderer.forceContextLoss();
     panel.close();panel.remove();if(notify)opts.close();
   }
   function play(){
@@ -577,8 +580,8 @@ window.iskraPromenade=async function(opts){
     feet.forEach(foot=>foot.visible=false);
     layout.beforeRide?.();
     const done=finishedFlat=>{
-      // A lost rink has already continued in 2D. Do not start a second match.
-      if(curling&&finishedFlat===true){close();return}
+      // The rink and court can continue in 2D after a loss. Exit only once.
+      if(!garage&&finishedFlat===true){close();return}
       // Drift handles context loss on our canvas itself. Closing its 2D
       // fallback must not immediately launch a second race.
       if(renderer.getContext().isContextLost())return garage?close():fallback();

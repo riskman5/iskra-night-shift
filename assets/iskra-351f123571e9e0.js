@@ -26126,7 +26126,8 @@ normal *= faceDirection;`,
       x7 = new nt({ vertexColors: !0 }),
       qa = new DataView(v5.buffer, v5.byteOffset, v5.byteLength),
       X7 = [];
-    for (let i = 0, e = 0; i < 24; i++) X7.push(e), (e += 4 + 468 * 6 + 8 + qa.getUint16(e, !0) * 18 + qa.getUint16(e + 2, !0) * 2);
+    if(webAssets.courtOnly)X7[23]=0;
+    else for (let i = 0, e = 0; i < 24; i++) X7.push(e), (e += 4 + 468 * 6 + 8 + qa.getUint16(e, !0) * 18 + qa.getUint16(e + 2, !0) * 2);
     function Fb(i, e, t) {
       if (![2, 5, 9, 13, 18, 19].includes(e)) return;
       let l = e === 2 || e === 18,

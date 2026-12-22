@@ -10,39 +10,83 @@ function courtMap(T,w,h,paint){
   const texture=new T.CanvasTexture(c);texture.colorSpace='srgb';texture.anisotropy=4;
   return texture;
 }
+// Paint once on the garden's turf map or directly in the 2D backdrop.
+// P projects court metres, starting at the near baseline in either view.
+function turf(g,P,stroke,grain){
+  const top=P(0,20)[1],bottom=P(0,0)[1],width=P(1,0)[0]-P(0,0)[0];
+  function band(x,y,right,far,color){
+    g.beginPath();
+    g.moveTo(...P(x,y));g.lineTo(...P(right,y));g.lineTo(...P(right,far));g.lineTo(...P(x,far));
+    g.closePath();g.fillStyle=color;g.fill();
+  }
+  function wash(x,y,rx,ry,color){
+    const [a,b]=P(x,y);
+    g.save();g.translate(a,b);g.scale(P(x+rx,y)[0]-a,b-P(x,y+ry)[1]);
+    const light=g.createRadialGradient(0,0,0,0,0,1);
+    light.addColorStop(0,color);light.addColorStop(1,color.slice(0,7)+'00');
+    g.fillStyle=light;g.fillRect(-1,-1,2,2);g.restore();
+  }
+  g.save();
+  const sky=g.createLinearGradient(0,top,0,bottom);
+  sky.addColorStop(0,'#13346a');sky.addColorStop(.44,'#147ab0');sky.addColorStop(1,'#14316c');
+  band(-5,0,5,20,sky);g.clip();
+  for(const y of [0,17])band(-5,y,5,y+3,'#141f5670');
+  for(let i=0;i<20;i+=2)band(-5,i,5,i+1,'#c8ebff10');
+  for(const side of [-1,1]){
+    // Spill from the floodlights and the warm rail at the foot of the glass.
+    for(const y of [3.5,16.5])wash(4.47*side,y,3.4,4.5,'#7ce5fc9c');
+    for(const y of [1,5,9,13,17,19])wash(5*side,y,.56,.85,'#ffdf9c62');
+    for(let j=0;j<8;j++)band((5-j*.042)*side,0,(4.958-j*.042)*side,20,'rgba(6,29,72,'+(.4-j*.05)+')');
+  }
+  // Stencilled end marks, outside the service boxes.
+  for(const y of [1,19]){
+    const [x,z]=P(0,y),unit=P(1,y)[0]-x;
+    g.save();g.translate(x,z);g.scale(unit/100,(z-P(0,y+1)[1])/100);
+    if(y>10)g.rotate(Math.PI);
+    g.fillStyle='#cfefff86';g.font='italic 900 77px Arial,sans-serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText('ИСКРА',0,2,295);
+    for(let i=0;i<2;i++){
+      g.scale(-1,1);
+      g.fillStyle='#afd9ff77';g.fillRect(213,-2,149,4);
+      g.beginPath();
+      for(const [dx,dz] of [[-33,0],[-8,-8],[0,-42],[8,-8],[33,0],[8,8],[0,42],[-8,8]])g.lineTo(179+dx,dz);
+      g.fillStyle='#ffdb789c';g.fill();
+    }
+    g.restore();
+  }
+  // Leave the service lines legible even at the far end of a small display.
+  g.beginPath();
+  for(const y of [3,17]){g.moveTo(...P(-5,y));g.lineTo(...P(5,y))}
+  g.moveTo(...P(0,2.8));g.lineTo(...P(0,17.2));
+  g.lineWidth=stroke;g.strokeStyle='#f0fbff';g.stroke();
+  const shade=g.createLinearGradient(0,P(0,10)[1],0,P(0,9)[1]);
+  shade.addColorStop(0,'#0318378b');shade.addColorStop(1,'#0b194b00');
+  band(-5,9,5,10,shade);
+  // Repeat one patch of fibres instead of painting each tuft individually.
+  const tile=document.createElement('canvas');tile.width=tile.height=128;
+  const ink=tile.getContext('2d');
+  let seed=381;
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  for(const color of ['#02122b31','#c5eeff24']){
+    ink.fillStyle=color;
+    for(let i=0;i<1050;i++)ink.fillRect(rand()*128,rand()*128,1,1+rand()*2);
+  }
+  g.globalAlpha=grain;g.fillStyle=g.createPattern(tile,'repeat');
+  g.fillRect(P(-5,0)[0],top,10*width,bottom-top);
+  g.restore();
+}
 function court({T,scene}){
   const group=new T.Group(),rear=new T.Group();
   scene.add(group);group.name='Падел · Корт';group.add(rear);rear.name='Заднее стекло';
-  const turf=courtMap(T,1024,2048,(g,w,h)=>{
-    let seed=381;
-    const random=()=>((seed=Math.imul(seed,16807)>>>0)/4294967296);
-    const blue=g.createLinearGradient(0,0,0,h);
-    blue.addColorStop(0,'#143b79');blue.addColorStop(.42,'#196bb0');
-    blue.addColorStop(.58,'#186bb0');blue.addColorStop(1,'#153e80');
-    g.fillStyle=blue;g.fillRect(0,0,w,h);
-    g.fillStyle='#badcff0b';
-    for(let i=0;i<20;i+=2)g.fillRect(0,h*i/20,w,h/20);
-    for(let i=0;i<100000;i++){
-      g.fillStyle=i%2?'#b8e3ff22':'#041e402c';g.fillRect(random()*w,random()*h,1.3,1+random()*3);
-    }
-    for(const x of [25,w-25])for(const y of [55,h*.29,h*.71,h-55]){
-      const light=g.createRadialGradient(x,y,0,x,y,357);
-      light.addColorStop(0,'#92d4ff7c');light.addColorStop(1,'#68bdff00');
-      g.fillStyle=light;g.fillRect(x-360,y-360,720,720);
-    }
-    g.fillStyle='#f8fdff';
-    for(const y of [h*.15,h*.85])g.fillRect(0,y-3,w,6);
-    g.fillRect(w*.5-3,h*.14,6,h*.72);
-    g.strokeStyle='#e2f5ff';g.lineWidth=7;g.strokeRect(4,4,w-8,h-8);
-    const shade=g.createLinearGradient(0,h*.5,0,h*.5+81);
-    shade.addColorStop(0,'#03183763');shade.addColorStop(1,'#0b194b12');
-    g.fillStyle=shade;g.fillRect(0,h*.5,w,81);
+  const surface=courtMap(T,800,1600,(g,w,h)=>{
+    turf(g,(x,y)=>[(5+x)*w/10,h-y*h/20],5,1);
+    g.strokeStyle='#dff3ff';g.lineWidth=5;g.strokeRect(3,3,w-6,h-6);
   });
   const mat=(color,roughness=.54,metalness=.1)=>new T.MeshStandardMaterial({color,roughness,metalness});
   const mesh=(geometry,material,x,y,z,parent=group)=>{
     const o=new T.Mesh(geometry,material);o.position.set(x,y,z);parent.add(o);return o;
   };
-  const court=mesh(new T.PlaneGeometry(10,20),new T.MeshStandardMaterial({map:turf,roughness:.89}),0,.007,0);
+  const court=mesh(new T.PlaneGeometry(10,20),new T.MeshStandardMaterial({map:surface,roughness:.89}),0,.007,0);
   court.rotation.x=-Math.PI*.5;court.receiveShadow=true;court.name='Падел · Покрытие';
   const powder=mat(0x233663,.31,.36),steel=mat(0x637796,.29,.45),gold=mat(0xfab148,.33,.23);
   const led=new T.MeshBasicMaterial({color:0xffe6aa}),snow=mat(0xe4efff,.95,0);
@@ -108,13 +152,18 @@ function court({T,scene}){
     items.forEach((m,i)=>batch.setMatrixAt(i,m));parent.add(batch);
   }
   // The centre of the net sags six centimetres relative to the uprights.
-  const fabric=courtMap(T,2048,192,(g,w,h)=>{
-    g.fillStyle='#08152f';
-    for(let i=0;i<w;i+=12)g.fillRect(i,0,2.2,h);
-    for(let i=0;i<h;i+=12)g.fillRect(0,i,w,2.2);
-    g.fillStyle='#fffdf8';g.fillRect(0,0,w,14);g.fillStyle='#122040';g.fillRect(0,h-4,w,4);
-    g.fillStyle='#d5efff1c';g.fillRect(0,14,w,h-18);
+  // One metre of knotted net, repeated between the two posts.
+  const fabric=courtMap(T,192,192,(g,w,h)=>{
+    g.fillStyle='#06102a';
+    for(let i=0;i<w;i+=12){
+      g.fillRect(i,0,2.7,h);g.fillRect(0,i,w,2.7);
+      for(let j=0;j<h;j+=12)g.fillRect(i-.7,j-.7,4,4);
+    }
+    g.fillStyle='#132346';g.fillRect(0,0,w,19);g.fillRect(0,h-6,w,6);
+    g.fillStyle='#fffdf8';g.fillRect(0,0,w,14);
+    g.fillStyle='#8db3ce';g.fillRect(0,11,w,1);
   });
+  fabric.wrapS=1000;fabric.repeat.x=10; // RepeatWrapping
   const sheet=new T.PlaneGeometry(9.92,.94,30,1);
   const positions=sheet.attributes.position;
   for(let i=0;i<positions.count;i++){
@@ -226,11 +275,12 @@ window.iskraGarden={court,open(opts={}){
   const el=q=>root.querySelector(q);
   const [help,pause,exit,lob,hit,again,expert,leave]=root.querySelectorAll('button');
   const [own,away]=root.querySelectorAll('output b');
-  const shade=el('aside'),hint=el('footer b'),canvas=opts.world?.renderer.domElement||el('canvas');
+  const shade=el('aside'),hint=el('footer b'),flat=el('canvas');
+  let canvas=opts.world?.renderer.domElement||flat;
   const previous=canvas.parentElement,call=document.createElement('span');
   root.dataset.render=opts.world?'webgl':'flat';
   if(opts.world){
-    el('canvas').replaceWith(canvas);
+    flat.replaceWith(canvas);
     if(!opts.direct){
       exit.setAttribute('aria-label','Вернуться в сад');leave.textContent='Вернуться в сад';
     }
@@ -241,7 +291,7 @@ window.iskraGarden={court,open(opts={}){
   const touch=matchMedia('(pointer:coarse)').matches;
   const {sin,cos,abs,min,max,PI,hypot,sqrt}=Math;
   const tau=2*PI,clamp=(n,a,b)=>max(a,min(b,n)),mix=(a,b,t)=>a+(b-a)*t;
-  let c,W,H,mid,top,bottom,unit,vert,scale,pixel,raf,last=0,clock=0,closed=false;
+  let c,W,H,mid,top,bottom,unit,vert,scale,pixel,raf=null,last=0,clock=0,closed=false;
   const depth=y=>1/(1+.036*y);
   const X=(x,y)=>mid+unit*x*depth(y), Y=(y,z=0)=>bottom-((bottom-top)*.086*y+z*vert)*depth(y);
   const P=(x,y,z=0)=>[X(x,y),Y(y,z)];
@@ -361,22 +411,8 @@ window.iskraGarden={court,open(opts={}){
       pine(X(d*7.2,2),Y(2)+.052*H,H*.52);
     }
     // The snow stops at the glass. The playing area is brushed blue turf.
-    const corners=[P(-5,0),P(-5,20),P(5,20),P(5,0)];
-    poly(corners,grad(0,top,0,bottom,'#22478d','#2d80ba','#245aa0','#182e69'),'#daeaff',3*scale);
-    c.save();c.clip();
-    for(let i=0;i<20;i+=2)poly([P(-5,i),P(5,i),P(5,i+1),P(-5,i+1)],'#b1d5ff09');
-    for(const x of [-4,4]){
-      glow(X(x,11),Y(11),unit*4,'#6eb9ff47');
-      glow(X(x,3),Y(3),unit*3,'#9b8cff32');
-    }
-    for(let i=0;i<26500;i++){
-      const x=mid+unit*(random()*10-5),y=mix(top,bottom,random());
-      rect(x,y,1.3*scale,.72*scale,i%2?'#f7ffff1a':'#051e481b');
-    }
-    for(const y of [3,17])line(P(-5,y),P(5,y),'#e1faff',2*scale);
-    line(P(0,2.8),P(0,17.2),'#defaff',2*scale);
-    poly([P(-5,10),P(5,10),P(5,9),P(-5,9)],'#1b2c5b6b');
-    c.restore();
+    turf(c,P,2.2*scale,.42);
+    poly([P(-5,0),P(-5,20),P(5,20),P(5,0),P(-5,0)],null,'#daeaff',2*scale);
     // Glass panels and the snow-covered top rail, with narrow specular seams.
     function glass(a,b){
       const l=P(...a),r=P(...b),u=P(...a,2.7),v=P(...b,2.7);
@@ -508,7 +544,7 @@ window.iskraGarden={court,open(opts={}){
   const hero={y:2.4,x:-1.6},pavel={y:17.6,x:.8};
   const keys=new Set();
   const ball={},trail=[],ripples=[];
-  const model=opts.world?match3D(opts.world):null;
+  let model=opts.world?match3D(opts.world):null;
   let a=0,b=0,rally=0,phase,hold=0,finger,aim,buffer=0,high=false,status='',message='',until=0;
   let startY,depthStart,depthAim;
   let pro=false,unlocked=!!window.iskraLife?.found('padel');
@@ -547,9 +583,13 @@ window.iskraGarden={court,open(opts={}){
   function strike(){
     const dx=(ball.time>0?ball.where:ball.x)-hero.x;
     const near=abs(dx)<=reach;
-    const timed=ball.time<prepare+lead&&ball.time>-late;
+    // After the rear glass, the ball can bounce twice before getting
+    // back to a player standing at the net. Prompt a retreat in time.
+    const retreat=ball.vy>0&&ball.to===hero&&ball.bounces>0&&
+      ball.time-lead>(ball.vz+sqrt(max(0,ball.vz**2+2*gravity*(ball.z-.1))))/gravity;
+    const timed=!retreat&&ball.time<prepare+lead&&ball.time>-late;
     const armed=timed&&(finger!=null||buffer>0&&ball.time<buffer+lead);
-    return {dx,near,timed,armed};
+    return {dx,near,timed,armed,retreat};
   }
   function markerScale(shot){
     return !reduced&&shot.near&&shot.timed?1+.24*clamp((ball.time-lead)/prepare,0,1):1;
@@ -626,7 +666,7 @@ window.iskraGarden={court,open(opts={}){
     const me=ball.to===hero;
     const steer=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'));
     move(hero,finger!=null?aim:hero.x+steer*.5,7.8,dt);
-    if(model){
+    if(opts.world){
       // Re-solve the intercept as the player comes to the net. Waiting
       // for a floor bounce is mandatory on the serve only.
       const advance=finger!=null?depthAim-hero.y:Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
@@ -641,6 +681,9 @@ window.iskraGarden={court,open(opts={}){
     const goal=me?guard:ball.age<delay?pavel.x:ball.where;
     const chase=pro?max(2.6,4.1-.24*max(0,rally-3)):max(2,3.34-.18*max(0,rally-3));
     move(pavel,goal,me?2.45:chase,dt);
+    // A queued swing can reach contact part-way through this substep.
+    // Check the window before consuming the final fraction of the buffer.
+    const queued=buffer>0&&ball.time<buffer+lead;
     buffer=max(0,buffer-dt);
     ball.age+=dt;ball.time-=dt;
     const prev=ball.y;
@@ -668,10 +711,10 @@ window.iskraGarden={court,open(opts={}){
     const body=ball.to;
     if(ball.time>.23)body.side=ball.where>=body.x?1:-1;
     const gap=abs(body.x-ball.x);
-    const volley=model&&me&&ball.y>5.04&&ball.z<1.66;
+    const volley=opts.world&&me&&ball.y>5.04&&ball.z<1.66;
     if((ball.bounces||volley)&&ball.time<lead&&ball.time>(me?-late:-.025)&&ball.z>.1){
       if(me){
-        if(gap<=reach&&(buffer>0||finger!=null))send(hero,buffer>0&&high);
+        if(gap<=reach&&(queued||finger!=null))send(hero,queued&&high);
       }else if(gap<1.09)send(pavel);
     }
   }
@@ -803,7 +846,8 @@ window.iskraGarden={court,open(opts={}){
       camera.rotation.set(Math.atan((bottom/H-.5)*2*half)-slope,0,0,'YXZ');
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       pointerScale=point.set(1,0,7.6).project(camera).x*mid;
-      renderer.setPixelRatio(pixel);renderer.setSize(W,H,false);
+      if(renderer.getPixelRatio()!==pixel||canvas.width!==Math.floor(W*pixel)||canvas.height!==Math.floor(H*pixel))
+        renderer.setDrawingBufferSize(W,H,pixel);
     }
     // Local Y runs from the grip through the head. X follows the strings,
     // leaving the striking surface facing the ball through the swing.
@@ -853,7 +897,8 @@ window.iskraGarden={court,open(opts={}){
       const run=clamp(pavel.dx/3.34,-1,1),stride=sin(t*14)*run;
       actor.x=pavel.x+clamp(reach-s*.8,-.25,.25)*effort;
       actor.z=-8.05;actor.yaw=run*.16+s*.46*effort-s*.49*follow;
-      actor.pose(t,false,goat.position,2,actor);
+      // Use the same distance-based detail as on the garden walk.
+      actor.pose(t,false,goat.position,hypot(camera.position.x-actor.x,camera.position.z-actor.z),actor);
       actor.elapsed=t;actor.body.castShadow=false;actor.shadow.visible=false;
       actor.body.position.set(actor.x,.015,actor.z);actor.body.rotation.set(0,actor.yaw,0);
       kit.posePavel(actor,.16+.079*abs(stride)+.13*effort);
@@ -916,7 +961,7 @@ window.iskraGarden={court,open(opts={}){
       axis+=(wanted-axis)*(1-Math.exp(-4.2*dt));camera.position.x=axis;
       camera.updateMatrixWorld();
       pointerScale=point.set(axis+1,0,10-hero.y).project(camera).x*mid;
-      cue.visible=coming&&ball.time>-late;
+      cue.visible=coming&&!shot.retreat&&ball.time>-late;
       if(cue.visible)guide(shot);else mark.visible=false;
       spot.visible=aura.visible=orb.visible=live||serve;
       ghost.visible=live&&!reduced;
@@ -975,10 +1020,10 @@ window.iskraGarden={court,open(opts={}){
   function draw(dt=0){
     const live=phase==='play',coming=live&&ball.to===hero;
     const shot=coming&&strike();
-    const moveTip=model?'WASD — движение':'← → — движение';
+    const moveTip=opts.world?'WASD — движение':'← → — движение';
     const label=phase==='serve'? (touch?'После подачи веди Искру к метке':'Пробел — подать   ·   '+moveTip+'   ·   ↑ — свеча'):
       phase==='point'?message:coming&&ball.time>-late?
-        (!shot.near?(touch?'Веди к метке':shot.dx>0?'К метке →':'← К метке'):
+        (shot.retreat?'Назад к задней линии':!shot.near?(touch?'Веди к метке':shot.dx>0?'К метке →':'← К метке'):
          shot.armed?'Удар готов':touch?'Удерживай палец':shot.timed?'Пробел — удар':'Дождись белой метки'):
         (touch?'Веди Искру пальцем':moveTip+'   ·   ↑ — свеча');
     if(hint.textContent!==label)hint.textContent=label;
@@ -999,7 +1044,7 @@ window.iskraGarden={court,open(opts={}){
           oval(x,y,(i%3+1)*.52*scale,(i%3+1)*.62*scale,'#f8fbffb0');
       }
     }
-    if(coming&&ball.time>-.109){
+    if(coming&&!shot.retreat&&ball.time>-late){
       const x=X(clamp(ball.where-Math.sign(ball.where)*.66,-4.15,4.15),hero.y),y=Y(hero.y)+5*scale;
       const r=unit*.60*markerScale(shot),ready=shot.near&&shot.timed;
       c.beginPath();c.ellipse(x,y,r,.24*r,0,0,tau);
@@ -1035,26 +1080,45 @@ window.iskraGarden={court,open(opts={}){
     const size=clamp(min(W*.048,H*.031),14,30);
     if(subtitle)scoreLine(subtitle,H<490?49:max(14,H*.024)+46,min(size,24),phase==='serve'?'#fff':undefined);
   }
-  function frame(now){
-    if(closed)return;
-    const dt=min(.08,(now-last)/1000);last=now;
-    if(shade.hidden){
-      let left=dt*(reduced?.75:1);
-      while(left>0){const t=min(left,1/120);step(t);left-=t}
-      draw(dt);
-    }
-    raf=requestAnimationFrame(frame);
+  function active(){
+    return shade.hidden&&!closed&&!document.hidden&&(!reduced||phase==='play'||phase==='point');
   }
-  function stop(){keys.clear();finger=null;buffer=0}
+  function schedule(){
+    if(raf===null&&active())raf=requestAnimationFrame(frame);
+  }
+  function sleep(){
+    cancelAnimationFrame(raf);raf=null;last=0;
+  }
+  function frame(now){
+    raf=null;
+    if(!active())return;
+    const dt=last?clamp((now-last)/1000,0,.16):0;last=now;
+    const was=phase;
+    let left=dt*(reduced?.75:1);
+    while(left>1e-9&&shade.hidden){const t=min(left,1/120);step(t);left-=t}
+    if(!reduced||was!=='point'||phase!==was)draw(dt);
+    if(was==='point'&&phase==='serve')hit.focus({preventScroll:true});
+    if(!active())last=0;
+    schedule();
+  }
+  function playShot(loft){
+    action(loft);
+    schedule();
+  }
+  function stop(){
+    keys.clear();buffer=0;
+    if(finger!=null&&canvas.hasPointerCapture(finger))canvas.releasePointerCapture(finger);
+    finger=null;
+  }
   function show(kind){
-    stop();
+    stop();sleep();
     const result=kind==='result',teach=kind==='help';
     shade.hidden=false;call.hidden=el('header').inert=el('footer').inert=true;
     el('h2').textContent=result?(a>b?'Искра победила!':'Павел победил'):teach?'Падел в зимнем саду':'Пауза';
     el('p').textContent=result?a+' : '+b+'   ·   '+(pro?(a>b?'Победа над профи!':'Попробуй сменить угол удара.'):a>b?'В режиме «Профи» Павел прикрывает линию. Попробуй ударить по диагонали.':'Попробуй направлять мяч в свободный угол.'):
       (touch?'Веди Искру к золотой метке. Удерживай палец до удара. Мяч слева от Искры полетит в левый угол, справа — в правый.':
        'Веди Искру к метке стрелками ← → или A и D. Когда метка побелеет, нажми пробел. Держи направление для удара в нужный угол или отпусти, чтобы Искра выбрала свободный.')+
-      (model?'\n\n'+(touch?'Веди пальцем вверх к сетке или вниз к задней линии.':'W — к сетке, S — назад.')+' У сетки можно бить с лёта.':'')+
+      (opts.world?'\n\n'+(touch?'Веди пальцем вверх к сетке или вниз к задней линии.':'W — к сетке, S — назад.')+' У сетки можно бить с лёта.':'')+
       '\n\n'+(touch?'Кнопка «Свеча»':'Стрелка ↑')+' отправит мяч по высокой дуге. Играй от стекла после отскока от пола. Успей до второго отскока!'+
       '\n\nДля победы набери 5 очков.';
     expert.hidden=!unlocked||!(result||teach&&!pro&&phase==='serve'&&!a&&!b);
@@ -1065,20 +1129,27 @@ window.iskraGarden={court,open(opts={}){
   function resume(){
     if(phase==='over')ready();
     shade.hidden=true;call.hidden=el('header').inert=el('footer').inert=false;
-    hit.focus({preventScroll:true});last=performance.now();
+    hit.focus({preventScroll:true});last=0;
+    if(reduced&&phase==='serve')draw();
+    schedule();
   }
   function toggle(){if(shade.hidden)show('pause');else if(phase!=='over')resume()}
   function down(e){
     if(e.ctrlKey||e.altKey||e.metaKey||e.key==='Tab')return;
     if(!['KeyP','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','Space','Enter','Escape'].includes(e.code))return;
     e.stopImmediatePropagation();
-    if(e.code==='Enter'&&e.target.closest('button'))return;
-    if(e.code==='Space'&&(!shade.hidden||e.target.matches('header button')))return;
-    e.preventDefault();keys.add(e.code);if(e.repeat)return;
+    if((e.code==='Enter'||e.code==='Space')&&e.target.closest('button')&&e.target!==hit){
+      if(e.repeat)e.preventDefault();
+      return;
+    }
+    e.preventDefault();
+    if(!shade.hidden&&e.code!=='Escape'&&e.code!=='KeyP')return;
+    if(e.repeat)return;
+    keys.add(e.code);
     if(e.code==='Escape'||e.code==='KeyP'){
       if(phase==='over')close();else toggle();
-    }else if(e.code==='ArrowUp')action(true);
-    else if(e.code==='Space'||e.code==='Enter')action(false);
+    }else if(e.code==='ArrowUp')playShot(true);
+    else if(e.code==='Space'||e.code==='Enter')playShot(false);
   }
   function up(e){keys.delete(e.code)}
   function track(e){
@@ -1087,40 +1158,72 @@ window.iskraGarden={court,open(opts={}){
     depthAim=depthStart+(startY-e.clientY)*23/H;
   }
   function press(e){
-    if(finger!=null||phase!=='play')return;
+    if(!shade.hidden||finger!=null||phase!=='play'||e.button!==0)return;
     depthStart=hero.y;startY=e.clientY;
     canvas.setPointerCapture(e.pointerId);finger=e.pointerId;track(e);
   }
   function release(e){if(finger===e.pointerId)finger=null}
-  const gestures={pointerdown:press,pointermove:track,lostpointercapture:release,pointerup:release,pointercancel:release,webglcontextlost:close};
-  for(const [name,fn] of Object.entries(gestures))canvas.addEventListener(name,fn);
-  function suspend(){if(shade.hidden&&phase==='play')show('pause')}
-  function hidden(){if(document.hidden)suspend()}
-  function resizeGame(){resize();draw()}
+  const gestures={pointerdown:press,pointermove:track,lostpointercapture:release,pointerup:release,pointercancel:release};
+  function bind(surface){
+    for(const [name,fn] of Object.entries(gestures))surface.addEventListener(name,fn);
+  }
+  function unbind(surface){
+    for(const [name,fn] of Object.entries(gestures))surface.removeEventListener(name,fn);
+    surface.removeEventListener('webglcontextlost',lost);
+  }
+  function lost(event){
+    event.preventDefault();
+    if(closed||!model)return;
+    if(phase!=='over'){
+      show('pause');
+      el('p').textContent='Искра  '+a+' : '+b+'  Павел\n\n3D недоступно. Игра продолжится в 2D с того же места.';
+    }
+    // Keep the rally and score, switching only the projection and input surface.
+    unbind(canvas);model.dispose();model=null;
+    canvas.replaceWith(flat);previous.prepend(canvas);canvas=flat;bind(canvas);
+    call.remove();root.dataset.render='flat';
+    exit.setAttribute('aria-label','Выйти из сада');leave.textContent='Выйти';
+    resizeGame();
+  }
+  bind(canvas);
+  if(model)canvas.addEventListener('webglcontextlost',lost);
+  function suspend(){
+    if(shade.hidden&&phase==='play')show('pause');
+    else stop();
+  }
+  function hidden(){
+    if(document.hidden){suspend();sleep()}
+    else schedule();
+  }
+  function resizeGame(){
+    if(!root.clientWidth||!root.clientHeight)return;
+    stop();trail.length=ripples.length=0;
+    resize();draw();
+  }
   function close(){
     if(closed)return;
-    closed=true;cancelAnimationFrame(raf);
+    closed=true;sleep();stop();
     window.removeEventListener('keydown',down,true);
     window.removeEventListener('keyup',up,true);
     window.removeEventListener('resize',resizeGame);
     window.removeEventListener('blur',suspend);
     document.removeEventListener('visibilitychange',hidden);
-    for(const [name,fn] of Object.entries(gestures))canvas.removeEventListener(name,fn);
+    unbind(canvas);
     if(model){
       model.dispose();previous.insertBefore(canvas,previous.firstChild);
     }
     audio?.close().catch(()=>{});
-    root.close();root.remove();opts.close?.();
+    root.close();root.remove();opts.close?.(!!opts.world&&!model);
   }
   exit.onclick=leave.onclick=close;
   pause.onclick=toggle;help.onclick=()=>show('help');
   root.oncancel=e=>{e.preventDefault();toggle()};
-  hit.onclick=()=>action(false);lob.onclick=()=>action(true);
+  hit.onclick=()=>playShot(false);lob.onclick=()=>playShot(true);
   again.onclick=()=>{if(phase==='over'){pro=false;a=b=0}resume()};
   expert.onclick=()=>{pro=true;a=b=0;if(phase==='serve')ready();resume()};
   window.addEventListener('keydown',down,true);window.addEventListener('keyup',up,true);
   window.addEventListener('resize',resizeGame);document.addEventListener('visibilitychange',hidden);
   window.addEventListener('blur',suspend);
-  ready();resizeGame();hit.focus({preventScroll:true});raf=requestAnimationFrame(frame);
+  ready();resizeGame();hit.focus({preventScroll:true});schedule();
 }};
 })();
