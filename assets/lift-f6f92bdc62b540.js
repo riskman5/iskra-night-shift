@@ -83,7 +83,11 @@ window.addEventListener('keydown',e=>{
   if(document.activeElement!==document.body&&!activeUI.dialog.contains(document.activeElement))return;
   e.stopImmediatePropagation();
   if(e.code==='Tab')return;
-  if(['Enter','Space','NumpadEnter'].includes(e.code)&&e.target.closest?.('button'))return;
+  if(['Enter','Space','NumpadEnter'].includes(e.code)&&e.target.closest?.('button')){
+    // A held key must not click the newly focused floor or Resume button.
+    if(e.repeat)e.preventDefault();
+    return;
+  }
   e.preventDefault();
   if(!e.repeat)activeUI.key(e.code);
 },true);

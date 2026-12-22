@@ -1114,9 +1114,12 @@ function open(opts={}){
     const renderer=view;
     cancelAnimationFrame(frame);
     view=null;stop();displayMode();
-    if(liftPhase==='calling')openDoors();
-    else if(liftPhase==='entering')board();
-    else if(ride)finishTrip();
+    if(liftPhase==='calling'||liftPhase==='entering'){
+      // Cancelling the panel must reveal the landing even if the cabin never loaded.
+      arrive(names[floor][0]);
+      if(liftPhase==='calling')openDoors();
+      else board();
+    }else if(ride)finishTrip();
     else if(destination&&!['photoWing','bonusGame','vendo','horns'].includes(destination))arrive(destination);
     else arrive(names[floor][0]);
     renderer.dispose(true);

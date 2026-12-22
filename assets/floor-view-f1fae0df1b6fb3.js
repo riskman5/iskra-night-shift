@@ -594,7 +594,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       building=null;
     }
     scene.add(passenger,skyline);
-    if(!cabin)skyline.position.y=level(floor);
+    if(!cabin){skyline.visible=true;skyline.position.y=level(floor)}
     doorPose?.(0);
     renderer.shadowMap.needsUpdate=!cabin&&needShadow;
     needShadow=false;
@@ -642,7 +642,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     camera.lookAt(x,1.09,-.6+actor.z*.69);
     placeActor(actor,t);
     skyline.position.y=level(from)+(level(to)-level(from))*progress;
-    traffic?.(t);
+    // In portrait the opaque front wall can fill the entire view. Test
+    // the far edge of both side windows, with clearance for the camera tilt.
+    const halfWidth=(camera.position.z+1.84)/camera.projectionMatrix.elements[0];
+    skyline.visible=Math.abs(x)+halfWidth>=1.86;
+    if(skyline.visible)traffic?.(t);
     cabin(number,direction,open,progress,to);
     renderer.render(scene,camera);
   }

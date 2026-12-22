@@ -10,7 +10,7 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
   const ink=metal(0x282733),steel=metal(0x918479),brass=metal(0xf0b875,.24);
   const channel=glow(0x0e1016),lamp=glow(0xffefc9),edge=glow(0xffcc79);
   const cube=new T.BoxGeometry(1,1,1),cylinder=new T.CylinderGeometry(1,1,1,20);
-  const picture=new T.PlaneGeometry(1,1,4,4);
+  const picture=new T.PlaneGeometry(1,1);
   const statics=new Map(),dummy=new T.Object3D();
   function add(geometry,material,x,y,z,w,h,d,ry=0,rx=0){
     dummy.position.set(x,y,z);
@@ -24,10 +24,11 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
   const box=(m,...dims)=>add(cube,m,...dims);
   const plate=(m,x,y,z,w,h,angle)=>add(picture,m,x,y,z,w,h,1,angle);
   const rod=(m,x,y,z,r,len,ry=0)=>add(cylinder,m,x,y,z,r,len,r,ry,pi/2);
-  function paint(w,h,draw){
+  function paint(w,h,draw,scale=1){
     const c=document.createElement('canvas');
-    c.width=w;c.height=h;
-    draw(c.getContext('2d'),w,h);
+    c.width=Math.round(w*scale);c.height=Math.round(h*scale);
+    const g=c.getContext('2d');
+    g.scale(c.width/w,c.height/h);draw(g,w,h);
     const map=new T.CanvasTexture(c);
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
     return new T.MeshBasicMaterial({map});
@@ -51,16 +52,33 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
     }
     gradient(g,w,h,[[0,'#000008ae'],[.065,'#fff0cf22'],[.46,'#ffecdb00'],[.86,'#00102f20'],[1,'#0a0a16c9']],true);
   }
-  // An inset brass double line and the soft reflections of the light channels.
+  // Honed stone. Keep the veins continuous under the inlay and use the
+  // same four-point stars as the doors. All lighting here is baked once.
   const stone=paint(768,1024,(g,w,h)=>{
-    g.fillStyle='#484144';g.fillRect(0,0,w,h);
-    for(let y=0;y<6;y++)for(let x=0;x<4;x++){
-      g.fillStyle=['#726868','#746969','#786e6c'][(x+y*5)%3];
-      g.fillRect(192*x+1,y*178+1,191,177);
+    gradient(g,w,h,[[0,'#39333a'],[.42,'#60565b'],[.79,'#595055'],[1,'#282734']],true);
+    for(let i=0;i<90;i++){
+      const x=rand()*w,y=rand()*h;
+      spot(g,x,y,60+rand()*142,28+rand()*65,i%2?'#ebd5ae10':'#0a102225');
     }
-    for(let i=0;i<23000;i++){
-      g.fillStyle=i%3?'#1f162428':'#f6eadb43';
-      g.fillRect(rand()*w,rand()*h,rand()*2.2,rand()*1.7);
+    for(let i=0;i<34;i++){
+      let y=rand()*(h+400)-80,slope=.15+rand()*.41;
+      g.beginPath();g.moveTo(0,y);
+      for(let x=3;x<w;x+=3){
+        slope=slope*.92+.026+(rand()-.5)*.29;
+        y+=4*(rand()-.5)-3*slope;
+        g.lineTo(x,y);
+      }
+      g.strokeStyle='#20162712';g.lineWidth=4+rand()*6;g.stroke();
+      g.strokeStyle=i%4?'#ffe6c119':'#ffe6c138';g.lineWidth=.8+rand();g.stroke();
+    }
+    for(let i=0;i<7800;i++){
+      g.fillStyle=i%3?'#1f162428':'#f6eadb40';
+      g.fillRect(rand()*w,rand()*h,rand()*2.4,rand()*1.9);
+    }
+    for(let i=1;i<=5;i++){
+      g.fillStyle='#19151e82';g.fillRect(0,i*178,w,1.4);
+      if(i<4)g.fillRect(i*192,0,1.4,h);
+      g.fillStyle='#ffefdc35';g.fillRect(0,i*178+1.4,w,1);
     }
     for(const x of [0,w]){
       const side=x?-1:1;
@@ -70,11 +88,24 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
       spot(g,x+side*203,86,13,327,'#ffefd583');
     }
     spot(g,w*.5,362,243,469,'#ffe9c233');
+    const gold=g.createLinearGradient(0,0,w,0);
+    for(const [t,color] of [[0,'#c69b68'],[.23,'#ffe7a9'],[.5,'#c99862'],[.77,'#ffe7a9'],[1,'#c69b68']])
+      gold.addColorStop(t,color);
+    g.strokeStyle=gold;
     for(const i of [59,68]){
       g.lineWidth=i===59?3:1.55;
-      g.strokeStyle='#d5b484';g.beginPath();g.roundRect(i,i,w-2*i,707-2*i,88);g.stroke();
+      g.beginPath();g.roundRect(i,i,w-2*i,707-2*i,88);g.stroke();
     }
-  });
+    for(const x of [103,w-103])for(const y of [103,604]){
+      g.save();g.translate(x,y);g.rotate(pi/4);
+      g.fillStyle='#2d2a36';g.fillRect(-23,-23,46,46);g.strokeRect(-23,-23,46,46);
+      g.fillStyle=gold;g.beginPath();
+      for(let i=0;i<4;i++){
+        g.lineTo(6,0);g.lineTo(14,14);g.rotate(pi/2);
+      }
+      g.fill();g.restore();
+    }
+  },.75);
   const tile=new T.Mesh(picture,stone);
   tile.rotation.x=-pi/2;tile.scale.set(3.92,5.3,1);tile.position.set(0,0,.75);scene.add(tile);
   box(ink,0,-.061,1,4,.119,6);
@@ -121,14 +152,14 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
     rod(lamp,s*1.758,.965,.389,.004,3.588);
   }
 
-  const panels=paint(256,768,(g,w,h)=>{
+  const panels=paint(192,512,(g,w,h)=>{
     gradient(g,w,h,[[0,'#171922'],[.42,'#37343a'],[.83,'#27272e'],[1,'#14151e']]);
     grain(g,w,h);
   });
   const doors=[];
   for(const s of [-1,1]){
     const door=new T.Mesh(picture,doorSurface);
-    door.scale.set(s*.913,2.32,1);door.position.set(s*.457,1.15,-1.951);
+    door.scale.set(s*.915,2.32,1);door.position.set(s*.457,1.15,-1.951);
     scene.add(door);doors.push(door);
     box(ink,1.451*s,1.454,-1.9,1.105,2.908,.088);
     plate(panels,1.444*s,1.461,-1.851,1.066,2.858);
@@ -163,7 +194,7 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
     for(let i=0;i<184;i+=4)g.fillRect(0,i,480,1);
     display.map.needsUpdate=true;
   }
-  const display=paint(480,184,g=>indicator=g);
+  const display=paint(480,184,g=>indicator=g,2/3);
   plate(display,0,2.548,-1.77,.939,.36);
   // Matching shield and mechanical button bank, with a live brass target ring.
   const emblem=paint(240,260,(g,w,h)=>{
@@ -172,27 +203,32 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
     g.fill(new Path2D('M1 1H31V17Q31 24 24 28L16 33 8 28Q1 24 1 17Z'));
     g.fillStyle='#191920';
     g.fill(new Path2D('M7 7H25V13Q24 11.5 21.6 11.5H18.6V21L16 23L13.4 21V11.5H10Q8 11.5 7 13Z'));
-  });
+  },.6);
   box(brass,-1.344,1.652,-1.813,.396,.424,.095);
   plate(emblem,-1.344,1.652,-1.762,.384,.413);
   for(let i=0;i<9;i++)box(i%3?steel:brass,-1.345,.84+i*.044,-1.828,.398,.019,.05);
   box(brass,1.344,1.388,-1.818,.424,1.49,.082);
-  box(channel,1.344,1.388,-1.769,.404,1.463,.024);
+  // One faceplate for the recessed keys and the 27 speaker holes.
   const buttons=window.iskraLift.stops[0],spacing=1.143/buttons.length;
-  const keys=paint(160,128*buttons.length,(g,w,h)=>{
-    g.fillStyle='#0e1016';g.fillRect(0,0,w,h);
+  const buttonY=i=>1.45+((buttons.length-1)/2-i)*spacing;
+  const keys=paint(128,464,(g,w,h)=>{
+    gradient(g,w,h,[[0,'#100f16'],[.22,'#27262d'],[.8,'#15151b'],[1,'#080910']]);
+    g.translate(w/2,h/2);g.scale(w/404,h/1463);
     g.textAlign='center';g.textBaseline='middle';g.font='600 56px Onest, sans-serif';
     buttons.forEach((value,i)=>{
-      const y=i*128+64;
-      g.beginPath();g.arc(80,y,53,0,2*pi);g.fillStyle='#35323a';g.fill();
-      g.lineWidth=6;g.strokeStyle='#a99885';g.stroke();
-      g.fillStyle='#fff2d5';g.fillText(value,80,y+3);
+      const y=1388-1000*buttonY(i);
+      g.beginPath();g.arc(0,y,spacing*416,0,2*pi);g.fillStyle='#35323a';g.fill();
+      g.lineWidth=6;g.strokeStyle='#baa58b';g.stroke();
+      g.fillStyle='#fff2d5';g.fillText(value,0,y+3);
     });
+    for(let j=0;j<3;j++)for(let i=-4;i<=4;i++){
+      g.beginPath();g.arc(i*24,654-j*24,5,0,2*pi);
+      g.fillStyle='#08080c';g.fill();g.lineWidth=2;g.strokeStyle='#958878';g.stroke();
+    }
   });
-  plate(keys,1.344,1.45,-1.753,spacing*1.25,1.143);
-  const chosen=new T.Mesh(new T.TorusGeometry(spacing*.44,.006,6,36),glow(0xffcd46));
+  plate(keys,1.344,1.388,-1.753,.404,1.463);
+  const chosen=new T.Mesh(new T.TorusGeometry(spacing*.44,.006,5,24),glow(0xffcd46));
   chosen.position.set(1.344,0,-1.742);scene.add(chosen);
-  for(let j=0;j<3;j++)for(let i=-4;i<=4;i++)rod(steel,1.344+i*.024,.734+j*.024,-1.754,.005,.014);
 
   // The warm landing extends behind both leaves. A recessed halo and a
   // second threshold keep a convincing depth cue even in portrait framing.
@@ -203,7 +239,7 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
       g.fillStyle='#ffedb870';g.fillRect(x+4,0,1,h);
     }
     for(const x of [105,410])spot(g,x,0,88,341,'#ffedbc');
-  });
+  },.75);
   plate(landing,0,1.51,-4.85,5.63,3.2);
   const carpet=paint(512,320,(g,w,h)=>{
     gradient(g,w,h,[[0,'#4e3630'],[.47,'#d7ad87'],[1,'#9b795a']],true);
@@ -218,10 +254,10 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
     for(let i=0;i<5;i++){
       g.fillStyle='#66513f9c';g.fillRect(i*128,0,1,h);g.fillRect(0,i*80,w,1);
     }
-  });
+  },.75);
   add(picture,carpet,0,-.005,-3.45,5.56,3.12,1,0,-pi/2);
   // Light from the hall pools on the polished stone as the leaves separate.
-  const spill=paint(256,256,(g,w,h)=>{
+  const spill=paint(96,96,(g,w,h)=>{
     for(let i=0;i<5;i++)spot(g,w/2,0,w*.5,h,'#ffdea825');
   });
   spill.transparent=true;spill.depthWrite=false;
@@ -234,7 +270,7 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
   }
   // Wayfinding sign and a pair of tall leafy planters beyond the threshold.
   let sign,landingFloor;
-  const destinationName=paint(640,128,g=>sign=g);
+  const destinationName=paint(640,128,g=>sign=g,.75);
   const names={'-2':'Подкова','-3':'Змейка','-4':'Шпильки',1:'Лобби',2:'Спортзал',3:'Дринкит  ·  Столовая',4:'Долями',5:'T-Pay',17:'Офис'};
   box(brass,0,1.759,-4.773,1.91,.411,.158);
   plate(destinationName,0,1.759,-4.69,1.878,.376);
@@ -273,14 +309,16 @@ window.iskraCabin=function(T,scene,parking,doorSurface){
   rim.position.set(-2.2,1.5,-1.5);scene.add(rim);
   const doorway=new T.PointLight(0xffd69f,0,4.35);
   doorway.position.set(0,1.85,-1.82);scene.add(doorway);
+  const hall=[landing,carpet,spill,destinationName,planter];
   return function pose(number,direction,open,progress,destination){
     const id=number+':'+direction;
     if(id!==previous){show(number,direction);previous=id}
     const button=buttons.indexOf(destination);
-    chosen.visible=button>=0;chosen.position.y=1.45+((buttons.length-1)/2-button)*spacing;
+    chosen.visible=button>=0;chosen.position.y=buttonY(button);
     doors[0].position.x=-(.457+open*.925);
     doors[1].position.x=.457+open*.925;
     doorway.intensity=2.1+open*10;
+    for(const surface of hall)surface.visible=open>0;
     spill.opacity=open;
     if(open>0&&landingFloor!==number){
       sign.fillStyle='#201e26';sign.fillRect(0,0,640,128);
