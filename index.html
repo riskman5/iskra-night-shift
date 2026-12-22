@@ -9450,7 +9450,7 @@ window.iskraClub = (() => {
         moment = {stage:"setup", age:0, duration:m === 1 ? .72 : .5, side,
           win:false, x:fe.x, y:fe.y, player:b.x, depth:b.y, reduce:reduced.matches};
         if (m === 1) drawSmash ||= createSmashShot(n);
-        ee.clear();
+        clearKeys();
         // The steering thumb can stay on the table while the other thumb
         // intercepts. Ignore aim during the shot, keep its pointer until lift.
         if (m < 2) He = -1;
@@ -9693,7 +9693,7 @@ window.iskraClub = (() => {
           (le = ie = !1),
           ($e = 0.47),
           (He = actionPointer = -1),
-          ee.clear();
+          clearKeys();
         for (let Se of G) Se.life = 0;
         drillPocket = null;
         if (decider && !m) rackDrill();
@@ -9743,7 +9743,7 @@ window.iskraClub = (() => {
       function we(Se) {
         let Te = Se === void 0;
         (R = Te ? "pause" : "end"),
-          ee.clear(),
+          clearKeys(),
           (le = !1),
           ($e = 0.47),
           (He = actionPointer = -1),
@@ -9881,7 +9881,7 @@ window.iskraClub = (() => {
           (n.width = a.width = 1),
           (courtLayout = ""),
           (equipment=[]),
-          ee.clear(),
+          clearKeys(),
           (He = actionPointer = -1),
           De("click"),
           i());
@@ -9984,8 +9984,19 @@ window.iskraClub = (() => {
         const speed = Ye("ArrowDown","ArrowUp","KeyS","KeyW");
         k += turn * m0 * (speed > 0 ? 2.14 : speed < 0 ? .14 : .83);
       }
+      // Keep a short direction press through one physics step, even if
+      // keyup arrives before the next frame. Held keys keep their speed.
+      let tapX = 0, tapY = 0;
+      function clearKeys() {
+        ee.clear();
+        tapX = tapY = 0;
+      }
       function steer(code) {
         te = false;
+        if (m && !ce) {
+          tapX = Ye("ArrowLeft", "ArrowRight", "KeyA", "KeyD");
+          tapY = Ye("ArrowUp", "ArrowDown", "KeyW", "KeyS");
+        }
         // A key can be pressed and released entirely between physics steps.
         if (!m && !ie && ["ArrowLeft","ArrowRight","KeyA","KeyD"].includes(code)) turnCue();
         wakeTable();
@@ -10002,17 +10013,17 @@ window.iskraClub = (() => {
               We && !Se.repeat && (R === "pause" ? rt() : R === "end" ? ot() : xe());
             return;
           }
+          // Tab can move focus to Pause during a charge. Only a new press
+          // may activate that button or a newly focused result action.
+          if (actionKey && We && Se.repeat) {
+            Se.preventDefault(); Se.stopImmediatePropagation(); return;
+          }
           if (R === "play" && moment && momentKey(Se)) return;
           if (R === "play" && Te === "Tab" && We) {
             Se.preventDefault(), Se.stopImmediatePropagation(), document.activeElement === o && !c.disabled ? c.focus() : o.focus();
             return;
           }
           if (R !== "play") {
-            // Holding Enter through a score or a focus change must not
-            // activate the button to which the modal just moved focus.
-            if (actionKey && We && Se.repeat) {
-              Se.preventDefault(); Se.stopImmediatePropagation(); return;
-            }
             if (Te === "Tab" && We) {
               let ct = R === "pause" ? f : shiftMatch ? $ : Z;
               Se.shiftKey && document.activeElement === ct && ($.focus(), Se.preventDefault()),
@@ -10030,7 +10041,17 @@ window.iskraClub = (() => {
         }
       }
       window.addEventListener("keydown", at, !0), window.addEventListener("keyup", at, !0);
+      // Pointer-up waits for the last mouse button. With a second button
+      // down, releasing the left one arrives as a pointer-move instead.
+      function releaseShot(ev) {
+        if (m || R !== "play" || ev.pointerType !== "mouse" || ev.button !== 0 || (ev.buttons & 1)) return false;
+        if (ev.pointerId !== He && ev.pointerId !== actionPointer) return false;
+        if (ev.pointerId === He) { He = -1; ni("table"); }
+        if (ev.pointerId === actionPointer) { actionPointer = -1; ni("button"); }
+        return true;
+      }
       function Oe(Se) {
+        if (releaseShot(Se)) return;
         if (R !== "play" || moment || (He === -1 ? Se.pointerType !== "mouse" : Se.pointerId !== He)) return;
         if (He === -1 && Se.pointerType === "mouse" && ee.size &&
             (Ye("ArrowLeft","ArrowRight","KeyA","KeyD") || Ye("ArrowUp","ArrowDown","KeyW","KeyS"))) return;
@@ -10083,6 +10104,7 @@ window.iskraClub = (() => {
           c.setPointerCapture(Se.pointerId);
           Et("button");
         }),
+        c.addEventListener("pointermove", releaseShot),
         c.addEventListener("pointerup", (Se) => {
           if (actionPointer !== Se.pointerId) return;
           actionPointer = -1;
@@ -10097,12 +10119,12 @@ window.iskraClub = (() => {
         if (ev.pointerId !== He) return;
         He = -1;
         te = false;
-        if (chargeSource === "table") { le = false; $e = .47; }
+        if (chargeSource === "table") { le = false; $e = .47; wakeTable(); }
       }
       function cancelAction(ev) {
         if (ev.pointerId !== actionPointer) return;
         actionPointer = -1;
-        if (chargeSource === "button") { le = false; $e = .47; }
+        if (chargeSource === "button") { le = false; $e = .47; wakeTable(); }
       }
       function he(Se, Te) {
         let We = bs(Se.vx, Se.vy);
@@ -10503,8 +10525,8 @@ window.iskraClub = (() => {
           if(Math.ceil(shiftSeconds) !== seconds) l("clubGoal").textContent = matchGoal();
         }
         (W -= m0), (ae -= m0), (K -= m0), (ge -= m0), (ke -= m0);
-        let Se = Ye("ArrowLeft", "ArrowRight", "KeyA", "KeyD"),
-          Te = Ye("ArrowUp", "ArrowDown", "KeyW", "KeyS"),
+        let Se = Ye("ArrowLeft", "ArrowRight", "KeyA", "KeyD") || tapX,
+          Te = Ye("ArrowUp", "ArrowDown", "KeyW", "KeyS") || tapY,
           We = h ? Se : Te,
           ct = h ? Te : -Se,
           Zt = m === 1 ? 644 : m === 2 ? 824 : 935,
@@ -10512,6 +10534,7 @@ window.iskraClub = (() => {
           Ut = te ? Ie.x : b.x + m0 * We * Zt,
           Tt = te ? Ie.y : b.y + m0 * ct * Zt,
           mi = m === 2 ? Nn(K > 0 ? b.y - m0 * 1450 : Tt, Y ? 248 : 43, Ji - 40) : b.y;
+        tapX = tapY = 0;
         if(m===2 && b.y>330 && fe.y>410 && T0(fe.x)>202 && b.x*fe.x>0)et=162;
         Ee(b, Nn(Ut, -et, et), mi, K > 0 && m === 2 ? 1460 : Zt);
         for (let hi = X.length - 1; hi >= 0; hi--) {
@@ -10668,12 +10691,19 @@ window.iskraClub = (() => {
       let courtLayout = "";
       function Ri() {
         if (R === "closed") return;
+        const wasPortrait = q;
         (Q = t.clientWidth),
           (D = t.clientHeight),
           (M = Ca(devicePixelRatio || 1, 2, Sh(28e5 / (Q * D)))),
           (q = Q < D * 0.996),
           (h = q || m === 1),
           Qe();
+        // A rotation can move the table or the strike button out from
+        // under a finger. Drop that gesture without spending the shot.
+        if (!m && q !== wasPortrait) {
+          He = actionPointer = -1;
+          if (chargeSource === "table" || chargeSource === "button") { le = false; $e = .47; }
+        }
         let Se = l("cgTop").getBoundingClientRect().bottom + 8,
           Te = l("cgBottom").getBoundingClientRect().top - 10;
         (F = m === 1 ? (q ? 0.799 : 0.416) : 0.949), (_ = m === 1 ? (q ? 264e-6 : 562e-6) : 0);
@@ -10697,10 +10727,11 @@ window.iskraClub = (() => {
             if (!moment.reduce) n.style.transformOrigin = de(fe.x,fe.y)+"px "+pe(fe.x,fe.y)+"px";
           }
         }
-        ul();
+        ul(true);
       }
       window.addEventListener("resize", Ri);
       function lt() {
+        patchCount = 0;
         equipment=[];
         if (m === 0) {
           for (let i=0; i<ey.length; i++) equipmentMap(i,19,18,48,44,()=>poolBall(i));
@@ -10945,8 +10976,19 @@ window.iskraClub = (() => {
         s.restore();
         if (m === 0) {
           s.save();pitchSpace(s);
-          // Two pools of overhead light and flecks of baize, in two strokes.
+          // Soft bands from the overhead shades run across the nap of the cloth.
           for(const side of [-1,1])poolLight(0,side*235,330,275,"#92fcff50");
+          for(const side of [-1,1]){
+            poolLight(0,side*264,Ui,174,"#82e1de36");
+            poolLight(side*Ui,0,143,Ji,"#02133772");
+            poolLight(0,side*Ji,Ui,146,"#02153d63");
+          }
+          // Feather the brush marks to keep the guide legible on the weave.
+          for(let j=-4;j<4;j++){
+            const y=j*Ji/4;
+            s.fillStyle=Ue(0,y,0,y+Ji/4,"#94efed00","#0017380d","#94efed02","#91eee60f","#94efed00");
+            s.fillRect(-Ui,y,2*Ui,Ji/4);
+          }
           for(const tint of ["#00113228","#bdfaff1f"]){
             s.beginPath();
             for(let i=0;i<2200;i++){
@@ -10963,6 +11005,8 @@ window.iskraClub = (() => {
             s.save();s.rotate(edge*O3/2);s.translate(0,-(long?Ui:Ji));
             const cap=Ue(0,-42,0,-21,"#522222","#ab693d","#753929","#48202a");
             $t(-span+34,-40,2*span-68,18,1,cap);
+            Dt(-span+34,-38,span-34,-38,"#ffe9adab",1.6);
+            Dt(-span+34,-24,span-34,-24,"#140c21c4",1.6);
             for(let i=0;i<12;i++){
               const y=-39+Te()*15;
               s.beginPath();s.moveTo(-span+36,y);
@@ -10979,6 +11023,9 @@ window.iskraClub = (() => {
               if(!long&&dir===1)continue;
               s.save();s.scale(dir,1);
               const start=long?33:-span+39;
+              // Contact shadow just below the cushion, stopping at the jaws.
+              s.fillStyle=Ue(0,0,0,22,"#000e26aa","#00133122","#00274400");
+              s.fillRect(start,0,span-39-start,22);
               s.beginPath();s.moveTo(start,0);s.lineTo(span-39,0);
               s.lineTo(span-27,-18);s.lineTo(start-10,-18);s.closePath();
               s.fillStyle=Ue(0,0,0,-18,"#00223d","#0b7096","#2384a7","#0b536f","#063049");
@@ -10993,8 +11040,18 @@ window.iskraClub = (() => {
             s.save();s.translate(x,y);
             poolLight(1,3,53,53,"#010626e0");
             dt(0,0,radius+4,radius+4,Ue(-32,-30,28,34,"#3a1715","#e69946","#fff9c8","#84452a","#e9aa56","#502019"),"#200e13",1.6);
-            dt(0,0,radius,radius,Ue(0,-radius,0,radius,"#100913","#24121f","#875139","#29171c"),"#120c13",2);
-            dt(0,-3,radius-2,radius-5,"#050914","#3f292e",2);
+            // A stitched leather liner wraps over the brass ring. Recess the
+            // mesh in shadow so the pocket reads clearly even below 30 px.
+            dt(0,0,radius,radius,Ue(-21,-28,20,32,"#815031","#301525","#502822","#ae6935"),"#140c19",1.7);
+            const mouth=radius-7;
+            dt(0,0,mouth,mouth,Ue(0,-mouth,0,mouth,"#050619","#060d1b","#17243a"),"#130912",2);
+            s.setLineDash([3,4]);
+            dt(0,0,radius-3.6,radius-3.6,null,"#ffe1acb0",1.45);
+            s.setLineDash([]);
+            s.beginPath();s.arc(0,0,mouth-1,0,Qh);s.clip();
+            for(let j=-6;j<=6;j++)for(let sign of [-1,1])
+              Dt(j*10,-1,j*10+sign*27,31,"#c9b7a12f",1.6);
+            dt(0,-7,mouth-1,mouth-4,"#030714bd");
             s.restore();
           }
           s.restore();
@@ -11153,15 +11210,44 @@ window.iskraClub = (() => {
       function Ot(Se, Te, We) {
         return Ca((Ui - 16 - Math.sign(Te) * Se.x) / T0(Te), (Ji - 16 - Math.sign(We) * Se.y) / T0(We));
       }
+      // While balls roll, only their old footprints and the target ring
+      // need fresh cloth. Use device pixels, including the shadow and a
+      // filtering margin. A new layout, guide or particle burst resets this.
+      const patches = new Int32Array(3 * (E.length + 1));
+      let patchCount = 0;
+      function rememberPatch(x,y,radius) {
+        const pad = Math.ceil(radius * H * M) + 2;
+        patches[patchCount++] = Math.floor(x * M) - pad;
+        patches[patchCount++] = Math.floor(y * M) - pad;
+        patches[patchCount++] = pad * 2 + 1;
+      }
+      function restoreTable() {
+        if (patchCount && !m && ie) {
+          for (let i=0; i<patchCount; i+=3) {
+            const x=patches[i], y=patches[i+1], size=patches[i+2];
+            r.drawImage(a,x,y,size,size,x,y,size,size);
+          }
+        } else r.drawImage(a,0,0);
+        patchCount = 0;
+      }
       function di() {
+        const rolling = ie && !G.some(point => point.life > 0);
         if (drillPocket && d < drills.length) {
           const {x,y} = drillPocket, size = H * (y ? 43 : 39);
-          dt(de(x,y), pe(x,y), size,size*F,null,"#ffdd42",4*H);
+          if (rolling) rememberPatch(de(x,y),pe(x,y),48);
+          dt(de(x,y),pe(x,y),size,size*F,null,"#21182b99",8*H);
+          dt(de(x,y),pe(x,y),size,size*F,null,"#ffdd42",4*H);
+          // Repeat the contact ring inside the target pocket.
+          dt(de(x,y),pe(x,y),size*.56,size*.56*F,"#ffd43814","#ffda597d",1.7*H);
           if (!ie) {
             const cx = de(contact.x,contact.y), cy = pe(contact.x,contact.y);
             dt(cx,cy,20*H,20*H,"#ffdc3730","#2a1f29ad",6*H);
             dt(cx,cy,20*H,20*H,null,"#ffdc37",3.5*H);
             dt(cx,cy,4.5*H,4.5*H,"#ffdc37");
+            for(const side of [-1,1]){
+              Dt(cx+side*24*H,cy,cx+side*32*H,cy,"#ffe572",3*H);
+              Dt(cx,cy+side*24*H,cx,cy+side*32*H,"#ffe572",3*H);
+            }
           }
         }
         if (!ie && E[0].on && !(drillPocket && d === drills.length)) {
@@ -11215,7 +11301,9 @@ window.iskraClub = (() => {
           const ball = E[i];
           if (!ball.on) continue;
           r.save();
-          r.translate(de(ball.x,ball.y),pe(ball.x,ball.y));
+          const x=de(ball.x,ball.y), y=pe(ball.x,ball.y);
+          if (rolling) rememberPatch(x,y,31);
+          r.translate(x,y);
           r.scale(H,H);
           stamp(i);
           r.restore();
@@ -11359,7 +11447,14 @@ window.iskraClub = (() => {
         r.restore();
       }
       let H0 = l("cgBar");
-      function ul() {
+      let idleAngle = null;
+      function ul(force = false) {
+        // The result message has its own timer. Its expiry changes the HUD,
+        // not the cloth, so do not repaint a stationary rack on every tick.
+        if (!m && !ie && !le && !G.some(point => point.life > 0)) {
+          if (!force && idleAngle === k) return;
+          idleAngle = k;
+        } else idleAngle = null;
         const shot = moment || finalShot;
         if (m === 1 && shot && drawSmash) {
           const u = Ca(1, shot.age / shot.duration);
@@ -11372,7 +11467,7 @@ window.iskraClub = (() => {
         }
         if (
           (r.setTransform(1, 0, 0, 1, 0, 0),
-          r.drawImage(a, 0, 0),
+          restoreTable(),
           r.setTransform(M, 0, 0, M, 0, 0),
           (r.lineCap = r.lineJoin = "round"),
           m === 0)
@@ -11412,8 +11507,9 @@ window.iskraClub = (() => {
       const paddleLimit = () => m === 3 ? Ui : m === 1 ? 228 : 219;
       function tableAtRest() {
         if (moment || oe > 0) return false;
-        if (!m) return !ie && !le && !Ye("ArrowLeft","ArrowRight","KeyA","KeyD") && !G.some(point => point.life > 0);
-        if (!Y || ce || b.vx || b.vy || ee.size) return false;
+        // At full power the cue and gauge are stationary until input resumes.
+        if (!m) return !ie && (!le || $e === 1) && !Ye("ArrowLeft","ArrowRight","KeyA","KeyD") && !G.some(point => point.life > 0);
+        if (!Y || ce || b.vx || b.vy || ee.size || tapX || tapY) return false;
         if (!te) return true;
         const limit = paddleLimit();
         return b.x === Nn(Ie.x,-limit,limit) && (m !== 2 || b.y === Nn(Ie.y,248,Ji-40));
