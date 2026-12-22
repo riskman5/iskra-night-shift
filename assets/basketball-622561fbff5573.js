@@ -5,7 +5,7 @@ window.iskraSports.basketball = {
   controls:touch=>(touch?'Зажми экран':'Зажми пробел или кнопку мыши')+
     ' и отпусти на жёлтом. При сближении попробуй финт'+(touch?'.':' (F).')+
     ' Для стенки дай пас'+(touch?'':' (R)')+' и на жёлтом выбери свободного игрока. В защите есть два блока'+(touch?'.':' (B).'),
-  create({T,scene,camera,canvas,ui,style,touch,reduce,eco,score,finish,tone,person,goat}){
+  create({T,scene,camera,canvas,ui,options,style,touch,reduce,eco,score,finish,tone,person,goat}){
     const {sin,cos,min,max,hypot,abs,PI}=Math, tau=2*PI;
     const clamp=n=>max(0,min(1,n));
     function smooth(n){n=clamp(n);return n*n*(3-2*n)}
@@ -39,11 +39,15 @@ window.iskraSports.basketball = {
       const key=light?'light':'body';
       if(!groups.has(key))groups.set(key,[]);
       const tint=new T.Color(color);
-      if(geo.index)geo=geo.toNonIndexed();
+      // All static primitives are indexed. Keep the shared vertices and
+      // upload only the attributes used by the two untextured materials.
+      geo.deleteAttribute('uv');
+      if(light)geo.deleteAttribute('normal');
       const colors=new Float32Array(geo.attributes.position.count*3);
       for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
       geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      geo.rotateX(rot);geo.translate(x,y,z);
+      if(rot)geo.rotateX(rot);
+      geo.translate(x,y,z);
       groups.get(key).push(geo);
     }
     function box(x,y,z,w,h,d,c,light=false,rot=0){
@@ -199,6 +203,39 @@ window.iskraSports.basketball = {
             for(let j=0;j<12;j++)g.fillRect(x+rng()*.15,y+rng()*2,.012,rng()*.6);
           }
         }
+        // Varnished maple. Narrow growth rings, knots and rubber scuffs
+        // are painted once, using no extra maps or changes to the ball seed.
+        g.save();
+        for(let j=0;j<106;j++){
+          const x=j*.17-9,z=3.7+4.9*sin(13.72*j);
+          g.lineWidth=.012;
+          g.strokeStyle='#ffedbf42';g.beginPath();g.moveTo(x+.013,-1.57);g.lineTo(x+.013,12.42);g.stroke();
+          for(let k=1;k<5;k++){
+            const u=x+.029*k;
+            g.beginPath();
+            g.moveTo(u,-1.57);
+            g.bezierCurveTo(u-.055,z-1.1,u+.043,z-.76,u+.014,z);
+            g.bezierCurveTo(u-.05,z+.92,u+.061,z+1.37,u,12.42);
+            g.strokeStyle=k%2?'#5a251831':'#ffe2a92b';g.stroke();
+          }
+          if(j%3===1){
+            g.beginPath();g.ellipse(x+.083,z,.021,.14,.017,0,tau);
+            g.strokeStyle='#60221537';g.stroke();
+          }
+        }
+        for(let j=1;j<=68;j++){
+          const x=3.96*sin(j*17.13),z=4.22+2.89*cos(8.71*j);
+          g.lineWidth=.019+j%4*.006;g.strokeStyle=j%3?'#4120382e':'#fff4c83d';
+          g.beginPath();g.arc(x,z,.19+j%9*.068,j,j+.67);g.stroke();
+        }
+        // A narrow turquoise inlay around the lane and along the arc.
+        g.lineWidth=.106;g.strokeStyle='#298694';
+        g.strokeRect(-2.54,-mouth,5.08,5.89);
+        g.beginPath();g.arc(0,0,6.84,0,PI);g.stroke();
+        g.lineWidth=.024;g.strokeStyle='#ffe398';
+        g.strokeRect(-2.64,-mouth,5.28,5.99);
+        g.beginPath();g.arc(0,0,6.94,0,PI);g.stroke();
+        g.restore();
         g.lineWidth=.052;g.strokeStyle='#ffedcd';
         g.strokeRect(-7.5,-mouth,15,14);g.strokeRect(-2.45,-mouth,4.9,5.8);
         g.beginPath();g.arc(0,4.225,1.8,0,tau);g.stroke();
@@ -313,7 +350,7 @@ window.iskraSports.basketball = {
       box(0,3.008,boardZ+.052,.228,.15,.058,rust,true);
       box(0,3.045,-.296,.096,.029,.142,rust,true);
       solid(new T.TorusGeometry(rim,.012,8,56),rust,0,hoopY,0,PI/2,true);
-      const braid=[];
+      const braid=[],rod=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3();
       for(let j=0;j<12;j++){
         const a=tau*j/12;
         for(const s of [-1,1]){
@@ -323,10 +360,9 @@ window.iskraSports.basketball = {
             const p=new T.Vector3(sin(theta)*r,-.012-.46*t,cos(theta)*r);
             if(prev){
               const strand=new T.CylinderGeometry(.0042,.0042,prev.distanceTo(p)+.003,4,1,true);
-              const middle=p.clone().add(prev).multiplyScalar(.5);
-              const rod=new T.Object3D();
-              rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),p.clone().sub(prev).normalize());
-              rod.position.copy(middle);rod.updateMatrix();
+              strand.deleteAttribute('uv');strand.deleteAttribute('normal');
+              rod.quaternion.setFromUnitVectors(up,axis.subVectors(p,prev).normalize());
+              rod.position.addVectors(p,prev).multiplyScalar(.5);rod.updateMatrix();
               strand.applyMatrix4(rod.matrix);braid.push(strand);
             }
             prev=p;
@@ -545,10 +581,11 @@ window.iskraSports.basketball = {
       }
     }
     function pass(){
+      if(buzzer)return decide(true);
       if(stage==='read')choose(0);
       else give();
     }
-    for(const [btn,action] of [[passBtn,pass],[shootBtn,()=>choose(1)]]){
+    for(const [btn,action] of [[passBtn,pass],[shootBtn,()=>buzzer?decide(false):choose(1)]]){
       btn.onpointerdown=e=>{if(e.isPrimary&&e.button===0)action()};
       btn.onclick=e=>{if(!e.detail)action()};
     }
@@ -755,6 +792,7 @@ window.iskraSports.basketball = {
       defend();
     }
     function reset(){
+      if(buzzer)return resetBuzzer();
       assists=0;lastFinisher=1;fooled=baskets=0;turn=0;slot=0;attempts=2;blocks=0;points=[0,0];made=swishes=clock=spin=0;
       // Pavel's accuracy varies between matches. A close contest stays attainable
       // since one of his two long shots is deliberately ambitious.
@@ -764,8 +802,10 @@ window.iskraSports.basketball = {
       place();
     }
     function begin(key){
+      if(buzzer)return decide(false);
       if(stage==='read'){choose(1);return}
       if(player||stage!=='ready'||holder!==null)return;
+      canvas.focus({preventScroll:true});
       holder=key;stage='hold';charge=0;
       if(!feint&&slot){
         passBtn.hidden=true;fake.disabled=true;fake.removeAttribute('data-hot');
@@ -773,6 +813,7 @@ window.iskraSports.basketball = {
       }
     }
     function prime(error){
+      if(ui.contains(document.activeElement))canvas.focus({preventScroll:true});
       release=error;timer=0;stage='jump';attack.hidden=track.hidden=true;
       // A late or short contested attempt can meet Pavel's palm.
       // Centre releases and free throws always clear the challenge.
@@ -820,6 +861,7 @@ window.iskraSports.basketball = {
         gauge(0);
       }
     }
+    canvas.addEventListener('blur',()=>{if(typeof holder==='string')cancel()});
     canvas.addEventListener('contextmenu',e=>e.preventDefault());
     canvas.addEventListener('pointerdown',e=>{
       if(e.button!==0||!e.isPrimary||ui.hidden)return;
@@ -831,6 +873,11 @@ window.iskraSports.basketball = {
       if(holder===e.pointerId)cancel();
     });
     function key(code,down){
+      if(buzzer){
+        if(down&&code==='KeyR')decide(true);
+        if(down&&(code==='Enter'||code==='Space'))decide(document.activeElement===passBtn);
+        return;
+      }
       if(down&&(code==='KeyR'||document.activeElement===passBtn&&(code==='Enter'||code==='Space')))pass();
       else if(down&&(code==='KeyF'||document.activeElement===fake&&(code==='Enter'||code==='Space')))pump();
       else if(down&&(code==='KeyB'||document.activeElement===blockBtn&&(code==='Enter'||code==='Space')))block();
@@ -839,11 +886,17 @@ window.iskraSports.basketball = {
     function point(){
       scored=true;netTime=0;points[player]+=value;contact.set(0,hoopY,0);
       if(!player){made++;if(!hitRim&&!hitBoard)swishes++;if(feint==='open')baskets++}
-      updateScore();
-      if(play){
+      if(buzzer){
+        score(...points,'Под сирену');
+        caption(lob?'Никита · +2':'Искра · +3',lob?'В одно касание!':'Победная трёшка!');
+      }else if(play){
+        updateScore();
         assists++;lastFinisher=play.shooter;
         caption((play.shooter?'Никита':'Искра')+' · +'+value,play.shooter?'С паса Искры!':'Стенка с Никитой!');
-      }else caption(names[player]+' · +'+value,hitBoard?'От щита!':hitRim?'От дужки!':value===3?'Чистая трёшка!':'Чистое попадание!');
+      }else{
+        updateScore();
+        caption(names[player]+' · +'+value,hitBoard?'От щита!':hitRim?'От дужки!':value===3?'Чистая трёшка!':'Чистое попадание!');
+      }
       tone(660,.22);tone(988,.19,'sine',.027);
     }
     function collide(dx,dy,dz,radius,restitution){
@@ -914,6 +967,7 @@ window.iskraSports.basketball = {
       }
     }
     function advance(){
+      if(buzzer)return finishBuzzer();
       turn++;
       if(turn<2*marks.length){place();return}
       stage='done';
@@ -924,12 +978,13 @@ window.iskraSports.basketball = {
     }
     function update(dt){
       clock+=dt;timer+=dt;
+      if(buzzer&&updateBuzzer(dt))return;
       if(stage==='give'||stage==='return')spin-=dt*5.3;
       else if(stage==='ready'&&!player)spin+=dt*2.1;
       if(netTime>=0)netTime+=dt;
       if(leap>=0&&stage!=='flight'&&stage!=='result')leap+=dt;
       if(stage==='give'||stage==='read'||stage==='return'){setup();return}
-      if(!player&&slot){
+      if(!buzzer&&!player&&slot){
         if(feint){
           fakeTime+=dt;
           if(feint==='open'&&fakeTime>=windowTime&&(stage==='ready'||stage==='hold')){
@@ -961,7 +1016,7 @@ window.iskraSports.basketball = {
         if(scored&&!flash&&netTime>.14){tone(1320,.21);flash=true}
         if((!scored&&(bounce||shotTime>travel+1.6))||(scored&&netTime>.64)){
           stage='result';timer=0;
-          if(!scored&&!blocked)caption(play?.shooter?'Никита':names[player],hitRim?'Чуть-чуть мимо':release<0?'Недолёт':'Перелёт');
+          if(!buzzer&&!scored&&!blocked)caption(play?.shooter?'Никита':names[player],hitRim?'Чуть-чуть мимо':release<0?'Недолёт':'Перелёт');
         }
       }else if(stage==='result'){
         if(bounce||scored)flight(dt);
@@ -990,7 +1045,8 @@ window.iskraSports.basketball = {
       tell.visible=!!guard&&stage==='ready'&&!feint;
       mark.visible=true;
       actors[2].root.visible=shades[3].visible=!!slot&&!player;
-      if(play)drawPlay(lift,shot,flying,after);
+      if(buzzer)drawBuzzer(lift,shot,flying,after);
+      else if(play)drawPlay(lift,shot,flying,after);
       else{
         if(actors[2].root.visible)playPose(2,wing,0,spread(wing),Math.atan2(-wing,dist-spread(wing)),'hold',.62);
         for(let i=0;i<2;i++){
@@ -1058,6 +1114,7 @@ window.iskraSports.basketball = {
       // Start from behind the shooter. Follow long shots into the hoop, then pull
       // back to the same point before the other turn. Reduced motion keeps a fixed lens.
       effects();
+      if(buzzer)return buzzerCamera();
       const dolly=reduce||blocked?0:flying?smooth((shotTime/travel-.2)/.8):after?1-setBack:0;
       const up=reduce||blocked?0:flying?sin(PI*clamp(shotTime/travel)):0;
       const pair=actors[2].root.visible;
@@ -1078,10 +1135,169 @@ window.iskraSports.basketball = {
       camera.lookAt((sin(angle)*(dist-.66)-cos(angle)*.18)*stop,
         mix(angleY,1.48,stop),(cos(angle)*(dist-.66)+sin(angle)*.18)*stop);
     }
+    // Optional last possession. Nikita cuts to the rim and Pavel must
+    // choose between following him and contesting Iskra at the arc.
+    const challenge={id:'buzzer',title:'Под сирену · Серия побед'};
+    const modeBtn=document.createElement('button');
+    modeBtn.id='bbMode';modeBtn.textContent='Испытание «Под сирену»';
+    options.append(modeBtn);
+    let buzzer=false,tries=0,streakWins=0,stayBack,lob,decision,reason;
+    const limit=5,gather=.2,lobTime=1.03,meeting=gather+lobTime;
+    function help(){
+      if(!buzzer)return;
+      return 'Вы с Никитой уступаете Павлу 9:10. До сирены пять секунд. Следи за Павлом и выбери свободного игрока. Сколько атак подряд вы выиграете?';
+    }
+    function controls(){
+      if(!buzzer)return;
+      return 'В жёлтой зоне нажми один раз. Павел вышел к Искре — '+(touch?'«Навес»':'R (навес Никите)')+
+        '. Остался у кольца — '+(touch?'«Бросок»':'пробел (трёшка Искры)')+'.';
+    }
+    modeBtn.onclick=()=>{
+      buzzer=!buzzer;
+      modeBtn.textContent=buzzer?'Вернуться к пяти точкам':'Испытание «Под сирену»';
+      reset();
+    };
+    function resetBuzzer(){
+      turn=8;points=[9,10];attempts=0;clock=spin=shotTime=0;
+      made=swishes=0;lob=null;decision=-1;reason='';
+      stayBack=tries===1||tries>1&&Math.random()<.5;
+      place();angle=0;
+      // Teach both reads before varying the pace of Nikita's cut. Even
+      // the last in-band lob leaves time for the finish before the horn.
+      ideal=tries<2?.605:.52+.085*Math.random();
+      width=reduce?.13:touch?.12:.105;
+      zone.style.left=100*(ideal-width)+'%';zone.style.width=200*width+'%';
+      fake.hidden=true;
+      passBtn.hidden=shootBtn.hidden=false;
+      passBtn.textContent=touch?'Навес':'R · Навес';
+      shootBtn.textContent=touch?'Бросок':'Пробел · Бросок';
+      mark.material.color.setHex(0x82fff3);
+      decisionMeter();
+    }
+    function decisionMeter(){
+      const visible=clock>=1.08;
+      const target=!visible?'give':stayBack?'shoot':'return';
+      if(meter.dataset.play!==target)meter.dataset.play=target;
+      const v=clock/limit,hot=abs(v-ideal)<=width;
+      if(hot&&!meter.hasAttribute('data-hit'))tone(890,.13);
+      meter.toggleAttribute('data-hit',hot);
+      pin.style.left=bar.style.width=100*v+'%';
+      score(...points,'До сирены · '+(limit-clock).toFixed(1).replace('.',',')+' с');
+      caption(!visible?'Одна атака':stayBack?'Павел под кольцом':'Павел вышел к Искре',
+        !visible?'Следи за защитой':v>ideal+width?'Окно закрыто':
+          (hot?'Сейчас! ':'На жёлтом · ')+(stayBack?'Бросок Искры':'Навес Никите'));
+    }
+    function decide(pass){
+      if(stage!=='ready'||ui.hidden)return;
+      decision=clock;
+      const error=(clock/limit-ideal)/width;
+      const late=clock+(pass?meeting:hang)>limit;
+      reason=late?'Сирена до броска':abs(error)>1?(error<0?'Слишком рано':'Слишком поздно'):'';
+      prime(error);
+      score(...points,'Под сирену');
+      if(pass){
+        // The lob travels to a point above Nikita's forehead. A mistimed
+        // pass sails wide and continues from exactly the same arc.
+        stage='lob';swat=false;value=2;
+        lob={wide:!!reason,fromY:dribble()};
+        caption('Искра → Никита','Навес!');
+        tone(328,.12,'triangle');
+      }else{
+        swat=!stayBack;
+        caption('Искра · 3 очка',swat?'Павел идёт на блок!':'Бросок из-за дуги!');
+      }
+    }
+    function updateBuzzer(dt){
+      if(stage==='ready'){
+        if(clock<limit){decisionMeter();return false}
+        if(ui.contains(document.activeElement))canvas.focus({preventScroll:true});
+        decision=limit;stage='result';timer=0;
+        attack.hidden=true;reason='Время вышло';
+        score(...points,'Сирена');caption('Искра',reason);
+        tone(142,.34,'square',.022);return true;
+      }
+      if((stage==='lob'||stage==='jump')&&clock>=limit){
+        stage='result';timer=0;reason='Сирена до броска';
+        score(...points,'Сирена');caption('Время вышло',reason);
+        tone(142,.34,'square',.022);return true;
+      }
+      if(stage!=='lob')return false;
+      spin-=dt*5;
+      if(timer<meeting)return true;
+      const x=lob.wide?-1.54:-.48,y=2.78,z=.77;
+      ball.position.set(x,y,z);
+      shotTime=timer=0;stage='flight';
+      if(lob.wide){
+        velocity.set((x+.23)/lobTime,(y-1.3)/lobTime-G*lobTime/2,(z-dist+.5)/lobTime);
+        travel=.36;caption('Мяч прошёл мимо',reason);
+      }else if(stayBack){
+        blocked=true;impactTime=0;contact.copy(ball.position);
+        velocity.set(-2.14,-1.5,3.1);travel=.44;
+        reason='Павел перехватил навес';
+        caption('Павел · Защита','Перехват!');tone(150,.16,'triangle');
+      }else{
+        // Redirect in one touch. The ordinary rim, glass and net physics
+        // decide the basket, including at a low frame rate.
+        travel=.47;
+        velocity.set(-x/travel,(hoopY-y)/travel+G*travel/2,-z/travel);
+        caption('Никита · 2 очка','В одно касание!');tone(492,.11,'triangle');
+      }
+      return true;
+    }
+    function finishBuzzer(){
+      stage='done';tries++;
+      streakWins=scored?streakWins+1:0;
+      const how=scored?(lob?'Никита замкнул навес Искры':'Искра попала из-за дуги'):
+        reason||(blocked?'Павел накрыл бросок':'Промах');
+      finish({title:scored?'Победный бросок!':'Павел выстоял',
+        detail:points.join(':')+' · '+how+'. '+(scored?'Побед подряд — '+streakWins+'.':'Попробуйте ещё раз.'),
+        value:streakWins,unit:n=>({one:'победа',few:'победы',many:'побед'})[new Intl.PluralRules('ru').select(n)]});
+    }
+    function drawBuzzer(lift,shot,flying,after){
+      const waiting=stage==='ready',read=smooth((clock-.23)/1.26);
+      const age=decision<0?0:clock-decision;
+      const cut=smooth((clock-.24)/(ideal*limit-.67));
+      const run=lob?smooth(age/meeting):0;
+      const jump=lob&&!lob.wide?max(0,.74-G*(age-meeting)**2/2):0;
+      const feed=lob?smooth(age/gather):0;
+      const celebrate=scored?smooth(netTime/.22):0;
+      const nx=mix(-2.73,-1.59,cut),nz=mix(5.1,2.51,cut);
+      const close=stayBack&&lob&&!lob.wide;
+      const step=swat?(flying?1-smooth(shotTime/.45):after?0:lift):0;
+      const pressX=mix(-.86,stayBack?-.35:.16,read);
+      const pressZ=mix(3.34,stayBack?.57:dist-1.27,read);
+      const moving=sin(PI*read);
+      playPose(0,0,lob?0:.32*lift,dist,PI,scored?'win':'throw',
+        scored?celebrate:lob?feed*(1-smooth((age-gather)/.48)):shot);
+      const pivot=lob&&!stayBack?-2.81*smooth((age-.23)/.68):0;
+      playPose(1,pressX,close?jump*.89:.18*step,pressZ,stayBack?-.16:pivot,'block',
+        .38+.62*(close?smooth((age-.75)/.46)*(1-smooth((age-meeting)/.54)):step),moving*.84);
+      const x=mix(nx,close?-1.18:-.63,run),z=mix(nz,close?1.04:.96,run);
+      playPose(2,x,jump,z,PI-.59,scored?'win':'throw',scored?celebrate:
+        lob?smooth((age-.62)/.57)*(1-smooth((age-meeting)/.55)):.18,
+        max(sin(PI*cut)*(1-run),sin(PI*run))*.87);
+      mark.visible=waiting&&clock>=1.08;
+      placeAt(mark,stayBack?0:x,.009,stayBack?dist:z);
+      if(stage==='lob'){
+        const u=clamp((timer-gather)/lobTime);
+        ball.position.set(mix(mix(.46,-.23,feed),lob.wide?-1.54:-.48,u),
+          mix(mix(lob.fromY,1.3,feed),2.78,u)+G*lobTime**2*u*(1-u)/2,mix(dist-.5,.77,u));
+      }else if(!flying&&!after){
+        ball.position.set(.46*(1-lift),mix(dribble(),1.45,lift),dist-.5);
+      }
+    }
+    function buzzerCamera(){
+      const wide=camera.aspect>=1;
+      const approach=reduce||decision<0?0:smooth((clock-decision)/(lob?1.4:1.7));
+      const rear=max(5.54,4.25/camera.aspect),rise=sin(PI*approach);
+      camera.position.set(mix(-.2,2.27,approach)+.51*rise,mix(wide?1.64:2.17,2.45,approach)+.46*rise,
+        mix(dist+rear,max(4.3,3.7/camera.aspect),approach));
+      camera.lookAt(mix(-.61,-.23,approach),mix(1.08,2.65,approach)+(lob?.33:1.46)*rise,.55);
+    }
     function resize(){
       camera.fov=reduce?60:camera.aspect<.85?54:51;
       camera.updateProjectionMatrix();
     }
-    return {resize,reset,update,draw,cancel,key};
+    return {resize,reset,update,draw,cancel,key,help,controls,challenge:()=>buzzer?challenge:null};
   }
 };

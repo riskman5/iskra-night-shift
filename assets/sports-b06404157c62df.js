@@ -138,19 +138,26 @@ window.iskraSports.open=function(opts){
     $('#sportRecord').textContent='';
     start.textContent=button;start.focus({preventScroll:true});
   }
-  const recordKey='iskra.sports.'+id+'.1';
+  const recordKey=challenge=>'iskra.sports.'+id+(challenge?'.'+challenge.id:'')+'.1';
   function finish({title,detail,value,unit,won}){
     if(mode!=='playing')return;
     show('result',title,detail,'','Ещё матч');
-    const wins=sports.cup(won?id:undefined);
-    const total=Object.keys(window.iskraFloorFiles.sports).length;
-    const label=wins.size===total?'Кубок команды получен':'Кубок команды · '+wins.size+' / '+total;
-    $('#sportKicker').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tripCup"/></svg>';
-    $('#sportKicker').append(label);
+    const challenge=game.challenge?.();
+    if(challenge){
+      $('#sportKicker').textContent=challenge.title;
+      start.textContent='Ещё атака';
+    }else{
+      const wins=sports.cup(won?id:undefined);
+      const total=Object.keys(window.iskraFloorFiles.sports).length;
+      const label=wins.size===total?'Кубок команды получен':'Кубок команды · '+wins.size+' / '+total;
+      $('#sportKicker').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tripCup"/></svg>';
+      $('#sportKicker').append(label);
+    }
     if(Number.isFinite(value))try{
-      const old=Number(localStorage.getItem(recordKey))||0;
+      const key=recordKey(challenge);
+      const old=Number(localStorage.getItem(key))||0;
       const best=Math.max(old,value);
-      localStorage.setItem(recordKey,String(best));
+      localStorage.setItem(key,String(best));
       $('#sportRecord').textContent=(value>old?'Новый рекорд':'Личный рекорд')+' · '+best+' '+(typeof unit==='function'?unit(best):unit);
     }catch{}
   }
@@ -170,7 +177,7 @@ window.iskraSports.open=function(opts){
   function freeze(){
     if(mode!=='playing')return;
     cancelAnimationFrame(raf);game.cancel?.();
-    show('pause','Пауза',game.help?.()||def.intro,def.controls(touch),'Продолжить');
+    show('pause','Пауза',game.help?.()||def.intro,game.controls?.()||def.controls(touch),'Продолжить');
   }
   try{
     document.body.append(dialog);dialog.showModal();
@@ -182,6 +189,15 @@ window.iskraSports.open=function(opts){
     listen(options,'click',()=>{
       if(mode==='intro'){
         $('#sportText').textContent=game.help?.()||def.intro;
+        $('#sportHelp').textContent=game.controls?.()||def.controls(touch);
+        const challenge=game.challenge?.();
+        start.textContent=challenge?'Начать атаку':'Начать матч';
+        $('#sportKicker').textContent=challenge?.title||def.place;
+        $('#sportRecord').textContent='';
+        if(challenge)try{
+          const best=Number(localStorage.getItem(recordKey(challenge)));
+          if(best>0)$('#sportRecord').textContent='Лучшая серия · '+best;
+        }catch{}
         draw();
       }
     });
