@@ -1483,8 +1483,9 @@ async function openSpecial(name,sound=true,skin=0,after){
   const nested=active,files=window.iskraFloorFiles;
   active=true;
   const loading=document.createElement('dialog');
-  const label=name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами';
-  loading.dataset.place=name==='liminal'?'Лифт   /   − −':'Искра   /   Ночная смена';
+  const sport=files.sports[name];
+  const label=sport?.title??(name==='parallax'?'Пересменка':name==='echo'?'Вторая Искра':name==='link'?'Сквозной созвон':name==='pool'?'Бассейн':name==='aftertime'?'Потерянная минута':'Между этажами');
+  loading.dataset.place=sport?'Искра   /   Командные выезды':name==='liminal'?'Лифт   /   − −':'Искра   /   Ночная смена';
   loading.id='outingLoad';loading.innerHTML='<span role="status">'+label+'…</span><button>Отмена</button>';
   // Keep the keyboard in this dialog, including pause and retry states.
   function cycle(e){
@@ -1524,10 +1525,14 @@ async function openSpecial(name,sound=true,skin=0,after){
   }
   async function enter(){
     try{
-      await Promise.all([load(files[name]),name==='liminal'?load(files.baths):null,window.iskraInteriorKit?null:load(files.engine)]);
+      await Promise.all([...(sport?[files.sportFrame,files.athletes,sport.src]:[files[name]]).map(load),name==='liminal'?load(files.baths):null,window.iskraInteriorKit?null:load(files.engine)]);
       if(closed)return;
       if(!window.iskraInteriorKit)window.iskraStart({interiorOnly:true});
       loading.close();
+      if(sport){
+        window.iskraSports.open({id:name,skin,sound,close:()=>done(false)});
+        return;
+      }
       const episode={parallax:window.iskraParallax,echo:window.iskraEcho,link:window.iskraLink,pool:window.iskraPool,liminal:window.iskraLiminal,aftertime:window.iskraAftertime};
       episode[name].open({
         done,skin,sound,reduce:matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -1926,5 +1931,5 @@ async function openSpecial(name,sound=true,skin=0,after){
       }
       [D, N, H, q, () => F(!1), () => F(!0), h, _][e]();
     }
-window.iskraFloors={open,prepare,activity,walls,load,special,drawDish,get active(){return active}};
+window.iskraFloors={open,prepare,activity,waypoints,walls,load,special,drawDish,get active(){return active}};
 })();

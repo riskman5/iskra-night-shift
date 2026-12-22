@@ -65428,7 +65428,7 @@ const journey = (() => {
   }
   function map(){
     const story=playing();
-    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap","incidentMap","driftMap","gardenMap","poolMap"];
+    const local=z1()?["pierBtn","sportBtn","hubBtn"]:["deskBtn","lobbyBtn","goEat0","bridgeMap","dolyameMap","tpayMap","mashaMap","incidentMap","driftMap","gardenMap","sportsMap","poolMap"];
     x("incidentMap").hidden=story&&phase!=="home"&&phase!=="roof";
     for(const el of x("routeStops").querySelectorAll("button")){
       el.disabled=story&&!local.includes(el.id);
@@ -66290,6 +66290,7 @@ const journey = (() => {
       });
     }
     x("incidentStart").onclick=x("incidentMap").onclick=openIncident;
+    x("sportsMap").onclick=x("sportsStart").onclick=()=>window.iskraTeamTrips(tl,Sl);
     x("curlingStart").onclick=()=>window.iskraFloors.activity("curling",tl,Sl);
     for(const place of ["drift","garden"]){
       x(place+"Start").onclick=x(place+"Map").onclick=()=>window.iskraFloors.activity(place,tl,Sl);
@@ -73962,7 +73963,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
       function fg(B) {
         if((window.iskraDuel?.active||window.night25?.active||window.iskraFloors?.active)){pausedForDuel=true;return}
         officeMusicFrame(B);
-        if ((ep(), requestAnimationFrame(fg), Z6.open || zn.open || Bc.open || x("homeLibrary").open || document.hidden)) {
+        if ((ep(), requestAnimationFrame(fg), Z6.open || zn.open || Bc.open || x("homeLibrary").open || x("sportsMenu").open || document.hidden)) {
           Ie = B;
           return;
         }
@@ -74198,7 +74199,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         si("leave", () => window.endRound(0, null)),
         window.addEventListener("keydown", (B) => {
           if((window.iskraDuel?.active||window.night25?.active||window.iskraFloors?.active)||p==="lena")return;
-          if (B.target?.closest?.("#openAtlas,#planAtlas,#poolMap,#appShop,#appKadr,#eStrange,#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#incidentMap,#driftMap,#gardenMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
+          if (B.target?.closest?.("#openAtlas,#planAtlas,#poolMap,#appShop,#appKadr,#eStrange,#clubDoor,#gymInvite,#gymMap,#gymMoscow,#gymTalk,#lenaMap,#mashaMap,#incidentMap,#driftMap,#gardenMap,#sportsMap,#bridgeMap,#bridgePlan,#goEat0,#dolyameMap,#tpayMap,#guideMeal,#guideDolyame,#guideTPay,.duelEntry") && ["Enter","Space"].includes(B.code))return;
           if (B.target?.closest?.("#result button,#result a") && ["Enter","Space"].includes(B.code)) return;
           if (p === "pause" && !x("collection").open && !B.ctrlKey && !B.altKey && !B.metaKey && pauseKey(B)) return;
           // Keep the keyboard in the current travel screen. Arrows still walk in the terminal.

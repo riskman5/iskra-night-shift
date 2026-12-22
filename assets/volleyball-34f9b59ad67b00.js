@@ -1,0 +1,638 @@
+// The sand court is 8 × 16 metres. Positive Z is Iskra's half.
+window.iskraSports.volleyball={
+  title:'Волейбол',
+  place:'Пляж · 2 на 2',
+  intro:'Вы с Машей против Павла и Лены. Побеждает команда, которая первой наберёт пять очков.',
+  controls:touch=>touch?'Выбирай сторону стрелками. Нажми на действие, когда метка войдёт в жёлтую зону.':'Выбирай сторону стрелками ← →. Нажимай пробел, когда метка войдёт в жёлтую зону.',
+  create({T,scene,camera,ui,style,touch,reduce,eco,score,finish,tone,person,goat}){
+    const {PI,sin,cos,min,max,abs,hypot}=Math,tau=PI*2;
+    const clamp=(n,lo=0,hi=1)=>max(lo,min(hi,n)),mix=(a,b,t)=>a+(b-a)*t;
+    let seed=5029;
+    const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const vector=(...v)=>new T.Vector3(...v);
+    const mango=0xffbb29,navy=0x203357,foam=0xfff5dc,red=0xe14c4d,reef=0x058c99;
+    function mesh(geo,mat,x=0,y=0,z=0){
+      const o=new T.Mesh(geo,mat);
+      scene.add(o);o.position.set(x,y,z);
+      return o;
+    }
+    function texture(w,h,paint){
+      const c=document.createElement('canvas');
+      c.width=w;c.height=h;
+      paint(c.getContext('2d'),w,h);
+      const map=new T.CanvasTexture(c);
+      map.colorSpace='srgb';map.anisotropy=eco?1:4;
+      return map;
+    }
+    function basic(parameters){return new T.MeshBasicMaterial(parameters)}
+    function patch(map,w,h,x,y,z,opacity=1){
+      const p=mesh(new T.PlaneGeometry(w,h),basic({map,transparent:true,opacity,depthWrite:false}),x,y,z);
+      p.rotation.x=-PI/2;return p;
+    }
+    function gradient(g,h,stops){
+      const f=g.createLinearGradient(0,0,0,h);
+      for(const [at,color] of stops)f.addColorStop(at,color);
+      g.fillStyle=f;
+    }
+    function ellipse(g,x,y,w,h,angle,c){
+      g.beginPath();g.ellipse(x,y,w,h,angle,0,tau);g.fillStyle=c;g.fill();
+    }
+    scene.background=new T.Color(0x9bdbec);
+    scene.add(new T.HemisphereLight(0xfff3e5,0xffddb4,1.77));
+    const keyLight=new T.DirectionalLight(0xffe6bd,2.1);
+    keyLight.position.set(6,7,-5);scene.add(keyLight);
+    const rim=new T.DirectionalLight(0xc9e7ff,.72);
+    rim.position.set(-5,3,6);scene.add(rim);
+
+    // Low sun, clouds and distant headlands, projected behind the dynamic water.
+    const sky=texture(2048,512,(g,w,h)=>{
+      gradient(g,h,[[0,'#2b65b4'],[.46,'#49afdc'],[.69,'#9bdbeb'],[.89,'#ffdea3'],[1,'#ffae84']]);
+      g.fillRect(0,0,w,h);
+      const sx=1118,sy=459;
+      const shine=g.createRadialGradient(sx,sy,19,sx,sy,300);
+      shine.addColorStop(0,'#fffcd7');shine.addColorStop(.24,'#ffe99399');shine.addColorStop(1,'#ffd7bc00');
+      g.fillStyle=shine;g.fillRect(0,0,w,h);
+      ellipse(g,sx,sy,21,21,0,'#fffef1');
+      for(let i=0;i<36;i++){
+        const x=370+random()*1300,y=220+random()*258,s=.26+random();
+        for(let j=0;j<20;j++){
+          const a=random()-.5;
+          ellipse(g,x+a*130*s,y-15*s*random()*(1-2*abs(a)),(6+45*random())*s,(1+7*random())*s,0,'#fffaff2b');
+        }
+      }
+      for(const edge of [1,-1])for(let layer=0;layer<3;layer++){
+        g.fillStyle=['#a2a3b6','#788fa3','#546f81'][layer];g.beginPath();g.moveTo(1024,h);
+        let y=0;
+        for(let j=0;j<1024;j++){
+          const p=j*(.018+layer*.006)+edge*2;
+          y=.87*y+.13*random();
+          const scale=clamp((j-(edge===1?150:60)-54*layer)*.008);
+          g.lineTo(1024+j*edge,h-scale*(22+14*sin(p)+6*sin(p*2.7)+18*y));
+        }
+        g.lineTo(1024+1024*edge,h);g.fill();
+      }
+      for(let i=0;i<11;i++){
+        const x=905+random()*135,y=367+random()*60,s=1+3.5*random();
+        g.strokeStyle='#4b6685aa';g.lineWidth=.9;
+        g.beginPath();g.moveTo(x-2*s,y-s);g.quadraticCurveTo(x-s,y-s,x,y);g.quadraticCurveTo(x+s,y-s,x+2*s,y-s);g.stroke();
+      }
+    });
+    mesh(new T.PlaneGeometry(340,85),basic({map:sky}),0,42.5,-100);
+    const clock={value:0};
+    const sea=new T.ShaderMaterial({
+      uniforms:{clock},
+      vertexShader:`
+        varying vec3 world;
+        void main(){
+          world=(modelMatrix*vec4(position,1.)).xyz;
+          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader:`
+        varying vec3 world;
+        uniform float clock;
+        void main(){
+          vec2 p=world.xz;
+          float d=-p.y-9.85;
+          float a=sin(dot(p,vec2(.84,7.1))+clock*2.1);
+          float b=sin(dot(p,vec2(-1.3,14.2))+clock*2.9+a);
+          float c=sin(dot(p,vec2(4.5,26.1))-clock*1.7+b);
+          float ripple=a*.38+b*.31+c*.31;
+          float swell=d+.22*sin(p.x*1.35)+.25*sin(clock*1.33+p.x*.18);
+          float foam=1.-smoothstep(.08,.27,abs(swell-.47+.09*c));
+          foam+=.65*max(0.,ripple)*smoothstep(.5,.8,swell)*(1.-smoothstep(1.,2.,swell));
+          vec3 sea=mix(vec3(.26,.86,.81),vec3(.035,.57,.73),smoothstep(.4,12.,d));
+          sea=mix(sea,vec3(.11,.38,.61),smoothstep(10.,70.,d));
+          sea+=ripple*.09*(1.-smoothstep(3.,35.,d));
+          sea=mix(vec3(.91,.73,.51),sea,smoothstep(.15,1.8,swell));
+          float glint=normalize(world-cameraPosition).x-.161;
+          float glare=exp(-85.*glint*glint);
+          sea=mix(sea,vec3(1.,.92,.68),glare*(.38+.58*smoothstep(.28,.65,ripple)));
+          sea+=.65*foam;
+          gl_FragColor=vec4(sea,smoothstep(.0,.2,swell));
+        }`,
+      transparent:true
+    });
+    mesh(new T.PlaneGeometry(320,90),sea,0,.019,-54.78).rotation.x=-PI/2;
+
+    const sand=texture(eco?1024:1536,eco?1024:1536,(g,w,h)=>{
+      const pixels=g.createImageData(w,h);
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const u=x/w,v=y/h,i=(y*w+x)*4;
+        const ripples=sin(v*260+4*sin(27*u+8*v)+1.4*cos(47*u-32*v)+sin(u*19-v*65));
+        const grit=(random()-.5)*25+4*ripples+5*cos(31*u+sin(v*20)+12*v)+2*sin(v*64);
+        pixels.data[i]=242+grit*.74;pixels.data[i+1]=204+grit;pixels.data[i+2]=148+grit;pixels.data[i+3]=255;
+      }
+      g.putImageData(pixels,0,0);
+      g.translate(w/2,h/2);g.scale(w/24,h/24);
+      // Scuffed-up sand around each player's starting spot.
+      for(let n=0;n<1220;n++){
+        const x=(random()-.5)*20,z=(random()-.5)*20;
+        const size=.01+random()*.08;
+        ellipse(g,x,z,size,size*.53,random(),'#975d3830');
+        ellipse(g,x,z+.019,size,size*.45,random(),'#fff5c349');
+      }
+      g.lineWidth=.08;
+      g.strokeStyle='#23477d';g.strokeRect(-4,-8,8,16);
+      g.lineWidth=.022;g.strokeStyle='#fffae4';g.strokeRect(-4.05,-8.05,8.1,16.1);
+      for(const s of [-1,1]){
+        for(let j=0;j<15;j++){
+          const x=s*(4.42+random()*.25+.17*j);
+          ellipse(g,x,j*.56-4,.068,.15,.13,'#94552b27');
+        }
+        for(const z of [-6.6,4.7]){
+          ellipse(g,6.65*s-1,z+.8,1.6,1.18,-.21,'#70496755');
+        }
+        g.strokeStyle='#92482d63';g.lineWidth=.12;
+        g.beginPath();g.moveTo(4.52*s,0);g.lineTo(4.52*s-1.77,1.5);g.stroke();
+        ellipse(g,s*4.52,0,.31,.29,0,'#73403469');
+      }
+      g.beginPath();g.moveTo(-6.3,1.5);g.lineTo(2.75,1.5);g.lineWidth=.055;g.strokeStyle='#744f5559';g.stroke();
+    });
+    mesh(new T.PlaneGeometry(24,24),basic({map:sand}),0,0,0).rotation.x=-PI/2;
+    // Extend the beach beyond the court on tablets in ultrawide landscape.
+    mesh(new T.PlaneGeometry(180,35),basic({color:0xefcc92}),0,-.013,5.5).rotation.x=-PI/2;
+    // Merge static opaque set dressing by vertex colour. No per-frond draw calls.
+    const vertices=[],colors=[],tint=new T.Color();
+    function face(color,a,b,c){
+      tint.setHex(color);
+      vertices.push(...a,...b,...c);
+      for(let i=0;i<3;i++)colors.push(tint.r,tint.g,tint.b);
+    }
+    function solid(geometry,color,x,y,z,rotation){
+      if(rotation)geometry.applyMatrix4(rotation);
+      geometry.translate(x,y,z);
+      const a=geometry.getAttribute('position'),index=geometry.index;
+      tint.setHex(color);
+      for(let i=0,n=index?index.count:a.count;i<n;i++){
+        const j=index?index.getX(i):i;
+        vertices.push(a.getX(j),a.getY(j),a.getZ(j));colors.push(tint.r,tint.g,tint.b);
+      }
+    }
+    const box=(x,y,z,w,h,d,c)=>solid(new T.BoxGeometry(w,h,d),c,x,y,z);
+    function pole(a,b,r,color,r2=r,sides=8){
+      const v=vector(...b).sub(vector(...a));
+      const o=new T.Object3D();
+      o.quaternion.setFromUnitVectors(vector(0,1,0),v.clone().normalize());o.updateMatrix();
+      solid(new T.CylinderGeometry(r2,r,v.length(),sides),color,...a.map((p,i)=>(p+b[i])/2),o.matrix);
+    }
+    function palm(x,z,h,lean){
+      const point=t=>[x+lean*t*t,h*t,z+.3*t];
+      for(let i=0;i<18;i++)pole(point(i/18),point((i+1)/18),.145-i*.003,i%2?0x926545:0xad7951,.133-i*.003);
+      const [cx,cy,cz]=point(1);
+      for(let n=0;n<14;n++){
+        const a=n*2.4,r=1.7+random()*1.7,lift=random()*1.6;
+        const blade=(u,v)=>[cx+r*u*cos(a)+v*sin(a),cy+1.9*u+lift*u-3.5*u*u-abs(v),cz+r*u*sin(a)-v*cos(a)];
+        const leaf=[0x287650,0x49833e,0x3e965c,0x669549][n%4];
+        for(let i=0;i<13;i++){
+          const u=i/14,w=.34*sin(PI*(u+.04))**.61;
+          for(const s of [-1,1]){
+            const a=blade(u,0),b=blade(u+.08,0),c=blade(u+.17,w*s),d=blade(u+.108,w*s);
+            face(leaf,a,b,c);face(leaf,a,c,d);
+          }
+        }
+      }
+      for(let i=0;i<3;i++)solid(new T.SphereGeometry(.15,7,5),0x935e33,cx+sin(i*2)*.14,h-.16,cz+cos(i*2)*.14);
+    }
+    function umbrella(x,z,c){
+      pole([x,0,z],[x,2.35,z],.04,0xa76236);
+      for(let i=0;i<12;i++){
+        const rim=(a,y)=>[x+1.52*cos(a*PI/6),y,z+1.52*sin(a*PI/6)];
+        const color=i%2?c:foam,apex=[x,2.47,z];
+        const left=rim(i,1.93),right=rim(i+1,1.93),mid=rim(i+.5,1.89);
+        face(color,apex,left,mid);face(color,apex,mid,right);
+        face(color,left,mid,rim(i+.5,1.77));face(color,mid,right,rim(i+.5,1.77));
+        pole([x,1.62,z],[(left[0]+x)*.5,2.191,(left[2]+z)*.5],.012,0xaf8056);
+        pole(apex,left,.012,0xecc285);
+      }
+      for(const side of [-.68,.68]){
+        const xx=x+side;
+        box(xx,.29,z,.64,.06,1.52,foam);
+        solid(new T.BoxGeometry(.64,.06,.88).rotateX(.72),c,xx,.58,z-.95);
+        for(const sx of [-.34,.34]){
+          for(const d of [-1,1])pole([xx+sx,.01,z-.56*d],[xx+sx,.28,z+.54*d],.031,0x966340);
+          pole([xx+sx,.27,z-.59],[xx+sx,.894,z-1.28],.022,foam);
+          pole([xx+sx,.27,z-.59],[xx+sx,.28,z+.79],.025,foam);
+        }
+        for(const dz of [.44,.56])box(xx,.326,z+dz,.62,.01,.051,c);
+        solid(new T.CylinderGeometry(.098,.098,.56,10).rotateZ(PI/2),foam,xx,.885,z-1.158);
+      }
+    }
+    for(const s of [-1,1]){
+      umbrella(s*6.65,-6.6,s>0?reef:red);umbrella(s*6.65,4.7,s>0?red:reef);
+      palm(s*8.15,-7.95,5.1,-s*1.37);palm(s*9.15,-7.3,3.8,s*.22);palm(s*7.9,1.45,5.42,s*.6);
+      // A sand-caked pair of boards propped beside the shade.
+      for(let j=0;j<2;j++){
+        const color=j===0?red:mango;
+        const x=(6.71+j*.82)*s,z=-1.85-j*.28;
+        const slope=s*(j?.13:-.11);
+        const board=new T.SphereGeometry(1,14,10).scale(.365,1.4,.09).rotateZ(slope);
+        solid(board,color,x,1.09,z);
+        pole([x+sin(slope),.09,z+.085],[x-1.16*sin(slope),2.25,z+.085],.018,foam);
+        for(let band=0;band<3;band++)
+          solid(new T.BoxGeometry(.61,.069,.018).rotateZ(.27*s),band===0?navy:foam,x-.43*sin(slope),1.52+band*.12,z+.09);
+      }
+      for(const z of [-6.6,4.7]){
+        const x=s*6.65;
+        pole([x,.03,z+.79],[x,.48,z+.79],.048,0xa9744d);
+        pole([x,.48,z+.79],[x,.52,z+.79],.29,0xc69054,.29,15);
+        for(const dx of [-.13,.14]){
+          pole([x+dx,.52,z+.79],[x+dx,.7,z+.79],.055,dx>0?reef:red,.069);
+          pole([x+dx,.697,z+.79],[x+dx,.712,z+.79],.071,foam);
+          pole([x+dx,.711,z+.79],[x+dx+.046,.823,z+.79],.01,foam);
+        }
+      }
+      const x=4.52*s;
+      pole([x,0,0],[x,2.58,0],.045,foam);
+      pole([x,0,0],[x,1.77,0],.135,reef,.135,18);
+      for(const y of [.21,1.56,1.66])pole([x,y,0],[x,y+.054,0],.138,mango,.138,18);
+      for(const dz of [-1,1])pole([x,2.42,0],[s*5.45,0,dz*.97],.011,foam);
+      for(let i=0;i<8;i++)pole([4*s,2.25+i*.115,0],[4*s,2.365+i*.115,0],.018,i%2?red:foam);
+    }
+    box(0,2.29,0,9.05,.075,.025,foam);
+    box(0,1.28,0,9.05,.029,.016,foam);
+    for(const [x,z,c] of [[-8,-46,mango],[12,-54,reef],[-19,-65,red]]){
+      pole([x,0,z],[x,5.48,z],.041,navy);
+      solid(new T.SphereGeometry(1,12,8).scale(2.65,.55,.63),foam,x,.055,z);
+      box(x,.23,z+.56,4.28,.116,.02,navy);
+      box(x-.49,.54,z,1.61,.3,.81,foam);
+      box(x-.49,.56,z+.426,1.35,.17,.011,navy);
+      face(c,[x,5.41,z],[x,.97,z],[x-2.25,.97,z]);
+      face(foam,[x+.18,5.08,z],[x+.18,.97,z],[x+2.67,.97,z]);
+      face(c,[x+.18,2.18,z+.014],[x+.18,1.86,z+.014],[x+2.08,1.86,z+.014]);
+      pole([x-2.28,.89,z],[x+.17,.89,z],.043,navy);
+    }
+    const set=new T.BufferGeometry();
+    set.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    set.setAttribute('color',new T.Float32BufferAttribute(colors,3));set.computeVertexNormals();
+    mesh(set,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+    const netMap=texture(1024,128,(g,w,h)=>{
+      g.fillStyle='#061d34a9';
+      for(let x=0;x<w;x+=16)g.fillRect(x,0,1.47,h);
+      for(let y=0;y<h;y+=16)g.fillRect(0,y,w,1.47);
+      g.fillStyle='#143965';g.fillRect(0,0,7,h);g.fillRect(w-7,0,7,h);
+    });
+    mesh(new T.PlaneGeometry(8,1),basic({map:netMap,transparent:true,depthWrite:false}),0,1.78,0);
+    const ballMap=texture(512,256,(g,w,h)=>{
+      g.fillStyle='#ffffe9';g.fillRect(0,0,w,h);
+      g.strokeStyle='#352954';g.lineWidth=1.3;
+      for(let j=-1;j<3;j++)for(let i=0;i<6;i++){
+        const x=(j+i/6)*w/2;
+        g.beginPath();g.moveTo(x,-2);
+        g.bezierCurveTo(x+98,74,x-79,167,x+21,258);
+        g.lineTo(x+21+w/12,258);g.bezierCurveTo(x-79+w/12,167,x+98+w/12,74,x+w/12,-2);
+        g.fillStyle=['#ffbd12','#ffce21','#1876b7','#143b8b','#fffcec','#fffcec'][i];g.fill();g.stroke();
+      }
+    });
+    const ball=mesh(new T.SphereGeometry(.166,24,16),new T.MeshStandardMaterial({map:ballMap,roughness:.46}));
+    const sandSplash=new T.InstancedMesh(new T.SphereGeometry(1,5,4),basic({color:0xfff0cc}),21);
+    sandSplash.frustumCulled=false;sandSplash.visible=false;scene.add(sandSplash);
+    const grain=new T.Object3D();
+    function spray(){
+      sandSplash.visible=!reduce&&phase==='point'&&t<.53;
+      if(!sandSplash.visible)return;
+      for(let i=0;i<21;i++){
+        const angle=i*2.399,r=(1+i%6*.24)*t;
+        grain.position.set(origin.x+cos(angle)*r,t*(1.72+i%8*.14-5.8*t),origin.z+sin(angle)*r);
+        grain.scale.setScalar(.038*(1-t/.53));grain.updateMatrix();
+        sandSplash.setMatrixAt(i,grain.matrix);
+      }
+      sandSplash.instanceMatrix.needsUpdate=true;
+    }
+    const shade=texture(128,128,g=>{
+      const v=g.createRadialGradient(64,64,0,64,64,64);
+      v.addColorStop(0,'#492341bd');v.addColorStop(.58,'#502f585e');v.addColorStop(1,'#55335100');
+      g.fillStyle=v;g.fillRect(0,0,128,128);
+    });
+    const ballShadow=patch(shade,.53,.42,0,.011,0);
+    const ringMap=texture(128,128,g=>{
+      for(const [size,color] of [[11,'#172a4ebb'],[6,'white']]){
+        g.beginPath();g.arc(64,64,53,0,tau);g.strokeStyle=color;g.lineWidth=size;g.stroke();
+      }
+      ellipse(g,64,64,12,12,0,'white');
+    });
+    const rings=[-1,1].map(s=>patch(ringMap,1.6,1.6,s*2.45,.017,-5));
+
+    style.textContent=`
+      .vb-controls{position:absolute;inset:auto 0 0;padding:40px var(--edge) max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#071529aa 46%,#071529d9);font:600 clamp(14px,1.75vw,18px)/1.3 Onest,sans-serif}
+      .vb-row{display:flex;align-items:center;justify-content:center;gap:12px;width:min(100%,520px);margin:auto}
+      .vb-aim{display:flex;gap:3px}
+      #sports .vb-aim button{width:clamp(44px,6.6vw,65px);height:48px;color:white;font:600 23px/1 Onest;border-bottom:2px solid #fff4}
+      #sports .vb-aim button[aria-pressed=true]{color:var(--gold);background:linear-gradient(transparent,#ffdc543d);border-color:var(--gold)}
+      .vb-info{flex:1;min-width:0;text-align:center;white-space:nowrap;letter-spacing:-.02em}
+      .vb-rail{position:relative;background:#fffc;height:4px;margin:9px auto;width:90%}
+      .vb-rail:before{content:'';position:absolute;inset:-3px 0 -3px 54%;background:var(--gold);border-radius:1px}
+      .vb-rail:after{content:'';position:absolute;inset:-3px 13.5% -3px 77.5%;background:#fffadd}
+      .vb-dot{position:absolute;z-index:1;left:0;top:-7px;background:white;height:18px;width:5px;border-radius:4px;box-shadow:0 0 0 2px #0e213b}
+      #sports .vb-hit{height:48px;padding-inline:12px;min-width:clamp(90px,18vw,140px);text-align:center;background:#0c1a31aa;border:1px solid #ffffff67;border-radius:3px;color:white;font:680 clamp(14px,1.8vw,18px) Onest}
+      #sports .vb-hit.vb-ready{background:var(--gold);border-color:var(--gold);color:#152236}
+      #sports .vb-hit:disabled{opacity:.55}
+      #sports .vb-row.vb-air .vb-aim button,#sports .vb-row.vb-air .vb-hit{visibility:hidden}
+      #sports .vb-air .vb-info{text-shadow:0 1px 5px #182f4b}
+      .vb-msg{font:670 clamp(18px,2.4vw,25px)/1.1 Unbounded,sans-serif;text-align:center;padding:15px 0 12px;color:var(--gold)}
+      @media(max-width:500px){
+        .vb-row{flex-wrap:wrap;justify-content:space-between;gap:6px 10px}
+        .vb-info{order:-1;flex:0 0 100%;display:flex;align-items:center;gap:13px;font-size:15px}
+        .vb-rail{flex:1}
+        #sports .vb-hit{min-width:128px}
+        #sports .vb-aim button{width:54px}
+      }
+      @media(max-height:500px){
+        .vb-controls{padding-bottom:max(6px,env(safe-area-inset-bottom));padding-top:18px}
+        #sports .vb-aim button,#sports .vb-hit{height:43px}
+      }
+    `;
+    ui.innerHTML=`<div class="vb-controls">
+      <div class="vb-row">
+        <div class="vb-aim"><button aria-label="Влево">←</button><button aria-label="Вправо">→</button></div>
+        <div class="vb-info"><span></span><div class="vb-rail"><i class="vb-dot"></i></div></div>
+        <button class="vb-hit"></button>
+      </div>
+      <div class="vb-msg" role="status" hidden></div></div>`;
+    const el=s=>ui.querySelector('.vb-'+s),hit=el('hit'),info=el('info span'),rail=el('rail'),
+      dot=el('dot'),buttons=el('aim').children,msg=el('msg'),row=el('row');
+    const actions={serve:'Подать',dig:'Принять',block:'Блок',spike:'Ударить'};
+    let phase,t,duration,time,ours,theirs,perfect,blocks,serve,chosen,cover,shot,cleared;
+    let message,earliest,playerHit,pointWon,side,cinematic;
+    const origin=vector(),dest=vector();
+    const hero=goat(mango),mate=person('Маша',mango),back=person('Лена',reef),front=person('Павел',reef);
+    const players=[hero,mate,back,front];
+    for(const p of players){
+      p.shadow=patch(shade,1.27,.85,0,.01,0);
+      p.cast=patch(shade,2.7,.76,0,.005,0,.62);
+      p.cast.rotation.z=-2.56;
+    }
+    function move(p,x,z){
+      p.tx=x;p.tz=z;
+    }
+    function team(){
+      if(phase==='point')return;
+      move(hero,phase==='serve'||phase==='toss'?-.68:2.36*chosen,phase==='serve'||phase==='toss'?8.41:5.74);
+      move(mate,phase==='block'||phase==='stuff'?1.99*chosen:-1.64,.72);
+      move(front,phase==='block'||phase==='stuff'?1.99*side+.25:cover*.77,-.91);
+      move(back,2.36*cover,-5.78);
+      if(phase==='letServe')move(back,1.65,-8.38);
+      if(phase==='shot'||phase==='serveFlight'){
+        move(back,2.36*(cleared?cover:chosen),-5.78);
+      }
+      if(phase==='pass'||phase==='spike'||phase==='drop')move(hero,1.16,1.92);
+    }
+    function aim(s){
+      if(playerHit||!actions[phase])return;
+      chosen=s;
+      team();
+      for(let j=0;j<2;j++)buttons[j].setAttribute('aria-pressed',String((j?1:-1)===chosen));
+    }
+    function bind(button,fn){
+      button.onpointerdown=e=>{if(e.button===0)fn()};
+      button.onclick=e=>{if(e.detail===0)fn()};
+    }
+    bind(buttons[0],()=>aim(-1));bind(buttons[1],()=>aim(1));bind(hit,()=>act());
+    const pick=()=>Math.random()<.5?-1:1;
+    const percent=()=>phase==='serve'?.5-.5*cos(t*3.82):clamp(t/duration);
+    function hint(){
+      const lane=side===1?'Вправо':'Влево',open=cover===1?'Слева':'Справа';
+      if(phase==='dig')return lane+' · приём';
+      if(phase==='block')return lane+' · Маша';
+      if(phase==='spike'||phase==='serve')return open+' свободно';
+      return '';
+    }
+    // Every airborne interval is an exact ballistic arc, including contact
+    // endpoints. Use a longer hang time on passes than on direct attacks.
+    function enter(name,span,x,y,z,text=''){
+      phase=name;t=0;duration=span;
+      origin.copy(ball.position);dest.set(x,y,z);
+      playerHit=false;earliest=0;
+      row.hidden=phase==='point';msg.hidden=!row.hidden;
+      hit.disabled=!actions[name];hit.textContent=actions[name]||'· · ·';
+      row.classList.toggle('vb-air',hit.disabled);
+      message=text||hint();info.textContent=message;
+      rail.style.visibility=hit.disabled?'hidden':'visible';
+      team();
+      if(actions[name])aim(chosen);
+    }
+    function position(u){
+      const seconds=u*duration;
+      ball.position.lerpVectors(origin,dest,u);
+      ball.position.y+=4.905*seconds*(duration-seconds);
+    }
+    function arrange(){
+      score(ours,theirs,max(ours,theirs)===4?'Матчбол':'До 5 очков');
+      cover=pick();side=pick();chosen=-cover;
+      cinematic=0;
+      if(serve){
+        ball.position.set(-.68,1.35,7.83);
+        enter('serve',1,-.68,1.35,7.83);
+      }else{
+        ball.position.set(1.65,1.18,-7.95);
+        enter('letServe',1.25,1.4,2.3,-8.07,'Подаёт Лена');
+      }
+      for(const p of players){
+        p.x=p.tx;p.z=p.tz;p.run=0;p.jump=p.velocity=0;p.bend=0;p.action='';p.yaw=0;
+      }
+    }
+    function reset(){
+      ours=theirs=perfect=blocks=time=0;
+      serve=true;camX=0;cleared=false;pointWon=false;
+      arrange();
+    }
+    function act(){
+      if(playerHit||!actions[phase])return;
+      const p=percent();
+      if(p<.54&&phase!=='serve'){
+        earliest=t+.25;tone(176,.08);return;
+      }
+      shot=clamp(1-abs(p-.82)*2.65);
+      if(phase==='serve'){
+        enter('toss',.52,-.68,1.57,7.83,'Подача Искры');
+        tone(395,.08);return;
+      }
+      playerHit=true;hit.disabled=true;
+      tone(375,.077);
+    }
+    function contact(){
+      tone(129,.17,'triangle',.15);tone(325,.06,'sine',.04);
+    }
+    function quality(){
+      if(shot>.88){perfect++;tone(879,.14)}
+    }
+    function ground(won,text){
+      pointWon=won;
+      if(won)ours++;else theirs++;
+      score(ours,theirs,max(ours,theirs)===5?'Матч окончен':'До 5 очков');
+      const p=ball.position;
+      enter('point',1.57,p.x+.45*Math.sign(p.x),.16,p.z+.59*Math.sign(p.z));
+      msg.textContent=text;
+      tone(won?659:234,.37);tone(won?988:196,.45,'triangle');
+    }
+    function returnBall(){
+      side=pick();
+      enter('dig',1.68,2.36*side,1.05,5.19);
+    }
+    function advance(){
+      switch(phase){
+        case 'toss':
+          contact();quality();
+          cleared=chosen!==cover&&shot>.93&&ours+theirs>0;
+          enter('serveFlight',1.42,2.36*chosen,cleared?.16:1.21,-5.15,cleared?'Мимо защиты':'Мяч в игре');
+          break;
+        case 'letServe':
+          contact();returnBall();
+          break;
+        case 'serveFlight':case 'shot':
+          if(cleared)return ground(true,phase==='shot'?'Точный удар!':'Эйс!');
+          contact();
+          if(phase==='serveFlight'&&(ours+theirs)%2===0)return returnBall();
+          side=pick();
+          enter('block',1.62,1.99*side,2.77,-.7);
+          break;
+        case 'block':
+          contact();
+          if(playerHit&&side===chosen&&shot>=.47&&abs(mate.x-mate.tx)<.45){
+            quality();blocks++;enter('stuff',.15,1.99*side,2.64,.51,'Блок Маши');
+          }else returnBall();
+          break;
+        case 'stuff':
+          contact();enter('rebound',.85,-.46,.16,-2.61,'Блок Маши');
+          break;
+        case 'rebound':
+          ground(true,'Маша закрыла сетку!');
+          break;
+        case 'dig':
+          if(!playerHit||chosen!==side||abs(hero.x-hero.tx)>.47){
+            return enter('miss',.14,side*2.56,.16,6.17,'Мяч в песке');
+          }
+          quality();contact();
+          enter('pass',1.25,-1.64,1.25,1.28,'Пас Маше');
+          break;
+        case 'pass':
+          contact();cover=pick();
+          enter('spike',1.61,1.16,2.75,1.43);
+          break;
+        case 'spike':
+          if(!playerHit)return enter('drop',.39,1.66,.16,.53,'Поздно');
+          contact();quality();
+          cleared=chosen!==cover||shot>.88;
+          enter('shot',cleared?1.06:1.29,2.36*chosen,cleared?.16:1.21,-5.15,cleared?'Смеш!':'Лена на мяче');
+          break;
+        case 'miss':ground(false,'Не успели принять');break;
+        case 'drop':ground(false,'Мяч упал у сетки');break;
+        case 'point':
+          if(max(ours,theirs)<5){serve=pointWon;arrange();return}
+          finish({title:ours>theirs?'Победа на пляже!':'Павел и Лена победили',
+            detail:'Искра и Маша  '+ours+' : '+theirs+'  Павел и Лена. Точных касаний — '+perfect+', блоков — '+blocks+'.',
+            value:100*ours+10*perfect+5*blocks,unit:'очк.'});
+          break;
+      }
+    }
+    function jump(p,height,contactTime){
+      const ascent=height-4.905*contactTime*contactTime;
+      if(ascent>0){
+        p.jump=ascent;p.velocity=9.81*contactTime;
+      }
+    }
+    function athletes(dt){
+      const remaining=duration-t;
+      for(const p of players){
+        const dx=p.tx-p.x,dz=p.tz-p.z,d=hypot(dx,dz),step=min(d,dt*(p===hero?7.2:5.75));
+        if(d>0){p.x+=dx*step/d;p.z+=dz*step/d}
+        p.run=mix(p.run,clamp(d*3),min(1,dt*13));
+        p.jump=max(0,p.jump+p.velocity*dt-4.905*dt*dt);
+        p.velocity=p.jump>0?p.velocity-9.81*dt:0;
+        const facing=p===hero||p===mate?-1:1;
+        const open=phase==='point'?0:clamp((ball.position.x-p.x)*facing*.16,-.57,.57);
+        p.yaw=mix(p.yaw,d>.45&&p!==hero?clamp(dx*facing*.39,-.61,.61):open,min(1,dt*7));
+        let action='',amount=0;
+        if(phase==='point'&&pointWon===(p===hero||p===mate)){
+          action='win';amount=clamp(t*4);
+        }else if(p===mate){
+          if(phase==='pass'){action='pass';amount=clamp(1.3-remaining*2.3)}
+          if(phase==='block'&&playerHit){
+            action='block';amount=clamp(1.4-remaining*2.45);jump(p,.64,remaining);
+          }
+        }else if(p===back){
+          if(phase==='letServe'){action='smash';amount=clamp(1-remaining*1.6);jump(p,.32,remaining)}
+          if((phase==='serveFlight'||phase==='shot')&&!cleared){action='pass';amount=clamp(1.3-remaining*2.6)}
+        }else if(p===front){
+          if(phase==='block'){action='smash';amount=clamp(1.26-remaining*2.8);jump(p,.56,remaining)}
+        }else if(p===hero){
+          if(phase==='toss'){jump(p,.55,remaining);action='throw';amount=.56}
+          if(phase==='spike'){jump(p,1.7,remaining);action='smash';amount=playerHit?.75:.22}
+        }
+        if(!action&&p!==hero&&phase!=='point'){action='pass';amount=.19+.05*sin(time*4)}
+        if(p.action!==action&&p.bend>.01)p.bend=max(0,p.bend-dt*3.65);
+        else{p.action=action;p.bend=amount}
+      }
+    }
+    let narrow,camX,camZ,eyeY,pitch;
+    function resize(w,h){
+      narrow=clamp((1.13-w/h)*1.8);
+      camera.fov=42+10*narrow;camera.updateProjectionMatrix();
+      camZ=mix(15.7,18.05,narrow);eyeY=mix(4.76,6.02,narrow);
+      pitch=mix(.271,.279,narrow);
+    }
+    function update(dt){
+      // Slow the deciding ball only after a hit. Active timing windows
+      // run at normal speed so players can keep their rhythm.
+      if(!reduce&&(ours===4&&(phase==='rebound'||cleared&&(phase==='shot'||phase==='serveFlight'))||
+         theirs===4&&(phase==='drop'||phase==='miss')))dt*=.57;
+      dt=min(dt,phase==='serve'?dt:duration-t);
+      t+=dt;time+=dt;
+      if(phase==='serve')ball.position.y=1.34+.08*sin(time*4);
+      else if(phase==='point'){
+        const f=t/duration;
+        ball.position.lerpVectors(origin,dest,f);
+        ball.position.y+=.46*abs(sin(t*7.7))*(1-f);
+      }else position(t/duration);
+      athletes(dt);
+      if(phase!=='serve'&&t>=duration-.000001)advance();
+      const shotMoment=(phase==='shot'||phase==='rebound'||phase==='spike'||phase==='serveFlight'&&cleared)&&max(ours,theirs)===4&&!reduce;
+      cinematic=mix(cinematic,shotMoment?1:0,clamp(dt*3.35));
+      if(!reduce)camX=mix(camX,hero.x*.27+ball.position.x*.19,clamp(dt*2.1));
+    }
+    function draw(){
+      if(!reduce)clock.value=time;
+      spray();
+      const mark=percent(),active=!!actions[phase];
+      hit.classList.toggle('vb-ready',active&&!playerHit&&mark>=.54);
+      dot.style.left='calc('+100*mark+'% - 2px)';
+      const text=playerHit?(shot>.88?'Точно!':'Есть!'):t<earliest?'Рано · ещё раз':message;
+      if(info.textContent!==text)info.textContent=text;
+      const incoming=phase==='dig'||phase==='block';
+      for(const [j,o] of rings.entries()){
+        const s=j===0?-1:1;
+        o.visible=active&&(!incoming||side===s);
+        o.position.set(s*(phase==='block'?1.99:2.36),.017,phase==='block'?.72:phase==='dig'?5.19:-5.15);
+        o.material.color.setHex(chosen===s?0xffcc00:0xffffff);
+        o.material.opacity=chosen===s||incoming?1:.61;
+        o.scale.setScalar(reduce?1:1+.059*sin(time*5));
+      }
+      const b=ball.position;
+      ball.rotation.set(-time*5,time*3,.37);
+      ballShadow.position.set(b.x,.012,b.z);
+      ballShadow.scale.setScalar(1+min(.93,b.y*.18));
+      ballShadow.material.opacity=clamp(1-b.y*.105,.48,1);
+      for(const p of players){
+        p.root.position.set(p.x,p.jump,p.z);
+        p.root.rotation.y=p.yaw+(p===hero||p===mate?PI:0);
+        p.pose({time,run:p.run,action:p.action,amount:p.bend});
+        p.shadow.position.set(p.x,.011,p.z);p.shadow.material.opacity=clamp(1-p.jump*.4);
+        p.cast.position.set(p.x-.61,.005,p.z+.41);p.cast.material.opacity=.54*clamp(1-p.jump*.36);
+      }
+      const distance=reduce?1:clamp((hero.z-5.8)/2.59);
+      camera.position.set(camX+cinematic*(2.5-narrow*1.5),eyeY-cinematic*.71-.24*distance,camZ-cinematic*1.53+distance*(1.55-.77*narrow));
+      camera.rotation.set(-pitch+cinematic*.03,camera.position.x*(.027+.038*cinematic),0,'YXZ');
+    }
+    function key(code,down){
+      if(!down)return;
+      if(code==='ArrowLeft'||code==='KeyA')aim(-1);
+      if(code==='ArrowRight'||code==='KeyD')aim(1);
+      if(code==='Space'||code==='Enter'||code==='KeyE')act();
+    }
+    function help(){
+      if(phase==='dig')return 'Сначала беги под мяч. Когда метка войдёт в зону, прими подачу. Маша вернёт тебе пас для удара.';
+      if(phase==='block')return 'Помоги Маше поставить блок на стороне Павла. Если мяч перелетит через сетку, успей принять его Искрой.';
+      return 'Направь мяч в свободный угол. Светлая полоска в жёлтой зоне даёт самый точный удар.';
+    }
+    return {resize,reset,update,draw,key,help};
+  }
+};

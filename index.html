@@ -7,7 +7,7 @@ const dutyLink=location.hash==='#sre'||location.hash==='#incident';
 const practiceTable=({'#billiards':0,'#smash':1,'#hockey':2,'#kicker':3})[location.hash];
 const practiceLink=practiceTable !== undefined;
 const poolLink=location.hash==='#pool';
-const outingLink=['#curling','#padel','#garden','#drift','#race','#payrun','#splitshot'].includes(location.hash)?location.hash.slice(1):'';
+const outingLink=['#paintball','#basketball','#volleyball','#curling','#padel','#garden','#drift','#race','#payrun','#splitshot'].includes(location.hash)?location.hash.slice(1):'';
 if(dutyLink){
   const portrait=document.createElement('link');
   portrait.rel='preload';portrait.as='image';portrait.fetchPriority='high';
@@ -4156,7 +4156,7 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
 </script>
 <script src="./assets/life-4cdab9c112f62d.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-e5f96d4ab4c205.js"></script>
+<script src="./assets/floors-6fd1dbf03ca5b7.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -6090,6 +6090,7 @@ dialog.modeLibrary{
  overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y
 }
 dialog.modeLibrary[open]{display:flex}
+.modeLibrary *{touch-action:pan-y}
 body:has(.modeLibrary[open]) :is(#title,#lightScene,#lightTop,#dock,#cover>.brand){opacity:0}
 .modeLibrary::backdrop{background:#01061066;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
 .modeLibrary .libraryBody,.modeLibrary button{text-shadow:0 2px 6px #030916,0 1px 14px #030916aa}
@@ -6466,7 +6467,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|billiards|smash|hockey|kicker|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|payrun|splitshot|padel|curling|pool|poolrooms|liminal|2359|echo|link|parallax)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|paintball|basketball|volleyball|billiards|smash|hockey|kicker|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|payrun|splitshot|padel|curling|pool|poolrooms|liminal|2359|echo|link|parallax)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = (requested=false) => {
   if(window.iskraLiteRoute&&!requested)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -6477,7 +6478,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-7ab7a714e848c4.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-7a440b5d91ae47.js';
  document.head.append(startLink);
 }
 
@@ -6520,6 +6521,20 @@ if(window.canPlay3D()){
   <button type="button" class="openLibrary" id="homeMore" aria-haspopup="dialog" aria-controls="homeLibrary">Другие режимы</button>
 </div>
 </div></section>
+<style>
+#sportsMenu .libraryBody{max-width:680px}
+#sportsMenu section button{min-height:54px;padding:12px 0;gap:12px;border:0;border-bottom:1px solid #fff3;box-shadow:none;background:none;width:100%;border-radius:0;color:white;justify-content:space-between;font:600 clamp(17px,3vw,26px) Onest,sans-serif}
+#sportsMenu section button span{font-size:clamp(12px,1.9vw,17px);color:#ffeea6;font-weight:450}
+#sportsMenu section button:focus-visible,#sportsMenu:not(:has(button:focus-visible)) section button:hover{color:#ffdc61;outline:0;border-color:currentColor}
+#sportsMenu .libraryHead h2{font-size:clamp(17px,4.7vw,34px)}
+</style>
+<dialog class="modeLibrary" id="sportsMenu" aria-labelledby="sportsMenuTitle">
+ <div class="libraryBody">
+  <div class="libraryHead"><h2 id="sportsMenuTitle">Командные выезды</h2>
+   <button type="button" class="libraryClose" aria-label="Закрыть">×</button></div>
+  <section></section>
+ </div>
+</dialog>
 <dialog class="modeLibrary" id="homeLibrary" aria-labelledby="homeLibraryTitle">
  <div class="libraryBody">
   <div class="libraryHead"><h2 id="homeLibraryTitle">Другие режимы</h2>
@@ -6530,6 +6545,7 @@ if(window.canPlay3D()){
     <button id="trip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.95 2.05c-1.04-1.04-2.63-.18-3.68.83L13.23 7.9 3.8 5.56 2 7.36l7.46 4.34-4.19 4.82-3.12-.26-1.27 1.27 4.56 2.04 2.03 4.47 1.27-1.27-.24-3.11 4.8-4.21L17.64 23l1.8-1.8-2.33-9.43 5-5.04c1.01-1.05.86-3.68-.16-4.68Z" fill="currentColor" stroke="none"/></svg>Свободный рейс</button>
     <button id="dutyStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>ИТ-дежурство</button>
     <button id="race"><svg><use href="#ram"/></svg>Турбо</button>
+    <button id="sportsStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v5q0 7-6 7T6 8V3Zm0 2H2q0 6 6 6m10-6h4q0 6-6 6M12 15v4m-5 2h10l-2-2H9Z"/></svg>Командные выезды</button>
     <button id="driftStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11q9-4 18 0M12 14v7M4 13l6 1m4 0 6-1"/></svg>Дрифт с Никитой</button>
     <button id="gardenStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22l6-6C3 9 10 2 15 2c9 0 9 12 0 15q-4 1-7-1M12 7l5 5M10 11l3 3m2-9 4 4"/><circle cx="18" cy="20" r="2"/></svg>Падел в зимнем саду</button>
     <button id="smashStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a8.5 8.5 0 1 1 9 9c-2 0-3-1-5 1l-2 2-4-4 2-2c2-2 0-4 0-6ZM6 12l6 6"/><circle cx="4" cy="4" r="2.3"/></svg>Матчбол с Павлом</button>
@@ -6556,6 +6572,18 @@ if(window.canPlay3D()){
 /* Close before the selected action runs. The cinema, disco, etc. check
    the current modal state when they open. Use the same controls on touch
    and keyboard, including when a shift is resumed from storage. */
+window.iskraTeamTrips = function(sound,skin=0){
+  const menu=document.getElementById('sportsMenu');
+  const games=menu.querySelector('section');
+  games.replaceChildren();
+  for(const [name,info] of Object.entries(window.iskraFloorFiles.sports)){
+    const card=document.createElement('button'),label=document.createElement('span');
+    card.textContent=info.title;label.textContent=info.place;card.append(label);
+    card.onclick=()=>window.iskraFloors.special(name,sound,skin);
+    games.append(card);
+  }
+  menu.hidden=false;menu.showModal();games.firstChild.focus();
+};
 window.iskraMenu = function(library){
   const entries = () => [...library.querySelectorAll('section button:not([hidden]):not(:disabled)')];
   const open=toggle=>{
@@ -6580,6 +6608,7 @@ window.iskraMenu = function(library){
   return open;
 };
 {
+  window.iskraMenu(document.getElementById('sportsMenu'));
   const open=window.iskraMenu(document.getElementById('homeLibrary'));
   document.getElementById('homeMore').onclick=e=>open(e.currentTarget);
 }
@@ -6802,6 +6831,7 @@ window.iskraMenu = function(library){
      <section class="routeExtras"><h3>По желанию</h3>
       <button id="mashaMap" aria-haspopup="dialog">Дежурство с Машей</button>
       <button id="incidentMap" aria-haspopup="dialog">Инцидент перед полуночью</button>
+      <button id="sportsMap" aria-haspopup="dialog">Командные выезды</button>
       <button id="gardenMap" aria-haspopup="dialog">Зимний сад · Падел и кёрлинг</button>
       <button id="lenaMap" title="Лена · 17 этаж · Новогодняя открытка">Релиз с Леной</button>
       <button id="bridgeMap" aria-haspopup="dialog">Заказ в Дринкит</button>
@@ -11841,6 +11871,7 @@ window.iskraStartLite = function(deferredPosters){
   if(window.iskraLena)button('Релиз с Леной',lenaLite,'',stories);
   if(window.iskraSRE)button('Дежурство с Машей',()=>visitMasha(false),'',stories);
   button('Инцидент перед полуночью',()=>visitIncident(false),'',stories);
+  button('Командные выезды',()=>window.iskraTeamTrips(audio),'',extras);
   button('Дрифт с Никитой',()=>window.iskraFloors.activity('drift',audio),'',extras);
   button('Падел в зимнем саду',()=>window.iskraFloors.activity('garden',audio),'',extras);
   button('Матчбол с Павлом',()=>match(1,true,true),'',extras);
@@ -12204,6 +12235,7 @@ window.iskraStartLite = function(deferredPosters){
       actions.querySelector('.primary').focus({preventScroll:true});
     },{once:true});
     if(poolLink)window.iskraFloors.special('pool',audio);
+    else if(window.iskraFloorFiles.sports[outingLink])window.iskraFloors.special(outingLink,audio);
     else if(outingLink)window.iskraFloors.activity(outingLink,audio);
     else if(location.hash==='#incident')visitIncident(false);
     else visitMasha(false);
@@ -12233,10 +12265,17 @@ window.iskraStartLite = function(deferredPosters){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-7ab7a714e848c4.js',bytes:5004880};
+ const engine={url:'./assets/iskra-7a440b5d91ae47.js',bytes:5005013};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
+ window.iskraSports={};
  window.iskraFloorFiles={
+   sportFrame:'./assets/sports-701c7f62dcb193.js',athletes:'./assets/actors-0a9ce331d6c191.js',
+   sports:{
+     paintball:{title:'Пейнтбол',place:'Порт · 3 на 3',src:'./assets/paintball-77d3b1437d0922.js'},
+     basketball:{title:'Баскетбол',place:'Крыша · С Павлом',src:'./assets/basketball-3d08c8999e40b5.js'},
+     volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-34f9b59ad67b00.js'}
+   },
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',

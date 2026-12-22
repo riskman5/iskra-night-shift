@@ -1,0 +1,587 @@
+// The backboard faces +Z. One unit = one metre; origins are under the rim.
+window.iskraSports.basketball = {
+  title:'Баскетбол', place:'Крыша · Москва',
+  intro:'Вы с Павлом бросаете по очереди с пяти точек. Набери больше очков и выиграй дуэль.',
+  controls:touch=>touch?'Удерживай палец на площадке. Отпусти, когда метка войдёт в жёлтую зону.':'Зажми пробел или кнопку мыши. Отпусти, когда метка войдёт в жёлтую зону.',
+  create({T,scene,camera,canvas,ui,style,touch,reduce,eco,score,finish,tone,person,goat}){
+    const {sin,cos,min,max,hypot,abs,PI}=Math, tau=2*PI;
+    const clamp=n=>max(0,min(1,n));
+    function smooth(n){n=clamp(n);return n*n*(3-2*n)}
+    const mix=(a,b,t)=>a+(b-a)*t;
+    let seed=1199;
+    const rng=()=>(seed=seed*16807%2147483647)/2147483647;
+    const hoopY=3.05, rim=.235, ballR=.12, boardZ=-.375, mouth=1.575;
+    function texture(w,h,paint,anisotropy=1){
+      const c=document.createElement('canvas');
+      c.width=w;c.height=h;
+      paint(c.getContext('2d'),w,h);
+      const map=new T.CanvasTexture(c);
+      map.colorSpace='srgb';map.anisotropy=anisotropy;
+      return map;
+    }
+    function gradient(g,x,y,w,h,stops){
+      const s=g.createLinearGradient(x,y,x+w,y+h);
+      for(const [at,col] of stops)s.addColorStop(at,col);
+      return s;
+    }
+    function add(geo,mat,x=0,y=0,z=0){
+      const mesh=new T.Mesh(geo,mat);
+      scene.add(mesh);mesh.position.set(x,y,z);
+      return mesh;
+    }
+    const basic=opts=>new T.MeshBasicMaterial(opts);
+    const lit=opts=>new T.MeshLambertMaterial(opts);
+    // Geometry common to the railings, bench planks and basket is packed by finish.
+    const groups=new Map();
+    function solid(geo,color,x,y,z,rot=0,light=false){
+      const key=light?'light':'body';
+      if(!groups.has(key))groups.set(key,[]);
+      const tint=new T.Color(color);
+      if(geo.index)geo=geo.toNonIndexed();
+      const colors=new Float32Array(geo.attributes.position.count*3);
+      for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
+      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      geo.rotateX(rot);geo.translate(x,y,z);
+      groups.get(key).push(geo);
+    }
+    function box(x,y,z,w,h,d,c,light=false,rot=0){
+      solid(new T.BoxGeometry(w,h,d),c,x,y,z,rot,light);
+    }
+    function pack(){
+      for(const [key,geos] of groups){
+        const geo=T.mergeGeometries(geos);
+        add(geo,(key==='light'?basic:lit)({vertexColors:true}));
+      }
+      groups.clear();
+    }
+    // A wide, continuous dusk gradient. Windows, rooftops and towers stand
+    // in front of this sky as separate geometry, also visible on the wings.
+    function sunset(){
+      const sky=texture(2048,768,(g,w,h)=>{
+        g.fillStyle=gradient(g,0,0,0,h,[[0,'#101531'],[.32,'#253262'],[.56,'#5d67a8'],
+          [.69,'#bb82a4'],[.77,'#ffb381'],[.815,'#f57874'],[.92,'#653660'],[1,'#213251']]);
+        g.fillRect(0,0,w,h);
+        for(let i=0;i<620;i++){
+          g.fillStyle='rgba(255,244,226,'+rng()*.7+')';
+          g.fillRect(w*rng(),520*rng(),1.1,1.15);
+        }
+        const x=866,y=534;
+        const glow=g.createRadialGradient(x,y,0,x,y,220);
+        glow.addColorStop(0,'#fffada');glow.addColorStop(.14,'#ffd688c7');
+        glow.addColorStop(.55,'#ff815550');glow.addColorStop(1,'#fc5c3500');
+        g.fillStyle=glow;g.fillRect(0,0,w,h);
+        g.fillStyle='#fffbda';
+        g.beginPath();g.ellipse(x,y,11.8,20,0,0,tau);g.fill();
+        for(let i=0;i<55;i++){
+          const X=rng()*w,Y=300+rng()*260;
+          for(let j=0;j<20;j++){
+            const t=rng()*2-1;
+            g.fillStyle=j<12?'#38275b10':'#ffc69513';
+            g.beginPath();
+            g.ellipse(X+t*60,Y+t*6+(j<12?-5:2)+rng()*8,3+40*rng(),1+5*rng(),.09,0,tau);
+            g.fill();
+          }
+        }
+        // Long, pale tails high over the river.
+        for(const [u,v] of [[790,445],[1380,460],[420,405]]){
+          g.strokeStyle=gradient(g,u,v,126,-30,[[0,'#fff3df00'],[1,'#fff3dfb2']]);
+          g.lineWidth=1.5;g.beginPath();g.moveTo(u,v);g.lineTo(u+126,v-30);g.stroke();
+        }
+      });
+      const p=[],uv=[],ix=[];
+      for(let i=0;i<=80;i++){
+        const a=i/80*4.8-2.4,x=116*sin(a),z=-116*cos(a);
+        p.push(x,-27,z,x,101,z);uv.push(i/80,0,i/80,1);
+        const j=i*2;if(i)ix.push(j-2,j,j+1,j-2,j+1,j-1);
+      }
+      const skyGeo=new T.BufferGeometry();
+      skyGeo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      skyGeo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      skyGeo.setIndex(ix);
+      add(skyGeo,basic({map:sky,side:T.DoubleSide}));
+      scene.background=new T.Color(0x41385e);
+    }
+    function skyline(){
+      const windows=texture(512,512,(g,w,h)=>{
+        g.fillStyle=gradient(g,0,0,0,h,[[0,'#b494ae'],[.37,'#696397'],[.63,'#34436b'],[1,'#213257']]);
+        g.fillRect(0,0,w,h);
+        for(let y=0;y<64;y++){
+          const evening=rng()*.41;
+          g.fillStyle='#252e50a8';g.fillRect(0,y*8,w,1.5);
+          for(let x=0;x<64;x++){
+            const light=rng()<evening;
+            g.fillStyle=light?(rng()<.66?'#ffe5af':'#ffc381'):(rng()<.5?'#29376945':'#b0e1fc38');
+            if(light&&rng()<.2)g.fillStyle='#d5efff';
+            g.fillRect(x*8+1,y*8+1.5,6.6,4.6);
+            g.fillStyle='#16234665';g.fillRect(x*8,y*8,1,8);
+          }
+        }
+        g.fillStyle='#fff';g.fillRect(0,0,8,8);
+      },2);
+      const pos=[],uv=[],color=[],idx=[];
+      function facade(a,b,c,d,shade,at=.006,side=0,u=.994,v=.994){
+        const j=pos.length/3;
+        pos.push(...a,...b,...c,...d);idx.push(j,j+1,j+2,j,j+2,j+3);
+        uv.push(at,u,at+side,u,at+side,v,at,v);
+        for(let k=0;k<4;k++)color.push(...shade);
+      }
+      function tower(x,z,top,w,d=w,angle=0,turn=0,slope=0){
+        const height=top+9, n=turn?28:1;
+        const tint=.36+rng()*.42, base=rng()*.34, span=min(.56,w*.05);
+        let last;
+        for(let i=0;i<=n;i++){
+          const f=i/n,a=angle+f*turn,c=cos(a),s=sin(a);
+          const corners=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([r,t])=>
+            [x+(r*w*c-t*d*s)/2, -9+height*f+slope*r*f, z+(r*w*s+t*d*c)/2]);
+          if(last)for(let k=0;k<4;k++){
+            const k1=(k+1)%4,sun=max(0,sin(a+k*PI/2-.16)),l=tint*(.55+.45*sun);
+            facade(last[k],last[k1],corners[k1],corners[k],
+              [l*(1+.48*sun),l,.14+l*.82],base,span,
+              .98-(1-f+1/n)*min(.96,height/26),.98-(1-f)*min(.96,height/26));
+          }
+          last=corners;
+        }
+        facade(...last,[.15,.13,.24]);
+      }
+      for(let i=0;i<125;i++){
+        const a=4*(i/124-.5),r=57+36*rng();
+        tower(sin(a)*r,-cos(a)*r,-1+6*rng(),2+rng()*3.8,3,a);
+      }
+      for(let i=0;i<42;i++){
+        const a=4*(i/41-.5),r=24+27*rng();
+        tower(sin(a)*r,-cos(a)*r,-3+rng()*4,2+rng()*3.4,3,a);
+      }
+      // City cluster, the inclined crowns and the twisting tower.
+      tower(9,-37,10,3.8,4,.28);
+      tower(14,-46,17.1,4.3,4.1,-.38,0,1.4);
+      tower(17.6,-44,13,4,3.9,.26,0,.65);
+      tower(15,-38,8.5,4,3,-.48);
+      tower(21,-40,12.1,3.5,3.5,.4,1.78);
+      tower(26,-49,14,4.2,4.1,.32,0,-1.4);
+      tower(30,-44,11,5,4,.34);
+      tower(32,-44,13,2.4,3,.34);
+      for(const [x,z,h] of [[-33,-35,7],[-42,-37,9],[-52,-23,10],[52,-28,9]]){
+        tower(x,z,h,4,3,.7);
+        tower(x+4,z+3,h*.75,3,2,.6);
+      }
+      // A stepped silhouette with a needle and a beacon on the west bank.
+      for(let i=-2;i<=2;i++)tower(-13+i*2.7,-49,4+(2-abs(i))*1.6,2.9,3);
+      tower(-13,-49,9.3,1.7);tower(-13,-49,10,.92);
+      solid(new T.CylinderGeometry(.035,.48,3.1,8),0xd39b93,-13,11.55,-49);
+      solid(new T.SphereGeometry(.14,6,6),0xff8585,-13,13.2,-49,0,true);
+      const geo=new T.BufferGeometry();
+      for(const [key,data,size] of [['position',pos,3],['uv',uv,2],['color',color,3]])
+        geo.setAttribute(key,new T.Float32BufferAttribute(data,size));
+      geo.setIndex(idx);
+      add(geo,basic({map:windows,vertexColors:true,side:T.DoubleSide}));
+    }
+    function court(){
+      const floor=texture(eco?1024:1536,eco?1024:1536,(g,w,h)=>{
+        g.fillStyle='#234868';g.fillRect(0,0,w,h);
+        g.translate(w/2,h/6);g.scale(w/18,h/18);
+        g.fillStyle='#af664e';g.fillRect(-7.5,-mouth,15,14);
+        g.beginPath();g.arc(0,0,6.75,0,PI);g.lineTo(-6.75,-mouth);g.lineTo(6.75,-mouth);g.closePath();
+        g.fillStyle='#d59062';g.fill();
+        g.fillStyle='#1f4059';g.fillRect(-2.45,-mouth,4.9,5.8);
+        for(let i=0;i<106;i++){
+          const x=i*.17-9;
+          for(let y=-6+rng()*2;y<15;y+=2.6){
+            g.fillStyle=rng()<.5?'rgba(234,209,182,'+rng()*.14+')':'rgba(24,16,42,'+rng()*.17+')';
+            g.fillRect(x,y,.17,2.6);
+            g.strokeStyle='#16173930';g.lineWidth=.009;g.strokeRect(x,y,.17,2.6);
+            g.fillStyle='#fff6d615';
+            for(let j=0;j<12;j++)g.fillRect(x+rng()*.15,y+rng()*2,.012,rng()*.6);
+          }
+        }
+        g.lineWidth=.052;g.strokeStyle='#ffedcd';
+        g.strokeRect(-7.5,-mouth,15,14);g.strokeRect(-2.45,-mouth,4.9,5.8);
+        g.beginPath();g.arc(0,4.225,1.8,0,tau);g.stroke();
+        g.beginPath();g.moveTo(6.75,-mouth);g.arc(0,0,6.75,0,PI);g.lineTo(-6.75,-mouth);g.stroke();
+        g.beginPath();g.arc(0,0,1.25,0,PI);g.stroke();
+        for(const s of [-1,1])for(const y of [.22,1.07,1.92,2.77]){
+          g.fillStyle='#ffecc7';g.fillRect(s*2.45,y,.25*s,.07);
+        }
+        g.fillStyle='#ffe371';g.textAlign='center';g.font='800 0.62px Onest, sans-serif';
+        g.fillText('И С К Р А',0,2.55);
+        g.fillStyle='#fff0c8';g.font='700 0.235px Onest, sans-serif';
+        g.fillText('М О С К В А    /    1 7',0,2.98);
+        // Long shadows from the far rail and warm pools under the floodlights.
+        g.fillStyle=gradient(g,0,-2.8,0,7,[[0,'#161c40c0'],[.52,'#341d4717'],[1,'#1d224700']]);
+        g.fillRect(-9,-3,18,18);
+        for(const x of [-7,-2.4,7]){
+          g.save();g.translate(x,-1);g.scale(2.4,10);
+          const l=g.createRadialGradient(0,0,0,0,0,1);
+          l.addColorStop(0,'#fff1c793');l.addColorStop(1,'#ffd59800');
+          g.fillStyle=l;g.fillRect(-1,-1,2,2);g.restore();
+        }
+        g.fillStyle='#15224255';g.beginPath();g.moveTo(-.5,-2.5);
+        g.lineTo(.46,-2.5);g.lineTo(2.55,1.4);g.lineTo(2,1.4);g.fill();
+      },4);
+      add(new T.PlaneGeometry(18,18),basic({map:floor}),0,0,6).rotation.x=-PI/2;
+      const rail=0x294059;
+      for(let n=0;n<3;n++){
+        const side=n===0?0:n===1?-1:1;
+        const beam=(x,y,w,h,d,c,light)=>box(side?side*8.92:x,y,side?x+6:-2.92,side?d:w,h,side?w:d,c,light);
+        beam(0,.15,18,.30,.15,rail);beam(0,.31,18,.035,.16,0xffd385,true);
+        beam(0,1.15,18,.068,.07,rail);
+        for(let k=-8;k<=8;k++)beam(k,.7,.038,.87,.054,rail);
+        for(let j=0;j<4;j++)beam(0,.47+j*.156,18,.011,.011,rail);
+      }
+      for(const s of [-1,1]){
+        for(let j=0;j<4;j++)box(5.2*s,.5,-2.27+j*.105,2.3,.048,.095,0xf78e4c);
+        for(const n of [-1,1])box(5.2*s+.91*n,.25,-2.1,.075,.49,.43,rail);
+        for(let j=0;j<5;j++)box(s*(4.4+.42*j),.78,-2.24,.35,.36,.078,0xe29d5e);
+        for(const z of [-2.7,4.4]){
+          const x=s*7.9;
+          box(x,2.15,z,.089,4.3,.089,rail);
+          box(x,4.3,z,1.15,.39,.115,rail);
+          for(let i=0;i<6;i++)for(let j=0;j<2;j++)
+            box(x-.46+i*.185,4.215+j*.17,z+.06,.164,.133,.079,0xfff1d3,true);
+        }
+      }
+    }
+    function basket(){
+      const ink=0x203b55,white=0xfffbec,rust=0xff5423;
+      box(0,.25,-2.16,1.04,.5,.92,ink);box(0,1.54,-2.16,.35,2.95,.36,ink);
+      box(0,1.13,-1.932,.46,1.92,.17,0x20658b);box(0,1.65,-1.84,.255,.26,.02,0xffd24b,true);
+      box(0,1.712,-1.825,.175,.038,.015,ink);
+      box(0,1.646,-1.825,.038,.132,.015,ink);
+      box(0,.94,-1.841,.018,.88,.015,0x68b4cc,true);
+      for(const s of [-1,1])box(s*.205,1.13,-1.84,.01,1.92,.025,0x77bbc8);
+      box(0,3,-1.34,.32,.19,1.87,ink,false,-.32);
+      for(const s of [-1,1])box(s*.15,3.18,-1.32,.044,.061,1.84,ink,false,-.21);
+      // Transparent board, a padded lower edge, steel support and sprung rim.
+      add(new T.PlaneGeometry(1.8,1.05),basic({transparent:true,opacity:.32,color:0x6799ba}),
+        0,3.425,boardZ);
+      for(const s of [-1,1]){
+        box(s*.895,3.425,boardZ,.055,1.09,.06,ink);
+        box(s*.848,3.425,boardZ+.008,.034,1,.022,white,true);
+        box(0,3.425+s*.52,boardZ,1.82,.066,.08,ink);
+        box(0,3.425+s*.475,boardZ+.018,1.73,.038,.019,white,true);
+        box(s*.287,3.265,boardZ+.025,.04,.45,.026,white,true);
+        box(0,3.265+s*.206,boardZ+.025,.608,.04,.026,white,true);
+        box(s*.075,3.026,-.283,.017,.024,.17,rust,true,-.34);
+      }
+      box(0,3.008,boardZ+.052,.228,.15,.058,rust,true);
+      box(0,3.045,-.296,.096,.029,.142,rust,true);
+      solid(new T.TorusGeometry(rim,.012,8,56),rust,0,hoopY,0,PI/2,true);
+      const braid=[];
+      for(let j=0;j<12;j++){
+        const a=tau*j/12;
+        for(const s of [-1,1]){
+          let prev;
+          for(let k=0;k<=5;k++){
+            const t=k/5,r=.23-.089*Math.sin(t*2.15),theta=a+s*t*1.31;
+            const p=new T.Vector3(sin(theta)*r,-.012-.46*t,cos(theta)*r);
+            if(prev){
+              const strand=new T.CylinderGeometry(.0042,.0042,prev.distanceTo(p)+.003,4,1,true);
+              const middle=p.clone().add(prev).multiplyScalar(.5);
+              const rod=new T.Object3D();
+              rod.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),p.clone().sub(prev).normalize());
+              rod.position.copy(middle);rod.updateMatrix();
+              strand.applyMatrix4(rod.matrix);braid.push(strand);
+            }
+            prev=p;
+          }
+        }
+      }
+      return add(T.mergeGeometries(braid),basic({color:white}),0,hoopY,0);
+    }
+    function makeBall(){
+      const map=texture(512,256,(g,w,h)=>{
+        g.fillStyle='#ff7528';g.fillRect(0,0,w,h);
+        for(let y=0;y<256;y+=3)for(let x=0;x<512;x+=3){
+          g.fillStyle=rng()>.5?'#7b2e0c52':'#a4320b47';
+          g.fillRect(x+y%2,y,2,2);
+        }
+        g.beginPath();
+        for(let x=0;x<=w;x+=w/4){
+          g.moveTo(x,0);g.lineTo(x,h);
+          g.moveTo(x-w/8,h/2);g.lineTo(x+w/8,h/2);
+        }
+        for(const side of [-1,1]){
+          g.moveTo(0,128+side*35);
+          for(let x=0;x<=512;x++)g.lineTo(x,128+side*(35+50*sin(x/512*tau)**2));
+        }
+        g.lineWidth=4.5;g.strokeStyle='#461b16';g.stroke();
+        g.fillStyle='#572112';g.font='800 16px Onest,sans-serif';g.textAlign='center';
+        g.fillText('ИСКРА',64,101);
+      },2);
+      return add(new T.SphereGeometry(ballR,32,24),new T.MeshStandardMaterial({map,roughness:.65}));
+    }
+    sunset();skyline();court();
+    const net=basket(),ball=makeBall();pack();
+    scene.add(new T.HemisphereLight(0xfff3ff,0xd4a0af,1.78));
+    const keyLight=new T.DirectionalLight(0xffe6c6,1.95),rimLight=new T.DirectionalLight(0xff9871,2.3);
+    keyLight.position.set(1,4,2);rimLight.position.set(-4,1.5,-5);
+    scene.add(keyLight,rimLight);
+    const shadowTex=texture(128,128,g=>{
+      const s=g.createRadialGradient(64,64,0,64,64,64);
+      s.addColorStop(0,'#1b142aac');s.addColorStop(.52,'#1b142a6c');s.addColorStop(1,'#1b142a00');
+      g.fillStyle=s;g.fillRect(0,0,128,128);
+    });
+    function shadow(w,h){
+      const o=add(new T.PlaneGeometry(w,h),basic({map:shadowTex,transparent:true,depthWrite:false}));
+      o.rotation.x=-PI/2;return o;
+    }
+    const actors=[goat(0xffd633),person('Павел',0x127499)];
+    const shades=[shadow(1.1,1.64),shadow(1.35,.92),shadow(.4,.4)];
+    const mark=add(new T.TorusGeometry(.78,.018,6,64),basic({color:0xffe690}));
+    mark.rotation.x=-PI/2;
+    style.textContent=`
+    #bbMeter{position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#101726aa 58%,#070d1abb);text-align:center;pointer-events:none;padding:42px var(--edge) max(3.2vh,env(safe-area-inset-bottom),17px);user-select:none;text-shadow:0 2px 6px #101624}
+    #bbMeter b{font:650 clamp(15px,2.3vh,21px)/1.2 Onest,sans-serif;display:block}
+    #bbMeter span{display:block;color:#ffdf75;font:700 clamp(11px,1.72vh,15px)/1.6 Onest,sans-serif;letter-spacing:.085em;text-transform:uppercase}
+    #bbTrack{position:relative;margin:15px auto 4px;max-width:390px;width:86%;height:7px;background:#d6e5f451;border-radius:4px;box-shadow:0 1px 5px #0815297d}
+    #bbTrack i{position:absolute;left:0;top:0;height:100%;border-radius:4px;background:#e6f4ff99}
+    #bbTrack #bbZone{height:11px;top:-2px;border-radius:2px;background:#ffcd32;box-shadow:0 0 10px #ffc85466}
+    #bbZone:after{content:'';position:absolute;inset:0 auto 0 50%;width:2px;background:#81551575}
+    #bbTrack #bbPin{height:23px;width:5px;top:-8px;margin-left:-2.5px;background:white;box-shadow:0 1px 3px #20152a}
+    #bbMeter[data-hit] b{color:#fff3ba}
+    #bbMeter[data-hit] #bbZone{background:#ffdf47;box-shadow:0 0 20px #ffcd3277}
+    @media(max-height:500px){
+      #bbMeter{padding-top:27px;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+      #bbTrack{margin-top:11px;height:6px}
+      #bbMeter b{font-size:14px}
+    }`;
+    ui.innerHTML=`<div id="bbMeter"><span></span><b aria-live="polite"></b>
+      <div id="bbTrack"><i></i><i id="bbZone"></i><i id="bbPin"></i></div></div>`;
+    const meter=ui.firstChild,tag=meter.querySelector('span'),cue=meter.querySelector('b');
+    const [bar,zone,pin]=meter.querySelectorAll('i'),track=pin.parentElement;
+    // Distance, azimuth, points, centre and half-width of the ideal release band.
+    const marks=[
+      [4.52,0,1,.43,.115],[5.3,-.47,2,.56,.102],[7.12,.41,3,.722,.084],
+      [5.65,.55,2,.61,.094],[7.12,-.25,3,.765,.084]
+    ];
+    const pts=['','Штрафной · 1 очко','Средний · 2 очка','Дальний · 3 очка'];
+    const names=['Искра','Павел'];
+    let turn,points,made,swishes,clock,stage,timer,slot,player,dist,angle,value,ideal,width,holder;
+    const velocity=new T.Vector3(),normal=new T.Vector3();
+    let travel,spin,ratio,release,charge,shotTime;
+    let netTime,hitRim,hitBoard,scored,bounce,flash,aiErrors;
+    const G=9.81,hang=.26;
+    function caption(top,bottom){
+      if(tag.textContent!==top)tag.textContent=top;
+      if(cue.textContent!==bottom)cue.textContent=bottom;
+    }
+    function updateScore(){
+      score(...points,'Точка '+(slot+1)+' / 5');
+    }
+    function gauge(v){
+      ratio=v;
+      pin.style.left=bar.style.width=(100*v)+'%';
+      const sweet=abs(ratio-ideal)<=width;
+      if(sweet&&!meter.hasAttribute('data-hit'))tone(720,.09,'sine',.032);
+      meter.toggleAttribute('data-hit',sweet);
+      caption(pts[value],sweet?'Отпускай!':stage==='hold'?'Отпусти в жёлтой зоне':
+        touch?'Зажми палец на площадке':'Зажми пробел или кнопку мыши');
+    }
+    function place(){
+      slot=Math.floor(turn/2);player=turn%2;
+      [dist,angle,value,ideal,width]=marks[slot];
+      holder=null;timer=0;charge=0;netTime=-1;stage='ready';
+      hitRim=hitBoard=scored=bounce=flash=false;
+      updateScore();track.hidden=!!player;
+      if(!player){
+        zone.style.left=(100*(ideal-width))+'%';zone.style.width=(200*width)+'%';gauge(0);
+      }else caption('Павел',pts[value]);
+    }
+    function reset(){
+      turn=0;slot=0;points=[0,0];made=swishes=clock=spin=0;
+      // Pavel's accuracy varies between matches. A close contest stays attainable
+      // since one of his two long shots is deliberately ambitious.
+      aiErrors=[.25,-.65,.44,-.5,.4].map((e,i)=>e+(Math.random()-.5)*(i===0?1:2.1));
+      const long=Math.random()<.5?2:4;
+      aiErrors[long]=-1.52-Math.random()*.54;
+      place();
+    }
+    function begin(key){
+      if(player||stage!=='ready'||holder!==null)return;
+      holder=key;stage='hold';charge=0;
+    }
+    function prime(error){
+      release=error;timer=0;stage='jump';track.hidden=true;
+      caption(names[player],pts[value]);
+      meter.removeAttribute('data-hit');
+    }
+    function launch(){
+      timer=shotTime=0;stage='flight';
+      const startZ=dist-(player?.28:.50),startY=player?2.36:1.45;
+      placeAt(ball,0,startY,startZ);
+      // Choose the arc by its apex. The charge changes range, not gravity.
+      // Even at low frame rates an in-band release clears the front iron.
+      const peak=4.125+(dist-4.52)*.196;
+      const vSpeed=Math.sqrt(2*G*(peak-startY));
+      travel=(vSpeed+Math.sqrt(2*G*(peak-hoopY)))/G;
+      const miss=min(2.5,min(1,abs(release))*.064+max(0,abs(release)-1)*.52);
+      const hSpeed=(startZ+Math.sign(release)*miss)/travel;
+      velocity.set(-sin(angle)*hSpeed,vSpeed,-cos(angle)*hSpeed);tone(240,.085,'triangle');
+    }
+    function releaseControl(key){
+      if(stage!=='hold'||holder!==key)return;
+      holder=null;prime((ratio-ideal)/width);
+    }
+    function cancel(){
+      if(stage==='hold'){
+        stage='ready';holder=null;charge=0;gauge(0);
+      }
+    }
+    canvas.addEventListener('contextmenu',e=>e.preventDefault());
+    canvas.addEventListener('pointerdown',e=>{
+      if(e.button!==0||!e.isPrimary||ui.hidden)return;
+      begin(e.pointerId);
+      if(holder===e.pointerId)canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointerup',e=>releaseControl(e.pointerId));
+    for(const type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,e=>{
+      if(holder===e.pointerId)cancel();
+    });
+    function key(code,down){
+      if(code==='Space'||code==='Enter')down?begin(code):releaseControl(code);
+    }
+    function point(){
+      scored=true;netTime=0;points[player]+=value;
+      if(!player){made++;if(!hitRim&&!hitBoard)swishes++}
+      updateScore();
+      caption(names[player]+' · +'+value,hitBoard?'От щита!':hitRim?'От дужки!':'Чистое попадание!');
+      tone(660,.22);tone(988,.19,'sine',.027);
+    }
+    function collide(dx,dy,dz,radius,restitution){
+      const distance=hypot(dx,dy,dz);
+      if(distance>=radius||!distance)return false;
+      normal.set(dx,dy,dz).multiplyScalar(1/distance);
+      ball.position.addScaledVector(normal,radius-distance);
+      const closing=velocity.dot(normal);
+      if(closing>=0)return false;
+      velocity.addScaledVector(normal,-(1+restitution)*closing).multiplyScalar(.95);
+      return closing<-.25;
+    }
+    function flight(dt){
+      const p=ball.position,oldY=p.y;
+      p.addScaledVector(velocity,dt);p.y-=G*dt*dt/2;velocity.y-=G*dt;
+      spin-=dt*8;
+      if(!scored){
+        // Nearest points on the glass rectangle and the centreline of the
+        // torus. An angled bank shot really leaves the original shot plane.
+        if(collide(p.x-max(-.9,min(.9,p.x)),p.y-max(2.90,min(3.95,p.y)),p.z-boardZ,ballR,.69)){
+          hitBoard=true;tone(135,.12,'triangle',.072);
+        }
+        const radius=hypot(p.x,p.z);
+        if(radius>0&&radius<rim+ballR+.012){
+          const k=1-rim/radius;
+          if(collide(p.x*k,p.y-hoopY,p.z*k,ballR+.012,.59)){
+            tone(360,.12,'triangle',.054);hitRim=true;
+          }
+        }
+        if(oldY>=hoopY&&p.y<hoopY&&hypot(p.x,p.z)<rim-ballR)point();
+      }else if(p.y>hoopY-.5){
+        const drag=Math.exp(-24*dt),flex=Math.exp(-14*dt);
+        velocity.x*=drag;velocity.z*=drag;p.x*=flex;p.z*=flex;
+        velocity.y*=Math.exp(-4.4*dt);
+      }
+      if(p.y<ballR&&velocity.y<0){
+        p.y=ballR;velocity.y*=-.68;velocity.x*=.65;velocity.z*=.65;
+        if(!bounce)tone(99,.12,'triangle',.07);
+        bounce=true;
+      }
+    }
+    function advance(){
+      turn++;
+      if(turn<2*marks.length){place();return}
+      stage='done';
+      const [a,b]=points;
+      finish({title:a>b?'Победа Искры!':a===b?'Ничья':'Павел победил',
+        detail:'Искра '+a+' · Павел '+b+'. У Искры '+made+' из 5, чистых бросков — '+swishes+'.',
+        value:a,unit:'очк.'});
+    }
+    function update(dt){
+      clock+=dt;timer+=dt;
+      if(netTime>=0)netTime+=dt;
+      if(stage==='ready'&&player&&timer>.72)prime(aiErrors[slot]);
+      else if(stage==='hold'){
+        // An audible cue and a short easing window leave time to lift a
+        // finger on a small display without changing the ballistic target.
+        const inBand=abs(ratio-ideal)<=width;
+        const speed=inBand?(reduce?.26:touch?.34:.46):(reduce?.51:.65);
+        charge+=dt*speed;
+        gauge(1-abs(1-charge%2));
+      }else if(stage==='jump'&&timer>=hang)launch();
+      else if(stage==='flight'){
+        const close=!player&&!reduce&&!hitRim&&!hitBoard&&abs(release)<.75&&
+          shotTime>=travel-.119&&shotTime<travel+.146;
+        const time=close?dt*.42:dt;
+        const steps=Math.max(1,Math.ceil(time*240));
+        for(let i=0;i<steps;i++)flight(time/steps);
+        shotTime+=time;
+        if(scored&&!flash&&netTime>.14){tone(1320,.21);flash=true}
+        if((!scored&&(bounce||shotTime>travel+1.6))||(scored&&netTime>.64)){
+          stage='result';timer=0;
+          if(!scored)caption(names[player],hitRim?'Чуть-чуть мимо':release<0?'Недолёт':'Перелёт');
+        }
+      }else if(stage==='result'){
+        if(bounce||scored)flight(dt);
+        if(timer>.56)advance();
+      }
+    }
+    function placeAt(o,x,y,z){
+      o.position.set(cos(angle)*x+sin(angle)*z,y,cos(angle)*z-sin(angle)*x);
+    }
+    function draw(){
+      const preparing=stage==='jump',flying=stage==='flight',after=stage==='result'||stage==='done';
+      const lift=preparing?smooth(timer/hang):flying?1-smooth(shotTime/.28):0;
+      const shot=preparing?lift:flying?1-smooth(shotTime/.62):0;
+      const setBack=after?smooth(timer/.56):0;
+      const off=1.30;
+      for(let i=0;i<2;i++){
+        const active=player===i,actor=actors[i],awaiting=!active;
+        const liftY=active?lift*(i?.23:.32):0;
+        // Trade places as the camera comes back from Iskra's shot.
+        const change=after&&!player&&!reduce?setBack:0;
+        const waiting=awaiting?1-change:change;
+        const lateral=waiting*(i?off:-off);
+        const z=dist-waiting*.42;
+        placeAt(actor.root,lateral,liftY,z);
+        actor.root.rotation.y=angle+PI+waiting*(i?.37:-.37);
+        const holding=active&&!shot&&!after&&!flying;
+        const winning=stage==='done'?points[i]>points[1-i]:active&&scored;
+        const action=winning?'win':holding?'hold':active&&preparing&&i?'launch':'throw';
+        actor.pose({time:clock,action,run:sin(change*PI)*.7,
+          amount:winning?stage==='done'?1:smooth(netTime/.2):holding?1:active?shot:0});
+        placeAt(shades[i],lateral,.006,z);shades[i].rotation.order='YXZ';shades[i].rotation.y=angle;
+        shades[i].material.opacity=1-liftY;
+      }
+      placeAt(mark,0,.009,dist);
+      const bringing=smooth(charge/.38),down=1-abs(sin(clock*4.2));
+      if(!flying&&!after){
+        // Iskra pops the ball up off her horns, Pavel releases above his head.
+        const ready=preparing?mix(bringing,1,smooth(timer/.14)):bringing;
+        const lateral=player?0:.46*(1-ready);
+        const z=dist-(player?mix(.43,.28,lift):mix(.58,.50,ready));
+        const y=player?mix(1.35,2.36,lift):mix(.91-.78*down,1.13,ready)+.32*lift;
+        placeAt(ball,lateral,y,z);placeAt(shades[2],lateral,.011,z);
+      }else{
+        shades[2].position.set(ball.position.x,.011,ball.position.z);
+      }
+      shades[2].material.opacity=1-.78*clamp(ball.position.y/4);
+      ball.rotation.order='YXZ';ball.rotation.set(spin,angle+.27,.22);
+      const flex=netTime<0||netTime>.65?0:Math.sin(netTime*15)*Math.exp(-netTime*4.1);
+      net.scale.set(1+.25*flex,1+.46*flex,1+.25*flex);
+      net.rotation.x=.25*flex;
+      // Start from behind the shooter. Follow long shots into the hoop, then pull
+      // back to the same point before the other turn. Reduced motion keeps a fixed lens.
+      const dolly=reduce?0:flying?smooth((shotTime/travel-.2)/.8):after?1-setBack:0;
+      const up=reduce?0:flying?sin(PI*clamp(shotTime/travel)):0;
+      const rear=max(camera.aspect<.85?4.22:4.15,2.52/camera.aspect),side=player?-.59:.59;
+      const camSide=mix(after&&!player&&!reduce?mix(.59,-.59,setBack):side,.64,dolly);
+      const camZ=mix(dist+rear,max(3.55,2.23/camera.aspect),dolly);
+      camera.position.set(cos(angle)*camSide+sin(angle)*camZ,
+        mix(1.28,2.61,dolly)+1.2*up,cos(angle)*camZ-sin(angle)*camSide);
+      camera.lookAt(0,mix(1.16,3.04,dolly)+1.88*up,0);
+    }
+    function resize(){
+      camera.fov=reduce?60:camera.aspect<.85?54:51;
+      camera.updateProjectionMatrix();
+    }
+    return {resize,reset,update,draw,cancel,key};
+  }
+};
