@@ -244,7 +244,7 @@ window.iskraTPay = function(a) {
     glow(flare,32,32,32,'#ff942088');glow(flare,32,32,15,'#ffdb68de');
     const glowMap=new T.CanvasTexture(flare.canvas);glowMap.colorSpace='srgb';
     instances(lights,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-      map:glowMap,transparent:true,blending:2,side:2,depthWrite:false
+      map:glowMap,transparent:true,blending:2,side:2,depthWrite:false,forceSinglePass:true
     }),true);
   }
 
@@ -333,7 +333,6 @@ window.iskraTPay = function(a) {
   rounded(0,2.074,-8.21,6.43,2.81,.26,slate,.123);
   rounded(0,2.074,-8.074,6.316,2.71,.05,brass,.037);
   const scoreboard=plane(0,2.074,-8.045,6.244,2.634,panel.canvas);
-  shadow(0,.001,-5.7,.58,.52,.52);
   for(const s of [-1,1]){
     for(let i=0;i<10;i++){
       const x=s*(3.28+.085*i),bottom=.426+.12*i;
@@ -349,6 +348,8 @@ window.iskraTPay = function(a) {
     box(s*1.87,.372,-8.21,.13,.75,.212,onyx);
   }
   a.compress(boardStart);
+  // Vera stands in the aisle, outside the scaled scoreboard group.
+  shadow(0,.001,-5.7,.58,.52,.52);
   // Needles and lights are batched later in world space. Build the whole
   // tree on its final shelf, including the pot and trunk.
   for(const shelf of shelves)firTree(shelf.position.x,1.539,-7.947,.60);
@@ -386,6 +387,11 @@ window.iskraTPay = function(a) {
     }
     scoreboard.material.map.needsUpdate=true;
   }
+
+  // Both counters carry the same print. The plane helper shares its GPU texture.
+  const brand=sheet(640,212);
+  rect(brand,0,0,640,212,105,ink);shield(brand,123,110,115);
+  type(brand,'T-Pay',219,109,122,'#ffffff');
 
   // The convex endcaps meet the parallel slats on a tangent.
   function island(side){
@@ -427,9 +433,6 @@ window.iskraTPay = function(a) {
     const slab=new T.Mesh(new T.PlaneGeometry(1.06,2.61),material(stone));
     slab.material.alphaTest=.5;slab.rotation.x=-pi/2;
     slab.position.set(x,.9744,2);scene.add(slab);
-    const brand=sheet(640,212);
-    rect(brand,0,0,640,212,105,ink);shield(brand,123,110,115);
-    type(brand,'T-Pay',219,109,122,'#ffffff');
     plane(x-side*.486,.49,2,.808,.268,brand.canvas,-side*pi/2);
     // Evergreen swags on the worktop edge; the brass badge stays legible.
     for(let j=0;j<=34;j++){
@@ -659,40 +662,81 @@ window.iskraTPay = function(a) {
   cyl(6.265,1.839,2.945,.203,.093,.279,0x714734);
   cyl(6.265,1.998,2.945,.213,.213,.04,onyx);
 
-  // The cutaway gallery on the left puts a phone, terminal and payment card
-  // on three plinths under an embroidered-looking field of copper traces.
+  // The three halos share a single print. Light up the traces and the
+  // skyline on a win without adding lights or animating the idle floor.
   const demo=sheet(1024,691);
-  demo.fillStyle='#243043';demo.fillRect(0,0,1024,691);
-  for(let i=0;i<22;i++){
-    demo.strokeStyle=i%4?'#485364':'#ae8447';demo.lineWidth=3;
-    demo.beginPath();demo.moveTo(20+i*44,691);demo.lineTo(20+i*44,470);
-    demo.lineTo(280+i*24,210);demo.lineTo(280+i*24,0);demo.stroke();
+  const display=plane(-5.07,1.599,-5.63,3.904,2.634,demo.canvas);
+  let bright;
+  function gallery(lit){
+    bright=lit;
+    const sky=demo.createLinearGradient(0,0,0,691);
+    sky.addColorStop(0,'#0b1531');sky.addColorStop(.47,lit?'#104659':'#2b3859');
+    sky.addColorStop(.81,lit?'#47cfba':'#996073');sky.addColorStop(1,'#142746');
+    rect(demo,0,0,1024,691,0,sky);
+    for(let i=0;i<122;i++){
+      const r=i%4+1;
+      rect(demo,i*337%1024,i*i*23%557,r,r,2,'#fff6d288');
+    }
+    for(let i=0;i<29;i++){
+      const x=i*36,y=475+(i*83%116);
+      rect(demo,x,y,34,691-y,1,i%3?'#162441':'#203458');
+      rect(demo,x,y,34,3,1,'#97bdd1');
+      for(let j=0;j<4;j++)for(let yy=y+9;yy<690;yy+=13)
+        rect(demo,x+4+j*7,yy,4,7,0,(i+j+yy)%5<2?(lit?'#ffe798':'#a99074'):'#34486c');
+    }
+    // Gilded circuit traces link the three instruments.
+    const trace=lit?'#b5ffeb':'#e5b475';
+    for(let j=0;j<3;j++){
+      const y=265-16*j;
+      demo.lineWidth=j===1?5:2;demo.strokeStyle=trace;
+      demo.beginPath();demo.moveTo(0,y+75);demo.lineTo(74,y);
+      demo.lineTo(950,y);demo.lineTo(1024,y+75);demo.stroke();
+    }
+    for(let i=0;i<3;i++){
+      const x=512+(i-1)*305;
+      glow(demo,x,388,204,lit?'#4bfffec4':'#50bbe37d');
+      for(const [r,w,c] of [[128,3,trace],[113,6,lit?'#eafffc':'#a2bcd7'],[99,2,trace]]){
+        demo.beginPath();demo.lineWidth=w;demo.strokeStyle=c;
+        demo.arc(x,392,r,pi*.73,pi*2.27);demo.stroke();
+      }
+      for(let j=-5;j<=5;j++){
+        const a=j*.361;
+        rect(demo,x+Math.sin(a)*119-4,388-Math.cos(a)*119,8,8,4,trace);
+      }
+      glow(demo,x,249,67,lit?'#fff8b9ff':'#ffbf4d9f');
+      rect(demo,x-14,235,28,28,14,'#1e2d46');
+      rect(demo,x-10,239,20,20,10,lit?'#fffde8':gold);
+      if(lit&&i<2)snowflake(demo,x+152,318,23,'#edfffa');
+    }
+    rect(demo,36,44,952,143,34,trace);
+    rect(demo,39,47,946,137,32,lit?'#0c4347':'#101932');
+    if(lit)snowflake(demo,143,115,48,'#cffff6');else waves(demo,139,117,72,gold);
+    type(demo,lit?'Искра в цепи  •  3 / 3':'Бесконтактная оплата',571,118,lit?65:58,'#fff','center');
+    display.material.map.needsUpdate=true;
   }
-  rect(demo,58,66,908,153,67,ink);waves(demo,154,139,71,gold);
-  type(demo,'Бесконтактная оплата',245,144,56,'#fff');
   for(let i=0;i<3;i++){
     const x=-6.22+i*1.164;
-    const cx=512+(i-1)*305;
-    glow(demo,cx,405,196,'#65d0fa55');
-    for(let j=0;j<3;j++){
-      demo.lineWidth=j===0?4:2;
-      demo.strokeStyle=j===0?'#f7ce72':'#c3e0ff80';
-      demo.beginPath();demo.arc(cx,405,108+j*12,pi*.76,pi*2.21);demo.stroke();
-    }
-    for(let j=0;j<4;j++)rect(demo,cx-23+13*j,261,6,6,3,'#ffefbf');
     shadow(x,0,-5.013,.746,.771,.44);
     cyl(x,.094,-5.013,.438,.433,.188,onyx,32);
     cyl(x,.528,-5.013,.401,.404,.728,oat,32);
     cyl(x,.866,-5.013,.411,.411,.041,yellow,32);
     cyl(x,.918,-5.013,.43,.43,.071,slate,32);
-    cyl(x,1.106,-5.013,.043,.043,.313,brass);
+    // Mount the devices from the back, clear of the phone screen and card.
+    // On Eco, share the existing painted cylinders and brackets.
+    const trimMetal=a.eco?brass:brassTrim;
+    cyl(x,1.123,-5.065,.026,.026,.35,trimMetal);
+    cyl(x,.965,-5.065,a.eco?.115:.096,.115,.026,trimMetal,16);
+    cyl(x,.248,-5.013,.404,.404,.032,trimMetal,32);
+    cyl(x,.294,-5.013,.404,.404,.009,trimMetal,32);
+    cyl(x,.834,-5.013,.403,.403,.019,trimMetal,32);
+    box(x,1.27,-5.04,.074,.054,.059,trimMetal);
     sign(x,.698,-4.593,.402,.095,['Телефон','Терминал','Карта'][i],ink,'transparent',0);
   }
   shadow(-5.07,0,-5.739,2.55,.47,.42);
   box(-5.07,.111,-5.739,3.75,.222,.29,slate);
   box(-5.07,.168,-5.739,3.76,.023,.294,brass);
   rounded(-5.07,1.599,-5.739,3.988,2.78,.212,onyx,.081);
-  plane(-5.07,1.599,-5.63,3.904,2.634,demo.canvas);
+
   // Museum hardware has its own idle screen, independent of the live till.
   const idle=sheet(304,258);
   rect(idle,0,0,304,258,0,ink);shield(idle,152,80,102);
@@ -756,10 +800,21 @@ window.iskraTPay = function(a) {
 
   trim();
 
+  // The controller reuses its mutable shift object. Compare the values
+  // actually displayed, including the initial refresh on leaving the lift.
+  let lastWeb,lastPos,lastDone;
   function update(state={}){
-    board(state);webScreen(state.web);posScreen(state.pos);
+    const {web=false,pos=false,done=false}=state;
+    const lit=!!state.lit;
+    const tillChanged=web!==lastWeb||pos!==lastPos||done!==lastDone;
+    if(!tillChanged&&bright===lit)return;
+    if(bright!==lit)gallery(lit);
+    if(tillChanged)board(state);
+    if(web!==lastWeb)webScreen(web);
+    if(pos!==lastPos)posScreen(pos);
+    lastWeb=web;lastPos=pos;lastDone=done;
     a.repaint?.();
   }
-  update();
+  // floors.enter passes the live shift before the first rendered frame.
   return update;
 };

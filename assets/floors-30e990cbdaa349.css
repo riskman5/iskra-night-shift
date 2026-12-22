@@ -25,6 +25,8 @@
 #floorLift svg{width:1em;height:1em;fill:none}
 #floors #floorExit{font-size:28px;justify-content:center;line-height:1;padding:0}
 #floorHint{position:absolute;top:calc(var(--top) + 52px);left:var(--edge);font-size:clamp(13px,1vw,16px);color:#fff7e2cc;pointer-events:none;white-space:pre-wrap}
+#floors[data-station=museum] #floorHint{display:none}
+@media(orientation:portrait){#floors.sfSteps[data-station=museum]{background-position:center 26%}}
 #floorTasks,#floorCaption{position:absolute;left:var(--edge);bottom:var(--base);right:var(--right);pointer-events:none}
 #floorActions{display:flex;align-items:baseline;gap:1.75em;flex-wrap:wrap}
 #floorTasks small,#floorReply small{display:block;color:var(--ink);font:680 clamp(13px,1.12vw,18px)/1.25 Onest,sans-serif;text-transform:uppercase;letter-spacing:.1em;margin-bottom:.38em}

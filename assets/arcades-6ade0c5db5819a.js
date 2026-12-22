@@ -150,7 +150,27 @@ function cabinet(a,floor){
     screen.material.map.needsUpdate=true;
   };
 }
-function open(floor,leave,sound){
+// One wire per tile, two sockets per wire. The blueprints guarantee a route
+// through every lamp. During play we trace actual connections from the plug.
+const circuits=[
+  {w:3,path:[0,1,2,5,4,3,6,7,8],scramble:'010010102'},
+  {w:4,path:[0,4,8,9,5,1,2,6,10,11,7,3],scramble:'031110021301'},
+  {w:4,path:[0,4,5,1,2,3,7,6,10,9,8,12,13,14,15,11],scramble:'0132021011130311'}
+];
+const circuitKey='iskra.arcade.circuit.1';
+let circuitBest=0;
+function circuitRecord(score){
+  try{
+    const saved=Number(localStorage.getItem(circuitKey));
+    if(Number.isSafeInteger(saved)&&saved>0&&(!circuitBest||saved<circuitBest))circuitBest=saved;
+  }catch{}
+  if(score&&(!circuitBest||score<circuitBest)){
+    circuitBest=score;
+    try{localStorage.setItem(circuitKey,String(score))}catch{}
+  }
+  return circuitBest;
+}
+function open(floor,leave,sound,wire=false){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dlg=document.createElement('dialog');
   dlg.id='fairArcade';dlg.dataset.floor=floor;
@@ -159,7 +179,7 @@ function open(floor,leave,sound){
     <div class="faWrap">
       <section>
         <small>${floor===4?'Долями':'T-Pay'}<span id="faRecord"></span></small>
-        <h2 id="faTitle">${titles[floor]}</h2>
+        <h2 id="faTitle">${wire?'Искра в цепи':titles[floor]}</h2>
         <p id="faText"></p>
         <div id="faMeter" aria-hidden="true" hidden></div>
         <strong id="faStatus" role="status"></strong>
@@ -187,7 +207,7 @@ function open(floor,leave,sound){
     const result=value&&floor===4?movesLabel(value):value+' из 16';
     el('Record').textContent=value?' / Рекорд · '+result:' / Игра';
   }
-  record();
+  if(!wire)record();
   function finish(msg,retry,score){
     record(score);
     stop();shortcuts=pause=()=>{};
@@ -210,6 +230,126 @@ function open(floor,leave,sound){
     if(e.repeat){e.preventDefault();return}
     if(e.code==='Escape'){e.preventDefault();close();return}
     if(shortcuts(e.code))e.preventDefault();
+  }
+  function circuit(){
+    const save=circuitKey+'.round';
+    let level=0,moves=0,turns=[];
+    try{
+      const r=JSON.parse(localStorage.getItem(save));
+      if(r&&Number.isInteger(r.level)&&circuits[r.level]&&Number.isSafeInteger(r.moves)&&r.moves>=0&&
+         Array.isArray(r.turns)&&(r.turns.length===0||r.turns.length===circuits[r.level].path.length)&&
+         r.turns.every(v=>Number.isInteger(v)&&v>=0&&v<4)){
+        ({level,moves,turns}=r);
+      }
+    }catch{}
+    function checkpoint(){
+      try{
+        if(level===circuits.length)localStorage.removeItem(save);
+        else localStorage.setItem(save,JSON.stringify({level,moves,turns}));
+      }catch{}
+    }
+    function build(){
+      const {w,path,scramble}=circuits[level],end=path.at(-1),count=path.length;
+      const step=[1,w,-1,-w],names=['вправо','вниз','влево','вверх'];
+      // Directions run clockwise from the right edge, in quarter turns.
+      const sockets=[],tiles=[];
+      path.forEach((i,j)=>{
+        const a=j?step.indexOf(path[j-1]-i):2;
+        const b=i===end?0:step.indexOf(path[j+1]-i);
+        sockets[i]=[a,b];
+      });
+      if(!turns.length)turns=Array.from(scramble,Number);
+      const best=circuitRecord();
+      el('Record').textContent=' / Схема '+(level+1)+' из '+circuits.length+(best?' · Рекорд '+best:'');
+      text.textContent='Поверни дорожки. Зажги все лампы на пути от молнии к звезде.';
+      if(matchMedia('(pointer:fine)').matches)text.textContent+=' Стрелки — выбор, Enter — поворот.';
+      board.className='faCircuit';board.replaceChildren();
+      board.style.setProperty('--cols',w);
+      let hint=-1,lastLit=null,solved=false;
+      function focus(i){
+        tiles.forEach((t,j)=>t.tabIndex=i===j?0:-1);
+        tiles[i].focus({preventScroll:true});
+      }
+      function trace(){
+        const lit=new Set();
+        let i=0,entry=2;
+        while(i>=0&&i<count&&!lit.has(i)){
+          const [a,b]=sockets[i].map(d=>(d+turns[i])%4);
+          if(entry!==a&&entry!==b)break;
+          lit.add(i);
+          const out=entry===a?b:a;
+          if(i===end&&out===0){solved=lit.size===count;break}
+          if((out===0&&i%w===w-1)||(out===2&&i%w===0))break;
+          i+=step[out];entry=(out+2)%4;
+        }
+        return lit;
+      }
+      function paint(){
+        const lit=trace();
+        tiles.forEach((tile,i)=>{
+          const [a,b]=sockets[i].map(d=>(d+turns[i])%4);
+          const live=lit.has(i);
+          tile.classList.toggle('live',live);
+          tile.classList.toggle('hint',i===hint);
+          tile.setAttribute('aria-label',(i===0?'Вход, ':i===end?'Звезда, ':'')+'ряд '+(1+Math.floor(i/w))+
+            ', столбец '+(1+i%w)+', '+names[a]+' и '+names[b]+(live?', горит':''));
+          const angle=(a+((b-a+4)%4===3?-1:0))*90;
+          tile.querySelector('g').setAttribute('transform','rotate('+angle+' 50 50)');
+        });
+        status.textContent='Горят '+lit.size+' / '+count+'　·　Ходов '+moves;
+        if(lit.size===count&&!solved)status.textContent='Доведи сигнал до звезды';
+        if(solved){
+          sound('arcadeWin');
+          board.classList.add('faDone');
+          tiles.forEach(t=>t.disabled=true);
+          shortcuts=()=>false;
+          level++;turns=[];
+          if(level<circuits.length){
+            text.textContent='Сигнал дошёл! '+(level===1?'Осталось две схемы.':'Осталась одна схема.');
+            controls([['Дальше',build],['К витрине',close]]);
+          }else{
+            const record=circuitRecord(moves);
+            text.textContent='Витрина зажглась! Три схемы за '+movesLabel(moves)+'.';
+            status.textContent='Лучший результат · '+movesLabel(record);
+            el('Record').textContent=' / Все схемы собраны';
+            controls([['Ещё раз',()=>{level=moves=0;build()}],['К витрине',close]]);
+          }
+        }else if(lastLit!==null&&lit.size!==lastLit)sound(lit.size>lastLit?'high':'low');
+        lastLit=lit.size;
+      }
+      function rotate(i){
+        if(solved)return;
+        hint=-1;turns[i]=(turns[i]+1)%4;moves++;
+        focus(i);paint();checkpoint();
+      }
+      function suggest(){
+        hint=path.find(i=>turns[i]%(Math.abs(sockets[i][0]-sockets[i][1])===2?2:4));
+        if(hint!=null){focus(hint);paint();status.textContent='Поверни отмеченную дорожку'}
+      }
+      sockets.forEach(([a,b],i)=>{
+        const t=button(board,'',()=>rotate(i));
+        const wire=Math.abs(a-b)===2?'M100 50H0':'M100 50H70Q50 50 50 70V100';
+        t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><g><path d="'+wire+'"/><path d="'+wire+'"/></g><circle cx="50" cy="50" r="11"/><circle cx="50" cy="50" r="5"/></svg>';
+        if(i===0||i===end){
+          t.className=i===0?'plug':'star';
+          const icon=i===0?'M15 1 4 14H11L9 23 20 10H13Z':'M12 1 15 9 23 9 17 14 19 22 12 17 5 22 7 14 1 9 9 9Z';
+          t.insertAdjacentHTML('beforeend','<i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="'+icon+'"/></svg></i>');
+        }
+        tiles.push(t);
+      });
+      controls([['Подсказка',suggest],['К витрине',close]]);
+      shortcuts=code=>{
+        if(code==='KeyH'){suggest();return true}
+        const n=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(code);
+        if(n<0)return false;
+        const i=tiles.indexOf(document.activeElement),j=i+step[n];
+        if(i<0)focus(0);
+        else if(tiles[j]&&(n%2||Math.floor(i/w)===Math.floor(j/w)))focus(j);
+        return true;
+      };
+      focus(0);paint();checkpoint();
+    }
+    build();
   }
   function split(){
     const target=[400,500,600,700][Math.floor(Math.random()*4)];
@@ -419,7 +559,7 @@ function open(floor,leave,sound){
   document.addEventListener('visibilitychange',hide);
   window.addEventListener('blur',hide);
   window.addEventListener('keydown',key,true);
-  if(floor===4)split();else pulse();
+  if(wire)circuit();else if(floor===4)split();else pulse();
 }
-window.iskraArcades={cabinet,open};
+window.iskraArcades={cabinet,open,circuitRecord};
 })();

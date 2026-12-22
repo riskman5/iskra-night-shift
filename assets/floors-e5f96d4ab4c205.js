@@ -30,7 +30,7 @@ const stations={
   pulseGame:['T-Pay · Пульс касс',5.34,-5.62,0,.135],
   lift5:['Лифт',0,6.53,pi], rita:['Рита · Интернет-магазин',-1.57,2.1,-pi/2,-.045],
   anton:['Антон · Кофейня',1.57,2.1,pi/2,-.045], vera:['Вера · Сверка платежей',0,-2.8,0,.105],
-  museum:['Витрина · Бесконтактная оплата',-5,-2.25,0,.035]
+  museum:['Витрина · Бесконтактная оплата',-5,-2.25,-.11,.105]
 };
 const names={3:['lift','drinkit','tennis',...itinerary,'table'],4:['lift4','mira','lev','asya','studio','splitGame'],5:['lift5','rita','anton','vera','museum','pulseGame']};
 for(const n of [4,5])names[n].push('photoWing','bonusGame','vendo');
@@ -565,7 +565,7 @@ function open(opts={}){
     ]);
     else if(floor===5)say('T-Pay   /   5 этаж','Куда пойдём?',[
       to('Рита · Интернет-магазин','rita'),to('Антон · Кофейня','anton'),
-      to('Вера · Сверка платежей','vera'),to('Витрина терминалов','museum'),
+      to('Вера · Сверка платежей','vera'),to('Витрина терминалов · Искра в цепи','museum'),
       to('Игра · Пульс касс','pulseGame'),...venueChoices(to),chair,back
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
@@ -626,7 +626,7 @@ function open(opts={}){
   }
   function tennis(){close();opts.onTennis?.()}
   // A local rehearsal. These two transactions never touch the lunch wallet.
-  const shift={web:false,pos:false,done:false};
+  const shift={web:false,pos:false,done:false,lit:false};
   const payGoal=()=>!shift.web?'rita':!shift.pos?'anton':'vera';
   const payLabel={rita:'К Рите',anton:'К Антону',vera:'К Вере',museum:'К витрине',lift5:'К лифту'};
   function payProgress(key){
@@ -642,9 +642,12 @@ function open(opts={}){
     const to=target=>[payLabel[target],()=>walk(target)];
     const more=()=>[to(payGoal()),['Осмотреть этаж',()=>{}]];
     if(k==='museum'){
-      say('Витрина   /   История оплаты','Слева за стойкой — магазин в телефоне. Справа — касса, к которой прикладывают телефон. Что общего?',[
-        ['Заглянуть за кулисы',()=>say('Эквайринг','В обоих случаях банк помогает магазину принять оплату и сообщает, прошёл ли платёж.',[to('rita'),to('anton'),back])],
-        to(payGoal()),back
+      say('Витрина   /   Бесконтактная оплата',shift.lit?
+        'Витрина горит! Попробуешь собрать три схемы за меньшее число ходов?':
+        'Зажги праздничную витрину. Проведи сигнал через три схемы.',[
+        ['Играть · Искра в цепи',()=>playCabinet(true)],
+        ['Заглянуть за кулисы',()=>say('Эквайринг','На сайте и у кассы банк помогает магазину принять оплату и сообщает, прошёл ли платёж.',[to('rita'),to('anton'),back])],
+        back
       ]);
       return;
     }
@@ -682,18 +685,25 @@ function open(opts={}){
             talk(anton,'На терминале «Оплачено», а касса всё ещё ждёт ответ. Запомним номер заказа — 18.',more());
           }],back
         ]);
-        // Sample before resume() hides the choice. Use the actual rendered
-        // position, so animation speed and a screen rotation cannot drift.
+        // Judge the visible position at press time. Wait for a click to commit
+        // so dragging off the button or scrolling still cancels a tap.
         const button=choices[0];
         const rail=document.createElement('span');
         rail.className='sfReader'+(aligned?' still':'');
         rail.setAttribute('aria-hidden','true');
         rail.innerHTML='<i></i><b></b>';
         button.prepend(rail);
-        button.addEventListener('click',()=>{
+        if(aligned)return;
+        const inZone=()=>{
           const zone=rail.firstChild.getBoundingClientRect(),phone=rail.lastChild.getBoundingClientRect();
           const centre=phone.left+phone.width/2;
-          aligned=aligned||(centre>=zone.left&&centre<=zone.right);
+          return centre>=zone.left&&centre<=zone.right;
+        };
+        let press;
+        button.onpointerdown=e=>{if(e.button===0)press={id:e.pointerId,hit:inZone()}};
+        button.onpointercancel=e=>{if(e.pointerId===press?.id)press=null};
+        button.addEventListener('click',e=>{
+          aligned=e.detail&&press&&(e.pointerId==null||e.pointerId===press.id)?press.hit:inZone();
         },true);
       };
       talk(anton,'А теперь кофе на месте. На терминале 260 ₽, на тестовом телефоне уже настроен T-Pay.',[
@@ -832,6 +842,17 @@ function open(opts={}){
       ['Заглянуть в Долями',()=>travel(4)],['К лифту',lift],['Остаться на этаже',()=>{}]
     ]);
   }
+  function playCabinet(wire=false){
+    stop();nested=true;
+    window.iskraArcades.open(floor,()=>{
+      if(wire){
+        shift.lit=!!window.iskraArcades.circuitRecord();
+        if(view)view.payments(shift);else still(here);
+      }else view?.refreshCabinet();
+      nested=false;last=performance.now();resume();
+      act.focus({preventScroll:true});
+    },sound,wire);
+  }
   function run(){
     if(!here||route||choices.length||nested||!ready)return;
     if(view?.horns?.phase){
@@ -857,14 +878,7 @@ function open(opts={}){
     }
     if(k==='drinkit')return coffee();
     if(k==='tennis')return tennis();
-    if(k==='splitGame'||k==='pulseGame'){
-      stop();nested=true;
-      window.iskraArcades.open(floor,()=>{
-        view?.refreshCabinet();nested=false;last=performance.now();resume();
-        act.focus({preventScroll:true});
-      },sound);
-      return;
-    }
+    if(k==='splitGame'||k==='pulseGame')return playCabinet();
     if(floor===5)return payStory(k);
     if(floor===4)return speak(k);
     if(k==='table')return eat();
@@ -1018,6 +1032,7 @@ function open(opts={}){
   }
   function still(k){
     if(k==='vera'&&shift.web&&shift.pos)k=shift.done?'fair':'review';
+    if(k==='museum'&&shift.lit)k='museumLit';
     if(k==='lift5'&&shift.done)k='openFair';
     if(k==='rita'&&shift.web)k='onlinePaid';
     if(k==='anton'&&shift.pos)k='coffeePaid';
@@ -1132,6 +1147,7 @@ function open(opts={}){
     if(!ready||floor!==n||sceneFloor!==n){
       sceneFloor=n;
       floor=n;
+      if(floor===5)shift.lit=!!window.iskraArcades.circuitRecord();
       if(view)try{
         view.make(floor);
         if(view.horns)stations.horns=view.horns.stop;
@@ -1207,7 +1223,11 @@ function open(opts={}){
         e.preventDefault();return;
       }
       lastChoiceKey={code,time:e.timeStamp};
-      if(!digit&&target)return;
+      if(!digit&&target){
+        // Space normally clicks on keyup, too late for the moving reader.
+        if(code==='Space'&&target.querySelector('.sfReader')){e.preventDefault();target.click()}
+        return;
+      }
     }
     e.preventDefault();
     if(e.repeat)return;

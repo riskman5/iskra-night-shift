@@ -228,3 +228,51 @@
 @media(hover:hover){
   #fairArcade .faSplit button:not(:disabled):hover{box-shadow:inset 0 0 0 2px #e7cdff}
 }
+/* Copper tracks on smoked glass. Leave half a cell beside the grid for each contact. */
+#faBoard.faCircuit{
+  width:min(81%,65dvh,448px);max-width:none;
+  grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:0;
+  background:radial-gradient(ellipse at 25% 12%,#21505bb0,#0a1b30ed 90%);
+  box-shadow:0 14px 65px #0006,0 0 0 1px #92f0ff49;
+}
+#fairArcade .faCircuit button{
+  position:relative;width:100%;aspect-ratio:1;min-height:0;padding:0;display:block;
+  color:#96b3c3;touch-action:manipulation;overflow:visible;
+  box-shadow:inset 0 0 0 2px #071729,inset 0 0 0 3px #84bdc644;
+  background:linear-gradient(145deg,#beebff0d,transparent);
+}
+#fairArcade .faCircuit button.live{color:var(--glow);background:#ffda6110}
+#fairArcade .faCircuit.faDone button{color:var(--pulse);background:#62ffcf10}
+#fairArcade .faCircuit button:focus-visible,#fairArcade .faCircuit button.hint{
+  outline:2px solid white;outline-offset:-4px;z-index:1;
+}
+#fairArcade .faCircuit button.hint{background:#5089b1}
+#fairArcade .faCircuit svg{display:block;width:100%;height:100%;pointer-events:none}
+#fairArcade .faCircuit path{stroke:#081d2d;stroke-width:15;fill:none}
+#fairArcade .faCircuit path+path{stroke:currentColor;stroke-width:7}
+#fairArcade .faCircuit circle{fill:#0d2335;stroke:currentColor;stroke-width:3}
+#fairArcade .faCircuit .live circle+circle{fill:#fff9db;filter:drop-shadow(0 0 6px currentColor)}
+#fairArcade .faCircuit i{
+  position:absolute;top:50%;transform:translateY(-50%);display:grid;place-items:center;
+  width:46%;aspect-ratio:1;pointer-events:none;
+}
+#fairArcade .faCircuit i svg{width:83%;height:auto}
+#fairArcade .faCircuit i path{fill:currentColor;stroke:none}
+#fairArcade .faCircuit i:before{content:'';position:absolute;width:26%;height:11%;background:currentColor}
+#fairArcade .faCircuit .plug i{right:105%;color:var(--glow)}
+#fairArcade .faCircuit .plug i:before{left:85%}
+#fairArcade .faCircuit .star i{left:105%;color:#b3cede}
+#fairArcade .faCircuit .star i:before{right:85%}
+#fairArcade .faCircuit.faDone .star i{color:var(--pulse);filter:drop-shadow(0 0 6px currentColor)}
+@media(orientation:portrait){
+  #faBoard.faCircuit{width:min(72%,48dvh,440px)}
+  #fairArcade:has(.faCircuit) small{display:block;padding-right:38px}
+}
+@media(hover:hover){
+  #fairArcade .faCircuit button:enabled:hover{background:#b9eaff29}
+}
+@media(prefers-reduced-motion:no-preference){
+  #fairArcade .faCircuit button{transition:color .13s,background-color .13s}
+  #fairArcade .faCircuit.faDone i{animation:faLight .42s ease-out}
+  @keyframes faLight{50%{scale:1.28}}
+}
