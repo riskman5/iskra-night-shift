@@ -46,9 +46,31 @@ window.iskraGymFloor=(()=>{
       }
     }
     g.fillStyle='#202531';g.fillRect(327,0,370,768);
-    for(let j=0;j<19000;j++){
-      g.fillStyle=j%3?'#bebfc51f':'#0a0a13aa';g.fillRect(327+rand()*370,rand()*768,.7+rand(),1.3);
+    // One tile of rubber flecks, with recessed edges and track markings.
+    const fleck=tn(116,128);
+    for(let j=0;j<1100;j++){
+      fleck.fillStyle=j%3?'#c6ccdd22':'#070b19ac';
+      fleck.fillRect(rand()*116,rand()*128,.7+rand(),1.3);
     }
+    g.fillStyle=g.createPattern(fleck.canvas,'repeat');g.fillRect(327,0,370,768);
+    const falloff=g.createLinearGradient(327,0,697,0);
+    for(const [at,shade] of [[0,'#0a0713cd'],[.12,'#09091208'],[.5,'#6e749026'],[.88,'#09091208'],[1,'#0a0713cd']])
+      falloff.addColorStop(at,shade);
+    g.fillStyle=falloff;g.fillRect(327,0,370,768);
+    for(let j=0;j<768;j+=128){
+      g.fillStyle='#090c1780';g.fillRect(327,j,370,2);
+      g.fillStyle='#a3a6bf2b';g.fillRect(327,j+2,370,1);
+    }
+    // Stencil beside the warm-up bay, visible when approaching from the lifts.
+    g.save();g.translate(404,425);g.rotate(-half);
+    g.textAlign='center';g.font='bold 21px Onest, Arial';g.fillStyle='#f1d496d9';
+    g.fillText('СТАРТ',0,0);
+    g.fillStyle='#efb653';
+    for(const y of [-30,-39]){
+      g.beginPath();g.moveTo(-22,y+8);g.lineTo(0,y);g.lineTo(22,y+8);g.lineTo(22,y+12);
+      g.lineTo(0,y+4);g.lineTo(-22,y+12);g.closePath();g.fill();
+    }
+    g.restore();
     for(const x of [342,677]){
       g.fillStyle='#edb449';g.fillRect(x,0,4,768);
       for(let y=36;y<754;y+=18)g.fillRect(x<500?x+12:x-16,y,y%90?5:13,2);
@@ -161,13 +183,34 @@ window.iskraGymFloor=(()=>{
     for(const y of [.036,.106,.216,.287])cyl(hard,0x92bbd7,-1.35,dispenserTop+y,-2.07,.14,.012);
     for(const s of [-1,1])box(hard,s===1?blue:0xc44729,-1.35+s*.061,1.37,-1.825,.051,.035,.092,.008);
     // Inclined consoles and running belts in the warm-up bay.
-    const seams=[];
+    // Moving print instead of five independent stripe meshes. A full turn
+    // of the repeating belt covers 1.825 m, exactly the length of the deck.
+    const rubber=tn(128,384),edgeShade=rubber.createLinearGradient(0,0,128,0);
+    for(const [at,c] of [[0,'#0c1017'],[.12,'#282d37'],[.6,'#343947'],[.92,'#252d39'],[1,'#0c1018']])
+      edgeShade.addColorStop(at,c);
+    rubber.fillStyle=edgeShade;rubber.fillRect(0,0,128,384);
+    for(let y=0;y<384;y+=3){
+      rubber.fillStyle='#05071265';rubber.fillRect(0,y,128,1);
+      rubber.fillStyle='#e9e9ff18';rubber.fillRect(0,y+1,128,1);
+    }
+    for(let y=0;y<384;y+=96){
+      rubber.fillStyle='#111322';rubber.fillRect(0,y,128,2);
+      rubber.fillStyle='#778196';rubber.fillRect(0,y+2,128,1);
+      for(const x of [9,119]){
+        rubber.fillStyle='#edb54f';rubber.fillRect(x-2,y+7,4,19);
+        rubber.fillStyle='#c7cdde';rubber.fillRect(x-2,y+30,4,6);
+      }
+    }
+    const belt=texture(rubber);belt.wrapT=1000;
     let display;
     for(const x of [-2.81,-3.97]){
       contact(x,10.22,1.39,3.16);
       box(steel,iron,x,.131,10.22,.91,.221,2.19,.06);
       box(hard,edge,x,.248,10.22,.678,.025,1.827);
-      box(hard,0x171b26,x,.267,10.22,.65,.022,1.825);
+      if(x===-2.81){
+        const deck=panel(room,x,.278,10.22,.65,1.825,new T.MeshStandardMaterial({map:belt,roughness:.85}));
+        deck.rotation.x=-half;deck.receiveShadow=true;
+      }else box(hard,0x171b26,x,.267,10.22,.65,.022,1.825);
       for(const s of [-1,1]){
         for(const z of [9.32,11.12])box(hard,iron,x+s*.357,.018,z,.114,.036,.16,.009);
         rod(steel,edge,[x+s*.4,.215,9.92],[x+s*.4,1.13,9.48],.044);
@@ -176,15 +219,13 @@ window.iskraGymFloor=(()=>{
       }
       const tilt=-.17,screenY=.067,screenZ=(.147/2+.0015+screenY*sin(tilt))/cos(tilt);
       box(hard,navy,x,1.167,9.506,.914,.423,.147,.044,0,tilt);
-      const consoleFace=label('00:00     0.0',x,1.167+screenY,9.506+screenZ,.617,.13,0,'#ffb95a');
-      consoleFace.rotation.x=tilt;
-      if(x===-2.81)display=consoleFace.material.map;
-      if(x===-2.81){
-        for(let i=0;i<5;i++){
-          const stripe=new T.Mesh(new T.BoxGeometry(.61,.003,.035),new T.MeshBasicMaterial({color:0x5c636e}));
-          stripe.position.set(x,.28,10);seams.push(stripe);room.add(stripe);
-        }
-      }
+      const lcd=tn(320,64);
+      lcd.fillStyle='#101722';lcd.fillRect(0,0,320,64);
+      lcd.font='bold 38px Onest, Arial';lcd.textAlign='center';lcd.textBaseline='middle';
+      lcd.fillStyle='#ffcb6e';lcd.fillText('00:00     0.0',160,34,296);
+      const screen=texture(lcd);
+      panel(room,x,1.167+screenY,9.506+screenZ,.617,.13,new T.MeshBasicMaterial({map:screen})).rotation.x=tilt;
+      if(x===-2.81)display=screen;
       box(hard,0xce4527,x,1.066,9.616,.163,.05,.061,.006);
     }
     // Three panels on a common plane. One clipped reflected view keeps the
@@ -231,6 +272,29 @@ window.iskraGymFloor=(()=>{
       const dist=m[12]-planeX-.012;
       const f=2/(abs(m[0])/proj[0]+abs(m[4])/proj[5]-m[8]+dist*(1+proj[10])/proj[14]);
       proj[2]=m[0]*f;proj[6]=m[4]*f;proj[10]=m[8]*f+1;proj[14]=dist*f;
+      // Mirror coordinates are reversed along X. Only rasterize the part
+      // visible on screen. Keep a two-texel border for bilinear filtering.
+      const W=target.width,H=target.height,mv=view.elements;
+      let left=1,right=0,bottom=1,top=0;
+      for(const y of [.37,2.75])for(const z of [cz-2.11,cz+2.11]){
+        const d=mv[3]*planeX+mv[7]*y+mv[11]*z+mv[15];
+        // A corner behind the eye makes the projected extent unbounded.
+        if(d<=0){left=bottom=0;right=top=1;break}
+        const x=.5-.5*(mv[0]*planeX+mv[4]*y+mv[8]*z+mv[12])/d;
+        const v=.5+.5*(mv[1]*planeX+mv[5]*y+mv[9]*z+mv[13])/d;
+        left=min(left,x);right=max(right,x);bottom=min(bottom,v);top=max(top,v);
+      }
+      const x0=max(0,Math.floor(left*W)-2),x1=min(W,Math.ceil(right*W)+2);
+      const y0=max(0,Math.floor(bottom*H)-2),y1=min(H,Math.ceil(top*H)+2);
+      const width=x1-x0,height=y1-y0;
+      if(width<=0||height<=0){mirror.visible=false;return}
+      target.scissor.set(x0,y0,width,height);target.scissorTest=true;
+      // Crop the frustum too, so off-screen objects can be culled before
+      // drawing. Remap only X and Y, leaving the oblique near plane intact.
+      target.viewport.copy(target.scissor);
+      proj[0]*=W/width;proj[8]=1+((proj[8]-1)*W+2*x0)/width;
+      proj[5]*=H/height;proj[9]=1+((proj[9]-1)*H+2*y0)/height;
+      eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
       mirror.visible=false;
       renderer.setRenderTarget(target);renderer.render(scene,eye);renderer.setRenderTarget(null);
       mirror.visible=true;
@@ -275,28 +339,39 @@ window.iskraGymFloor=(()=>{
     flush(room,false);
     let digits='';
     room.userData.belt=(d,speed)=>{
-      seams.forEach((s,j)=>s.position.z=9.36+1.75*((j*.2+d/1.75)%1));
+      belt.offset.y=(d/1.825)%1;
       const info=Math.floor(d)+' м　'+speed+' км/ч';
       if(digits!==info){
-        const c=display.image.getContext('2d');c.fillStyle='#171e2b';c.fillRect(0,0,640,128);
-        c.fillStyle='#ffb95a';c.fillText(info,320,68,588);display.needsUpdate=true;digits=info;
+        const c=display.image.getContext('2d');c.fillStyle='#101722';c.fillRect(0,0,320,64);
+        c.fillStyle='#ffcb6e';c.fillText(info,160,34,296);display.needsUpdate=true;digits=info;
       }
     };
     return room;
   }
 
 // A central lane connects all stations. F uses the same sliding collisions as free movement.
-  function controller(root,touch,calm,onAction){
+  function controller(root,touch,calm,onAction,sound=()=>{}){
     const hud=document.createElement('div');
     hud.id='gymWalk';hud.hidden=true;
     hud.innerHTML=`<div id="gymWalkPad"><i></i></div>
       <button id="gymWalkUse"></button><button id="gymWalkGo"><i></i><span></span></button>
       <div id="gymWalkHelp"></div>
+      <button id="gymTempo" hidden>
+        <svg width="24" height="22" viewBox="0 0 26 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M0 11h6l4-9 5 16 4-10 2 3h5"/>
+        </svg><span></span>
+      </button>
+      <section id="gymSplits" hidden aria-label="Темп Павла">
+        <strong></strong><div class="paceBars"><i></i><i></i><i></i><i></i></div>
+        <span role="status"></span><small></small>
+      </section>
       <div id="gymWalkPace" hidden><button aria-label="Замедлиться">−</button><span></span><button aria-label="Ускориться">+</button></div>`;
     root.querySelector('#gymBoard').append(hud);
     const q=s=>hud.querySelector(s),pad=q('#gymWalkPad'),use=q('#gymWalkUse'),go=q('#gymWalkGo'),
       help=q('#gymWalkHelp'),pace=q('#gymWalkPace'),heading=root.querySelector('#gymHeading');
     const arrow=go.querySelector('i'),destination=go.querySelector('span'),readout=pace.children[1];
+    const tempo=q('#gymTempo'),splits=q('#gymSplits'),bars=splits.querySelectorAll('i');
+    const coach=splits.querySelector('span'),stats=splits.querySelector('small');
     const stops=Object.entries(stations);
     const label=(node,text)=>{if(node.textContent!==text)node.textContent=text};
     const hide=(node,hidden)=>{if(node.hidden!==hidden)node.hidden=hidden};
@@ -304,19 +379,26 @@ window.iskraGymFloor=(()=>{
     const hint=key=>touch?'':' · '+key;
     let ax=0,ay=0,stick=null,drag=null,active=false,auto=false,goal='',near='',city=false;
     let speed=6,runTime=0,distance=0,age=0,report="",turnTo=null;
+    // Intervals do not advance the workout or touch the wallet.
+    const recordKey='iskra.gym.tempo.1';
+    let toBelt=false,race=null,bestScore=0;
+    try{
+      const n=Number(localStorage.getItem(recordKey));
+      if(Number.isInteger(n)&&n>=0&&n<=100)bestScore=n;
+    }catch{}
     pad.hidden=!touch;
     const layout=matchMedia('(orientation: landscape)');
     function clearGesture(){
       stick=drag=null;ax=ay=0;pad.firstChild.style.transform='';
     }
     function reset(){
-      held.clear();turnTo=null;auto=false;clearGesture();
+      held.clear();turnTo=null;toBelt=auto=false;clearGesture();
     }
     function enable(value){
       if(value)layout.addEventListener('change',clearGesture);
       else layout.removeEventListener('change',clearGesture);
       active=value;hud.hidden=!value;reset();
-      if(!value){p.speed=0;p.running=false}
+      if(!value){p.speed=0;p.running=false;race=null}
     }
     function start(next,moscow,first=false){
       enable(true);city=moscow;age=0;goal=next;report='';
@@ -325,15 +407,73 @@ window.iskraGymFloor=(()=>{
       update(0);
     }
     function travel(){
-      if(!active||!goal||p.running)return;
+      if(!active||p.running)return;
       if(auto){reset();return}
+      if(!goal)return;
       if(near===goal){interact();return}
       reset();auto=true;
+    }
+    function launchTempo(){
+      if(!active||auto||race&&!race.done)return;
+      if(!p.running&&near!=='runner'){
+        if(p.z<8.83)return;
+        reset();toBelt=auto=true;return;
+      }
+      reset();p.running=true;p.belt=runTime=distance=0;speed=6;
+      const plans=[[8,11,7,10],[9,7,10,13],[8,10,13,9]];
+      race={targets:plans[Math.floor(Math.random()*plans.length)],index:0,elapsed:0,
+        started:false,matched:0,score:0,done:false};
+      for(const b of bars){b.className='';b.style.setProperty('--fill','0%')}
+      sound('click');update(0);
+    }
+    // Each leg has a settling window and a timed hold. Integrate only the
+    // part of this frame inside the hold, even on a slow device.
+    const settle=1.6,hold=2.4,duration=settle+hold;
+    function interval(dt){
+      const r=race;
+      if(r.done)return;
+      if(r.started){
+        const prev=r.elapsed,aligned=speed===r.targets[r.index];
+        r.elapsed=min(duration,prev+dt);
+        if(calm()&&!aligned)r.elapsed=prev;
+        if(aligned)r.matched+=max(0,r.elapsed-max(prev,settle));
+        const bar=bars[r.index];
+        bar.style.setProperty('--fill',Math.floor(100*r.elapsed/duration)+'%');
+        if(aligned!==bar.classList.contains('paceHit'))bar.classList.toggle('paceHit',aligned);
+        if(r.elapsed>=duration){
+          const earned=Math.round(25*r.matched/hold);
+          r.score+=earned;bar.className=earned===25?'paceHit':earned?'':'paceMiss';
+          r.elapsed=r.matched=0;
+          if(++r.index===r.targets.length){
+            r.done=true;
+            const record=r.score>bestScore;
+            bestScore=max(bestScore,r.score);
+            let note=record?'Новый рекорд':'Рекорд · '+bestScore;
+            if(record)try{localStorage.setItem(recordKey,String(bestScore))}
+            catch{note='Рекорд до перезагрузки'}
+            label(heading,'Темп Павла');
+            label(splits.firstElementChild,r.score+' / 100');
+            label(coach,r.score===100?'Павел · Шаг в шаг!':r.score>=70?'Павел · Отличный финиш!':'Павел · Давай ещё круг!');
+            label(stats,note);sound(r.score>=70?'gold':'click');
+            return;
+          }
+          sound('click');
+        }
+      }
+      const target=r.targets[r.index],delta=target-speed,next=r.targets[r.index+1];
+      label(heading,'Темп Павла · '+(r.index+1)+'/4');
+      label(splits.firstElementChild,'Цель · '+target+' км/ч');
+      label(coach,delta?(delta>0?'↑ Прибавь ':'↓ Сбавь ')+abs(delta)+' км/ч':'В темпе · держи!');
+      label(stats,r.started?
+        (r.score+Math.round(25*r.matched/hold))+' / 100　'+(next?'Дальше · '+next+' км/ч':'Финиш'):
+        (touch?'Нажми +, чтобы начать':'W / S · меняй скорость')+(bestScore?'　Рекорд · '+bestScore:''));
     }
     function interact(){
       if(!active)return;
       if(p.running){
-        p.running=false;heading.textContent=goal?stations[goal][2]:'Свободная тренировка';age=0;report='Пробежка · '+Math.floor(distance)+' м за '+Math.max(1,Math.round(runTime))+' с';
+        p.running=false;p.speed=0;heading.textContent=goal?stations[goal][2]:'Свободная тренировка';age=0;
+        report=race?(race.done?'Темп Павла · '+race.score+' / 100':''):'Пробежка · '+Math.floor(distance)+' м за '+Math.max(1,Math.round(runTime))+' с';
+        race=null;
         reset();update(0);return;
       }
       if(near==='runner'){
@@ -344,12 +484,17 @@ window.iskraGymFloor=(()=>{
     function key(code,pressed){
       if(!active)return;
       if(!pressed){held.delete(code);return}
-      if(code==='KeyF')travel();
+      if(code==='KeyR')launchTempo();
+      else if(code==='KeyF')travel();
       else if(['KeyE','Enter','NumpadEnter','Space'].includes(code))interact();
       else if(p.running){
-        if(['ArrowUp','KeyW'].includes(code))speed=min(16,speed+1);
-        if(['ArrowDown','KeyS'].includes(code))speed=max(3,speed-1);
-      }else if(/^(Key[WASD]|Arrow)/.test(code)){auto=false;turnTo=null;held.add(code)}
+        if(race?.done)return;
+        const delta=['ArrowUp','KeyW'].includes(code)?1:['ArrowDown','KeyS'].includes(code)?-1:0;
+        if(!delta)return;
+        speed=clamp(speed+delta,3,16);
+        if(race)race.started=true;
+        update(0);
+      }else if(/^(Key[WASD]|Arrow)/.test(code)){auto=toBelt=false;turnTo=null;held.add(code)}
     }
     // Allow for the muzzle in front of the pivot at the closed lift doors.
     const liftLimit=11.88;
@@ -365,15 +510,20 @@ window.iskraGymFloor=(()=>{
     }
     function update(dt){
       age+=dt;
-      const run=p.running;
-      hide(pad,!touch||run);hide(pace,!run);hide(go,run||!goal);
+      const run=p.running,target=toBelt?'runner':goal;
+      if(race)interval(dt);
+      const done=!!race?.done;
+      hide(pad,!touch||run);hide(pace,!run||done);hide(go,run||!target);
+      hide(splits,!race);hide(tempo,auto||!!race&&!done||!run&&p.z<8.83);
+      if(!tempo.hidden)label(tempo.lastElementChild,(done?'Ещё круг':'Темп Павла')+hint('R'));
       if(root.dataset.running!==String(run))root.dataset.running=String(run);
       if(run){
-        runTime+=dt;distance+=speed*dt/3.6;p.belt=distance;p.speed=speed/16;
-        label(heading,'Дорожка · '+Math.floor(runTime)+' с');
+        if(!done){runTime+=dt;distance+=speed*dt/3.6}
+        p.belt=distance;p.speed=done?0:speed/16;
+        if(!race)label(heading,'Дорожка · '+Math.floor(runTime)+' с');
         label(readout,speed+' км/ч　'+Math.floor(distance)+' м');
         hide(use,false);label(use,'Сойти с дорожки'+hint('E'));
-        label(help,touch?'':'W / S · Скорость');
+        label(help,touch||race?'':'W / S · Скорость');
         return;
       }
       const has=k=>Number(held.has(k));
@@ -381,7 +531,7 @@ window.iskraGymFloor=(()=>{
       p.yaw+=turn*dt*2.35;
       let u=has('KeyD')-has('KeyA')+ax,v=has('KeyW')+has('ArrowUp')-has('KeyS')-has('ArrowDown')+ay;
       let x=u*cos(p.yaw)+v*sin(p.yaw),z=u*sin(p.yaw)-v*cos(p.yaw);
-      const dest=stations[goal];
+      const dest=stations[target];
       if(auto&&dest){
         // Leave the equipment bay, move along the aisle, then approach from the aisle.
         // Exit the gaps behind the cooler and the left rack before crossing the aisle.
@@ -405,7 +555,7 @@ window.iskraGymFloor=(()=>{
       if(abs(dx)+abs(dz)>.0001){
         const d=atan2(dx,dz)-p.face;
         p.face+=atan2(sin(d),cos(d))*(1-exp(-16*dt));
-      }else if(dt&&auto)auto=false;
+      }else if(dt&&auto)auto=toBelt=false;
       p.speed+=(min(1,hypot(dx,dz)/max(.001,step))-p.speed)*(1-exp(-13*dt));
       near='';let best=1.52;
       for(const [id,[x,z]] of stops){
@@ -413,8 +563,11 @@ window.iskraGymFloor=(()=>{
         const d=hypot(x-p.x,z-p.z);
         if(d<best){best=d;near=id}
       }
-      if(auto&&near===goal&&best<.58){
+      if(auto&&near===target&&best<.58){
         auto=false;
+        if(toBelt){
+          root.dataset.station=near;launchTempo();return;
+        }
         turnTo={water:-.29,curl:.34,bag:1.99,press:half,squat:-half,split:-half,sauna:-half}[goal]??p.yaw;
       }
       if(turnTo!==null){
@@ -445,13 +598,13 @@ window.iskraGymFloor=(()=>{
     };
     pad.onpointerdown=e=>{
       if(stick!==null)return;
-      turnTo=null;auto=false;stick=e.pointerId;pad.setPointerCapture(stick);slide(e);
+      turnTo=null;auto=toBelt=false;stick=e.pointerId;pad.setPointerCapture(stick);slide(e);
     };
     pad.onpointermove=slide;
     pad.onlostpointercapture=e=>{if(stick===e.pointerId){stick=null;ax=ay=0;pad.firstChild.style.transform=''}};
     hud.onpointerdown=e=>{
       if(e.target.closest('button,#gymWalkPad')||drag||p.running)return;
-      turnTo=null;auto=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY};hud.setPointerCapture(e.pointerId);
+      turnTo=null;auto=toBelt=false;drag={id:e.pointerId,x:e.clientX,y:e.clientY};hud.setPointerCapture(e.pointerId);
     };
     hud.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
@@ -462,7 +615,7 @@ window.iskraGymFloor=(()=>{
     hud.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
     pace.firstChild.onclick=()=>key('KeyS',true);
     pace.lastChild.onclick=()=>key('KeyW',true);
-    use.onclick=interact;go.onclick=travel;
+    use.onclick=interact;go.onclick=travel;tempo.onclick=launchTempo;
     return {start,enable,update,reset,key,p,liftPose};
   }
   return {build,controller};

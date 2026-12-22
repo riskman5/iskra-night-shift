@@ -4055,8 +4055,8 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/shaker-b69193abd50af1.js"></script>
 <script defer src="./assets/sauna-bf92ec83dc2dc6.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
-<script src="./assets/gym-floor-f16550b7b22138.js"></script>
-<script src="./assets/training-cf13dd28a0cf94.js"></script>
+<script src="./assets/gym-floor-b2662894cb4739.js"></script>
+<script src="./assets/training-fb4663cc27ae9e.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -4100,6 +4100,50 @@ const iskraHeadReady = new Promise(ready=>{
 @media(max-height:460px){
  #gymWalk #gymWalkUse{bottom:calc(var(--bottom) + 49px)}
  #gymWalkPad{width:96px;height:96px}#gymWalkHelp{display:none}
+}
+/* The pace target stays under the gym heading, away from the running goat. */
+#gymWalk{--lap-top:calc(max(3.6vh,env(safe-area-inset-top),10px) + clamp(70px,9vh,88px))}
+#gymWalk #gymTempo,#gymSplits{position:absolute;top:var(--lap-top);left:var(--pad)}
+#gymWalk #gymTempo{
+  display:flex;align-items:center;gap:.52em;color:#ffdf91;font-weight:650;
+  text-shadow:0 1px 4px #060717,0 1px 14px #000
+}
+#gymTempo svg{filter:drop-shadow(0 1px 5px #301300)}
+#gymWalk #gymTempo:before{
+  content:"";position:absolute;inset:-26px -40px -26px -60px;pointer-events:none;
+  background:radial-gradient(ellipse closest-side,#0c0e1fef 30%,#090c19a6 62%,transparent);z-index:-1
+}
+#gymWalk #gymTempo{isolation:isolate}
+#gym[data-running=true] #gymHeading{white-space:nowrap}
+#gymSplits{width:clamp(235px,24vw,355px);pointer-events:none;font-variant-numeric:tabular-nums}
+#gymSplits strong{font:680 clamp(22px,3vw,40px)/1.08 Onest,sans-serif;letter-spacing:-.04em}
+#gymSplits span,#gymSplits small{display:block;font:620 clamp(15px,1.42vw,22px)/1.32 Onest,sans-serif}
+#gymSplits span{color:#ffe1a1}
+#gymSplits small{font-weight:480;font-size:clamp(13px,1.1vw,17px);margin-top:.23em}
+#gymSplits .paceBars{display:flex;gap:4px;margin:10px 0;filter:drop-shadow(0 1px 3px #050618)}
+#gymSplits i{flex:1;height:5px;--bar:#ffce68;background:linear-gradient(to right,var(--bar) var(--fill),#fff5 var(--fill))}
+#gymSplits .paceHit{--bar:#81f4cc}
+#gymSplits .paceMiss{--bar:#fc8776}
+#gym:has(#gymSplits:not([hidden])){background:linear-gradient(155deg,#0b0f20e8,transparent 55%),linear-gradient(0deg,#090d20cf,transparent 30%)}
+#gymWalk #gymSplits:not([hidden])~#gymWalkPace button{border:1px solid #fff7;border-radius:50%;width:50px;height:50px;padding:0}
+#gymWalk:has(#gymSplits:not([hidden])) #gymTempo{top:auto;left:50%;transform:translateX(-50%);bottom:var(--bottom);white-space:nowrap}
+#gymWalk:has(#gymSplits:not([hidden])) #gymWalkUse{bottom:calc(var(--bottom) + 61px);font-size:16px;border:0}
+@media(max-width:700px){
+  #gymWalk{--lap-top:calc(max(3.6vh,env(safe-area-inset-top),10px) + 63px)}
+  #gymWalk #gymWalkPace{gap:10px;font-size:17px}
+}
+@media(max-height:460px){
+  #gymWalk{--lap-top:calc(max(10px,env(safe-area-inset-top)) + 50px)}
+  #gymSplits{width:192px}
+  #gymSplits .paceBars{margin:6px 0}
+}
+@media(max-height:460px) and (min-width:460px){
+  #gymWalk:has(#gymSplits:not([hidden])) #gymWalkUse{
+    left:var(--pad);bottom:var(--bottom);transform:none;font-size:14px
+  }
+  #gymWalk:has(#gymSplits:not([hidden])) #gymWalkPace,#gymWalk:has(#gymSplits:not([hidden])) #gymTempo{
+    right:var(--pad);left:auto;transform:none
+  }
 }
 </style>
 <style>

@@ -1449,7 +1449,7 @@ window.iskraTraining=function(env){
         practice=false;restoreWorkout();
         document.body.classList.add("isTraining");
         if(room.explore){
-          walk??=window.iskraGymFloor.controller(root,Bi,calm,visit);
+          walk??=window.iskraGymFloor.controller(root,Bi,calm,visit,Yt);
           roam(!samePlace);
         }else if(seq<4)pack();
         else if(seq===4){
@@ -1618,6 +1618,13 @@ window.iskraTraining=function(env){
       };
       x("gymPause").onclick=()=>pause(true);
       x("gymResume").onclick=()=>pause(false);
+      // A second thumb gets pointer events but no click while the first
+      // holds the weights or steers. Sliding off the button cancels the tap.
+      for(const button of [x("gymPause"),x("gymResume")]){
+        button.onpointerup=e=>{
+          if(e.pointerType==="touch"&&!e.isPrimary&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
+        };
+      }
       backToFloor.onclick=()=>{if(paused&&walk){pause(false);restoreWorkout();roam()}};
       x("gymExit").onclick=exit;
       x("gymTalk").onclick=()=>{if(env.mode==="chat"&&env.contact?.id===23)env.talk?.(open)};
