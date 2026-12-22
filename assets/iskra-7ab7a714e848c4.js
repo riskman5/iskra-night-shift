@@ -36870,16 +36870,47 @@ void main(){
         H(sign*1.865,1.145,-14.83,.095,.084,1.917,steel,trim);
         H(sign*1.865,.57,-15.71,.127,1.149,.112,graphite,j);
       }
+      // Separate the belt from the hall batches. In the fixed puzzle shot
+      // its opaque cabinet conceals the rest of the concourse.
+      const carousel=new It();
+      n.add(carousel);
+      stage=carousel;
+      const shutters=qI(768,192,(ctx,w,h)=>{
+        const stripe=ctx.createLinearGradient(0,0,24,0);
+        for(const [stop,color] of [[0,"#050f20"],[.09,"#41566a"],[.34,"#304861"],[.9,"#1c3043"],[1,"#101b2a"]])stripe.addColorStop(stop,color);
+        ctx.save();
+        for(let x=0;x<w;x+=24){
+          ctx.fillStyle=stripe;ctx.fillRect(0,0,24,h);ctx.translate(24,0);
+        }
+        ctx.restore();
+        const spill=ctx.createLinearGradient(0,0,0,h);
+        for(const [stop,color] of [[0,"#ffdd95ef"],[.09,"#ffe4aa64"],[.3,"#ffd38600"],[1,"#030d1be8"]])spill.addColorStop(stop,color);
+        ctx.fillStyle=spill;ctx.fillRect(0,0,w,h);
+        for(let x=12;x<w;x+=24){
+          ctx.fillStyle="#050c17";ctx.fillRect(x-2,8,4,5);
+          ctx.fillStyle="#acbfc9";ctx.fillRect(x-2,8,4,2);
+        }
+      });
+      q(new _e(6.42,1.68),new Xe({map:shutters}),5.72,1.68,8.66,carousel);
+      H(5.72,1.31,8.59,6.48,2.62,.12,graphite,j);
+      H(5.72,2.46,8.83,6.53,.173,.58,steel,trim);
+      H(5.72,2.45,9.13,6.54,.125,.04,graphite,j);
+      H(5.72,2.373,8.94,6.35,.031,.34,bright,d);
+      for(let k=-4;k<=4;k++){
+        H(5.72+k*.69,2.45,9.154,.59,.014,.014,0xffffff,accent);
+        for(const sign of [-1,1])H(6.065+k*.69,2.45+sign*.019,9.154,.072,.016,.013,0xffffff,accent,f,-sign*.61);
+      }
       H(5.72,.621,9.7,6.351,.114,.052,steel,trim);
       H(5.72,.76,9.709,6.373,.037,.051,0xffffff,accent);
       for(const x of [2.408,9.034])H(x,1.171,9.826,.047,1.968,.048,0xffffff,accent);
       let ae = new It();
-      n.add(ae), ae.position.set(5.72, 0, 9.19);
+      carousel.add(ae), ae.position.set(5.72, 0, 9.19);
       let y = new nt({ color: g, roughness: 0.51 });
       h(0, 0.42, 0, 6.51, 0.84, 1, y, ae);
       for (let Ze = 0; Ze < 52; Ze++) H(2.53 + Ze * 0.125, 0.87, 9.19, 0.102, 0.075, 0.99, J, j);
       for (let Ze of [-1, 1]) H(5.72 + 3.32 * Ze, 1.21, 9.19, 0.26, 2.42, 1.24, g, j);
       contact(5.72, 0.013, 9.19, 9, 2.4);
+      stage=n;
       let T = [];
       for (let Ze = 0; Ze < 6; Ze++) {
         let ge = new It();
@@ -36894,7 +36925,7 @@ void main(){
         addPart(new ji(.696,.758,.008,1,.003),0,.464,.002,steel);
         for(let k=-3;k<=3;k++){
           addPart(new ht(.038,.565,.016),.081*k,.465,.194,colour);
-          addPart(new ht(.006,.564,.015),.081*k-.022,.465,.193,colour);
+          addPart(new ht(.009,.564,.015),.081*k-.022,.465,.193,(colour&0xfefefe)>>1);
         }
         for(const side of [-1,1]){
           for(const z of [-.11,.11]){
@@ -36917,10 +36948,13 @@ void main(){
         addPart(new ht(.096,.028,.003).rotateZ(-.14),.214,.539,.215,0xffcc34);
         finish();
         // Keep the six symbols legible on systems lacking a symbol font.
-        const label=qI(256,256,(ctx)=>{
-          ctx.translate(128,128);
-          ctx.fillStyle="#fffef9";ctx.beginPath();ctx.arc(0,0,126,0,2*r4);ctx.fill();
-          ctx.strokeStyle="#c7cace";ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,116,0,2*r4);ctx.stroke();
+        const label=qI(192,192,(ctx)=>{
+          ctx.scale(.75,.75);ctx.translate(128,128);
+          const rim=ctx.createLinearGradient(-22,-126,22,126);
+          for(const [stop,color] of [[0,"#fffadd"],[.38,"#efb756"],[.57,"#ffe49c"],[1,"#b4792b"]])rim.addColorStop(stop,color);
+          ctx.fillStyle=rim;ctx.beginPath();ctx.arc(0,0,126,0,2*r4);ctx.fill();
+          ctx.fillStyle="#fffdf3";ctx.beginPath();ctx.arc(0,0,110,0,2*r4);ctx.fill();
+          ctx.strokeStyle="#654728";ctx.lineWidth=4;ctx.stroke();
           ctx.fillStyle="#142235";ctx.beginPath();
           if(Ze===0||Ze===2||Ze===5){
             const star=Ze===0,plus=Ze===5,count=star?10:plus?12:4;
@@ -36968,6 +37002,8 @@ void main(){
         Ie,
         He = 0,
         te = 0;
+      const beltView=[...n.children.filter(obj=>obj.isLight),registrationSigns,carousel,t,G,p];
+      let lensSize=0;
       function* prepare(Ze, ge) {
         _.isNorth = Ze;
         accent.color.setHex(Ze ? 0x78e5fa : 0xffc757);
@@ -37211,6 +37247,46 @@ void main(){
           ni.visible=Ne>8.42;
           ni.position.set(Ye, 0.92, 0), ni.scale.setScalar(EI(1, (3.25 - a4(Ye)) * 3.4));
         }
+        if(Qe==="claim"){
+          // Keep the goat over one shoulder, clear of the symbols even when
+          // the player entered the game from either end of the carousel.
+          t.position.set(5.72-(Fe ? .62 : .87),.016,11);
+          t.rotation.y=r4-.32;
+          G.position.set(t.position.x,.017,t.position.z);
+          const height=Math.min(4.65,5.55/Je,Math.max(2.82,2.65/Je));
+          // The reticle measures the accepted range at the face of the bag.
+          const distance=Math.hypot(14.21-9.41,1.63-1.378);
+          const width=Math.round(2*bagRadius*innerHeight/height);
+          if(lensSize!==width){
+            lensSize=width;
+            xi("aLens").style.setProperty("--belt-width",width+"px");
+          }
+          r.position.set(5.72,1.63,14.21);
+          r.aspect=Je;
+          r.fov=360/r4*Math.atan(height/(2*distance));
+          r.updateProjectionMatrix();
+          r.lookAt(5.72,1.378,9.41);
+          registrationSigns.visible=true;
+          // Nothing behind the cabinet is visible from this angle. Keep the
+          // existing light rig, hero and screen pass without reparenting them.
+          const hall=n.children;
+          try {
+            n.children=beltView;
+            if(height>3.3){
+              C.copy(r,false);C.position.y=-r.position.y;
+              C.lookAt(5.72,-1.378,9.41);
+              p.visible=false;
+              const target=e.getRenderTarget();
+              e.setRenderTarget(se);
+              try{e.render(n,C)}finally{e.setRenderTarget(target)}
+            }
+            p.visible=height>3.3;
+            displayHall();
+          } finally {
+            p.visible=true;n.children=hall;
+          }
+          return;
+        }
         boardTogether(Qe==="board",Ae,Ze.progress,mt);
         for (let Et of ce) {
           if(Et===gateMate&&!Et.body.visible)continue;
@@ -37228,8 +37304,7 @@ void main(){
           let Et = jr((qe - 0.27) * 1.38);
           Pt.set(gn(-4.21, De, Et), gn(1.32, 2.02 * li, Et), gn(25.38, Ne + (Fe ? 4.29 : 3.84), Et)),
             a.set(gn(1.79, De, Et), gn(0.83, 1.04+.42*jr((Ne-19)/2.46), Et), gn(22.55, Ne - 1.74, Et));
-        } else if (Qe === "claim") Pt.set(5.72, 1.63, Fe ? 14.21 : 12.48), a.set(5.72, 1.51, 9.23), (r.fov = Fe ? 55 : 48);
-        else if (Qe === "check") Pt.set(-1.6, 1.52, Fe ? 13.34 : 12.23), a.set(-3.37, 1.09, 9.42);
+        } else if (Qe === "check") Pt.set(-1.6, 1.52, Fe ? 13.34 : 12.23), a.set(-3.37, 1.09, 9.42);
         else if (Qe === "scan") {
           let Et = jr((ot - 0.66) * 3);
           Pt.set(gn(-1.65, 0, Et), gn(1.24, 2.02 * li, Et), gn(Fe ? 8.35 : 7.2, Ne + 3.84, Et)),
@@ -37285,6 +37360,7 @@ void main(){
       return { prepare,prime,start: ue, draw: Me, close: Be, passenger: ce.find(actor=>actor.airportWalk) };
     }
     var xi = (i) => document.getElementById(i),
+      bagRadius=.47,
       { sin: s3, cos: vS, PI: g2, abs: f8, hypot: o8, atan2: wI, max: o3, min: DS, round: z5 } = Math,
       AI = (i, e = 0, t = 1) => o3(e, DS(i, t)),
       c3 = (i) => ((i = AI(i)), i * i * (3 - 2 * i)),
@@ -37414,15 +37490,23 @@ void main(){
             N(),
             v(),
             (l.walk = 0),
-            (xi("aMini").hidden = P !== "claim" && P !== "shot"),
             (xi("aNote").hidden = !0);
         };
+      const inChallenge = () => l.action === "shot" || l.action === "claim";
+      const linedUp = () => l.action==="claim"
+        ? f8(((l.belt+d*1.08+3.24)%6.48)-3.24)<=bagRadius
+        : f8(l.aim)<=1.12;
+      function guide(){
+        xi("aMini").classList.toggle("aligned",l.age>=.24 && l.t>=l.lock && linedUp());
+      }
       function h() {
-        let P = l.action === "walk" && !n;
+        let P = !e && l.action === "walk" && !n;
         (xi("aExplore").hidden = !P),
           (xi("aDialog").hidden = !n),
-          (xi("airside").hidden = !!n || l.action === "shot" || l.action === "claim"),
-          (xi("aBoardSkip").hidden = l.action !== "board"),
+          (xi("aMini").hidden = !!n || !inChallenge()),
+          (xi("airside").hidden = !!n),
+          (xi("aPass").style.visibility = inChallenge() ? "hidden" : ""),
+          (xi("aBoardSkip").hidden = !!n || l.action !== "board"),
           (xi("aPass").disabled = !P),
           Ol("aDest", (l.back?"Т-28":"Т-27")+"   ·   "+(l.progress>1?l.code+" · 7А":l.back?"Москва":"Петербург")),
           P && p(),
@@ -37471,6 +37555,8 @@ void main(){
             "pause",
             (l.back?"Т-28   ·   ":"Т-27   ·   ") + l.hub,
             "Пауза",
+            l.action === "claim" ? "Багажная служба · найдено " + j + " из 3. Нажми «Забрать», когда нужный чемодан окажется в рамке." :
+            l.action === "shot" ? "Нажми «Снять», когда белая риска попадёт в жёлтую зону." :
             "Двигайся " +
               (i.touch ? "джойстиком" : "стрелками или WASD") +
               " или нажми на название цели. Кнопка рейса открывает билет. Время в аэропорту не ограничено.",
@@ -37550,8 +37636,15 @@ void main(){
         let W = P === 4 ? 200 : 150;
         return i.earn(W, P === 4 ? 11 : 12), "+" + W + " ₽ на счёт Искры.";
       }
-      function ce(P, W) {
+      function advance(step) {
+        l.progress=step;
+        i.checkpoint(l.back,step);
+      }
+      function ce(P, W, step=0) {
         (a = !0), (r = !1), (n = ""), (o = 0), N(), v();
+        // Resume on the correct side of the security gates. Never persist
+        // transient animation or steering state, or coordinates in a wall.
+        const spawn=step===3?[s4[2][0],s4[2][1]-4.55]:step?s4[step-1]:[2.17,23];
         try {
           u = Number(localStorage.getItem("iskra.airport.awards")) || 0;
         } catch {}
@@ -37559,16 +37652,16 @@ void main(){
           age: 0,
           t: 0,
           lock: 0,
-          x: 2.17,
+          x: spawn[0],
           y: 0,
-          z: 23,
+          z: spawn[1],
           walk: 0,
-          yaw: -g2 / 2,
-          action: "exit",
+          yaw: step?g2:-g2 / 2,
+          action: step?"walk":"exit",
           back: P,
           code: P ? "В4" : "А7",
           hub: P ? "Пулково" : "Шереметьево",
-          progress: 0,
+          progress: step,
           belt: 0,
           aim: 0,
         }),
@@ -37590,7 +37683,7 @@ void main(){
       function re() {
         (d = (j * 2 + g) % 6),
           Ol("aTag", "Багажная служба    ·    " + (j + 1) + " из 3"),
-          Ol("aTarget", "Поймай в рамку чемодан с " + JT[d] + "  " + hT[d]),
+          Ol("aTarget", "Чемодан с " + JT[d] + "  " + hT[d]),
           Ol("aTake", "Забрать");
       }
       function le() {
@@ -37605,17 +37698,19 @@ void main(){
           (P === 4 || P === 5) &&
             (q(P === 4 ? "claim" : "shot"),
             (j = 0),
+            (xi("aMini").dataset.mode=l.action),
+            guide(),
             (xi("aRange").hidden = P === 4),
             P === 4
               ? ((g = (g + 1) % 6), re())
-              : (Ol("aTag", l.back?"Споттинг   ·   Т-28":"Споттинг   ·   Т-27"), Ol("aTarget", "Поймай кабину в центре кадра"), Ol("aTake", "Снять"))),
+              : (Ol("aTag", l.back?"Споттинг   ·   Т-28":"Споттинг   ·   Т-27"), Ol("aTarget", "Поймай риску в жёлтой зоне"), Ol("aTake", "Снять"))),
           h();
       }
       function $e() {
         if (!(n || l.age < 0.24 || l.t < l.lock)) {
           if (((l.lock = l.t + 0.29), l.action === "claim")) {
-            let P = ((l.belt + d * 1.08 + 3.24) % 6.48) - 3.24;
-            if (f8(P) > 0.47) {
+            guide();
+            if (!linedUp()) {
               Q("click"), Ol("aTag", "Мимо   ·   Попробуй ещё раз");
               return;
             }
@@ -37625,7 +37720,7 @@ void main(){
             }
             q("walk"), F("bags", "Багажная служба", "Все три нашлись!", "Чемоданы вернулись к пассажирам. " + oe(4), "В терминал");
           } else if (l.action === "shot") {
-            if (f8(l.aim) > 1.12) {
+            if (!linedUp()) {
               Q("click"), Ol("aTag", "Мимо   ·   Лови жёлтую зону");
               return;
             }
@@ -37676,7 +37771,14 @@ void main(){
         (xi("aSide").onclick = () => se(c)),
         (xi("aUse").onclick = le),
         (xi("aQuit").onclick = O),
-        (xi("aTake").onclick = $e),
+        // Judge the frame at first contact. A release can land outside
+        // the 210 ms photo window. Keep native keyboard and assistive clicks.
+        (xi("aTake").onpointerdown = ev => {
+          if (!ev.isPrimary || ev.button !== 0) return;
+          ev.preventDefault();
+          $e();
+        }),
+        (xi("aTake").onclick = ev => { if (!window.PointerEvent || !ev.detail) $e(); }),
         (xi("aPause").onclick = M),
         (xi("aOK").onclick = k),
         (xi("aSkip").onclick = A),
@@ -37687,9 +37789,10 @@ void main(){
           a && N();
         }),
         document.addEventListener("visibilitychange", () => {
-          a && document.hidden && (N(), l.action !== "shot" && l.action !== "claim" && M());
+          a && document.hidden && (N(), M());
         });
       function Y(P, W) {
+        if(e){P.preventDefault();return}
         if (
           ((W === "Enter" || W === "Space") && S.contains(P.target) && P.target.matches("button,a") && !P.repeat) ||
           (P.preventDefault(), P.repeat)
@@ -37702,8 +37805,10 @@ void main(){
           (K || ae || W === "KeyT") && k();
           return;
         }
-        if (l.action === "claim" || l.action === "shot") {
-          K && $e(), ae && O();
+        if (inChallenge()) {
+          if (K) $e();
+          else if (W === "KeyP") M();
+          else if (W === "Escape") O();
           return;
         }
         if (ae) {
@@ -37774,7 +37879,7 @@ void main(){
         }
         (l.walk += ((m.length ? 1 : DS(1, y)) - l.walk) * (1 - Math.exp(-P * 14))),
           m.length || (R = -1),
-          !l.progress && l.z < 16.94 && ((l.progress = 1), Q("slide"));
+          !l.progress && l.z < 16.94 && (advance(1), Q("slide"));
       }
       let build=null,ready=false;
       function* make(back,kind){
@@ -37812,6 +37917,7 @@ void main(){
             return;
           }
           (xi("aWelcome").hidden = !0), Q("unlock");
+          if(l.progress)h();
         }
         (l.age += P), (l.t += P);
         let W = l.age,
@@ -37841,12 +37947,12 @@ void main(){
             (l.walk = 0.57 * s3(g2 * ae)),
             K === "check" && W >= 1.28)
           )
-            (l.progress = 2), Q("unlock"), q("walk"), _();
+            advance(2), Q("unlock"), q("walk"), _();
           else if (K === "scan") {
             let T = c3((W - 0.6) / 2.45);
             (l.z -= 4.55 * T),
               (l.walk = s3(g2 * T)),
-              W >= 3.26 && ((l.progress = 3), Q("unlock"), q("walk"), h(), H("Павел ждёт у выхода " + l.code, 2.5));
+              W >= 3.26 && (advance(3), Q("unlock"), q("walk"), h(), H("Павел ждёт у выхода " + l.code, 2.5));
           } else if (K === "board") {
             let T = W / 9.15;
             if (
@@ -37862,6 +37968,7 @@ void main(){
             }
           }
         } else K === "shot" && ((l.aim = 7.64 * vS(W * 1.38)), (xi("aRange").firstElementChild.style.left = 50 + l.aim * 6.39 + "%"));
+        if(inChallenge())guide();
         t.draw(l, P);
       }
       return { prime,open: ce, key: Y, tick: ne, redraw(){ if(a && n && !e && t) t.draw(l,0); } };
@@ -64926,7 +65033,7 @@ function saveShiftCheckpoint(data){
 const journey = (() => {
   const phases = ["desk","depart","svo","call","tennis","team","heat","record","return","led","home","roof","done"];
   let phase = "desk", active = false, legacy = false, match = "", answer = -1, table = -1;
-  let embers=0;
+  let embers=0,terminalStep=0;
   let points = null;
   function cleanPoints(value){
     return Array.isArray(value) && value.length === 2 &&
@@ -64971,6 +65078,7 @@ const journey = (() => {
     if(bridge)we.journey.bridge=bridge;
     if(next==='heat'&&pendingNight)we.journey.pendingNight=true;
     if(next==="heat" && embers)we.journey.embers=embers;
+    if((next==="svo"||next==="led")&&terminalStep)we.journey.terminalStep=terminalStep;
     if(next==="return" && returnPending)we.journey.returnPending=true;
   }
   function persist(next=phase){
@@ -65004,6 +65112,7 @@ const journey = (() => {
     const saved=old?.journey;
     if(saved && phases.includes(saved.phase)){
       phase=saved.phase;
+      terminalStep=(phase==="svo"||phase==="led")&&[1,2,3].includes(saved.terminalStep)?saved.terminalStep:0;
       bridge=window.iskraBridge.read(saved.bridge);
       night=window.night25?.info(saved.night)?saved.night:'';
       extra=['lena','club'].includes(saved.extra)?saved.extra:'';
@@ -65039,6 +65148,7 @@ const journey = (() => {
     }
   }
   function commit(next){
+    if(next!==phase)terminalStep=0;
     phase=next;
     if(phase!=="heat")embers=0;
     if(next!=="return")returnPending=false;
@@ -65133,6 +65243,11 @@ const journey = (() => {
     if(!allow(back))return false;
     if(active)commit(back?"led":"svo");
     return true;
+  }
+  function checkpointAirport(back,step){
+    if(!active||phase!==(back?"led":"svo")||step<=terminalStep)return;
+    terminalStep=step;
+    persist();
   }
   function board(back){
     if(!allow(back))return false;
@@ -65353,7 +65468,7 @@ const journey = (() => {
     window.iskraLife.resetEpisodes();
     start(true);
   }
-  return {restore,front,leave,roam,start,arriveFloor,recorded,afterRecord,starLit,chooseReturn,depart,land,allow,terminal,board,toNorth,afterCall,beginGame,closeGame,
+  return {restore,front,leave,roam,start,arriveFloor,recorded,afterRecord,starLit,chooseReturn,depart,land,allow,terminal,checkpointAirport,get terminalStep(){return active?terminalStep:0},board,toNorth,afterCall,beginGame,closeGame,
     goal,hud,map,pause,navigate,playing,includesMatch,tableAvailable,suggestedFloor,end,progress,chapter,commit,restart,
     get bridge(){return bridge},
     saveBridge(order){bridge=window.iskraBridge.read(order);persist();updateEngraving()},
@@ -73544,6 +73659,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
         p === "home" && (Vr(), n6(), x4(3, () => og()));
       };
       let yR = pS({
+        checkpoint:journey.checkpointAirport,
         gl: i,
         hero: m,
         environment: e.environment,
@@ -73559,7 +73675,7 @@ let e=t==="Enter"||t==="Space"||t==="NumpadEnter";if(e&&i.repeat){i.preventDefau
       });
       function LR(B, z) {
         if(!journey.terminal(B))return;
-        (Al = !1), be("gate"), Hl("story"), yR.open(B, z), (Ie = performance.now());
+        (Al = !1), be("gate"), Hl("story"), yR.open(B, z, journey.terminalStep), (Ie = performance.now());
       }
       si("portPlan", () => {
         p === "plan" && (sZ(), LR(!1, -1));

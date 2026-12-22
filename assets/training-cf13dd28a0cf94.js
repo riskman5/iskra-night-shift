@@ -943,7 +943,7 @@ window.iskraTraining=function(env){
       const glass={phase:"water",level:0,progress:0,kick:0};
       let mixed=false,ending="",mask=0,shakes=0,stopAt=0,spotted=false,rest="",missedSpot=false,waterMiss=0;
       let taps=0,pressTime=0,needed=0,descent=0,sipWait=0;
-      let scene="",draw=null,clock=0,centres=[],shakeAt=0,dirty=true;
+      let scene="",draw=null,clock=0,centres=[],shakeAt=null,dirty=true;
       const reduced=matchMedia("(prefers-reduced-motion: reduce)");
       const calm=()=>window.iskraDisco?.calm||reduced.matches;
       function load(){
@@ -1034,7 +1034,8 @@ window.iskraTraining=function(env){
       }
       function closeUp(name,factory){
         if(name!==scene){
-          clock=0;scene=name;
+          // The saved count survives a visit. A shake belongs to this scene's clock only.
+          clock=0;shakeAt=null;scene=name;
           // In WebGL the shared office renderer draws the close-up. Keep the
           // transparent canvas above it as the same swipe/tap target in both modes.
           if(room.detail)canvas.width=canvas.height=1;
@@ -1195,7 +1196,8 @@ window.iskraTraining=function(env){
           if(glass.progress>=1){mixed=true;persist();mix();focusAction();}
           dirty=true;
         }else if(phase==="mix"||phase==="serve"){
-          glass.kick=shakes?(shakes%2?-1:1)*Math.sin(Math.min(1,(clock-shakeAt)/.39)*Math.PI):0;
+          if(shakeAt!==null&&clock-shakeAt>=.39)shakeAt=null;
+          glass.kick=shakeAt===null?0:(shakes%2?-1:1)*Math.sin((clock-shakeAt)/.39*Math.PI);
         }
         if(!reduce||dirty||room.detail)paintStory(reduce);
         return true;

@@ -2543,14 +2543,25 @@ body.touch #dutyToast{z-index:16}
 #aStub b{font:620 clamp(20px,4vw,27px)/1.15 Onest;letter-spacing:.015em}
 #aStub #aCode{color:var(--gold)}
 #aPicture{display:block;object-fit:contain;max-width:100%;max-height:34vh;margin:0 auto}
-#aBar{padding:16px 20px;min-width:min(368px,90vw);background:#07122680;backdrop-filter:blur(14px)}
+#aMini:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent 51%,#030b1a80 75%,#030b1adb)}
+#aBar{padding:6px 8px;min-width:min(328px,90vw);text-shadow:0 1px 5px #020718,0 0 12px #020718}
 #aBar strong{display:block;margin:.37em 0 .8em}
 #aBar>div:last-child{display:flex;gap:9px}
 #departureHall #aTake{flex:auto}
-#aLens{position:absolute;left:50%;top:50%;translate:-50% -50%;width:84px;height:84px;border:2px solid white;box-shadow:0 0 3px #14202f70;border-radius:14px;pointer-events:none}
-#aLens:before{content:"";position:absolute;inset:46%;border-radius:50%;background:white;box-shadow:0 0 2px #0006}
+#aLens{
+ --corner:linear-gradient(currentColor,currentColor);
+ position:absolute;left:50%;top:50%;translate:-50% -50%;width:84px;aspect-ratio:1;pointer-events:none;
+ background:var(--corner) left top,var(--corner) right top,var(--corner) left bottom,var(--corner) right bottom,
+ var(--corner) left top,var(--corner) right top,var(--corner) left bottom,var(--corner) right bottom;
+ background-size:19% 3px,19% 3px,19% 3px,19% 3px,3px 19%,3px 19%,3px 19%,3px 19%;background-repeat:no-repeat;
+ filter:drop-shadow(0 1px 2px #020713);
+}
+#aMini[data-mode=claim] #aLens{width:var(--belt-width,84px)}
+#aMini[data-mode=shot] #aLens:before{content:"";position:absolute;inset:47%;border-radius:50%;background:currentColor}
+#aMini.aligned #aLens{color:#ffdb33}
+#departureHall #aMini.aligned #aTake{color:#192235;background:#ffdb33;text-shadow:none;border-color:transparent}
 #aRange{height:6px;background:#ffffff40;border-radius:5px;margin:14px 0 20px;position:relative}
-#aRange:before{content:"";position:absolute;inset:-3px 43%;background:#ffdb33;border-radius:5px}
+#aRange:before{content:"";position:absolute;inset:-3px 42.84%;background:#ffdb33;border-radius:5px}
 #aRange i{position:absolute;top:50%;translate:-50% -50%;width:5px;height:20px;border-radius:4px;box-shadow:0 1px 5px #070f1bb3;background:#fff}
 #departureHall.stick #aStick{display:block}
 #departureHall.stick #aUse{left:auto;right:var(--airside);bottom:calc(var(--airbase) + 33px);translate:none;max-width:48vw;font-size:1em}
@@ -4045,7 +4056,7 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/sauna-bf92ec83dc2dc6.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
 <script src="./assets/gym-floor-f16550b7b22138.js"></script>
-<script src="./assets/training-c8ed2e72ae2648.js"></script>
+<script src="./assets/training-cf13dd28a0cf94.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -6466,7 +6477,7 @@ window.canPlay3D = (requested=false) => {
 
 if(window.canPlay3D()){
  const startLink=document.createElement('link');
- startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-351f123571e9e0.js';
+ startLink.rel='preload';startLink.as='script';startLink.href='./assets/iskra-7ab7a714e848c4.js';
  document.head.append(startLink);
 }
 
@@ -12123,7 +12134,7 @@ window.iskraStartLite = function(deferredPosters){
  const core=manifest.filter(item=>item!==city && item!==sky);
  // Use the native script request (shared with the early preload). Its decoded
  // size is counted once, on load. Never fetch the same script a second time.
- const engine={url:'./assets/iskra-351f123571e9e0.js',bytes:4999303};
+ const engine={url:'./assets/iskra-7ab7a714e848c4.js',bytes:5004880};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
  window.iskraFloorFiles={
