@@ -267,7 +267,9 @@ function open(opts={}){
   const canvas=el('World'),reply=el('Reply'),act=el('Act'),go=el('Go'),cue=el('Cue');
   // A second tap in the same spot must not buy the drink or lunch.
   // Walk controls are hidden (not detached) when the till opens.
-  guardReplyTaps(dlg,(before,after)=>before!==after&&after.hasAttribute('data-payment'));
+  // In order 317 a second tap can also skip the receipt clue and leave the floor.
+  const guardChoice=target=>target&&(target.hasAttribute('data-payment')||(opts.incident&&reply.contains(target)));
+  guardReplyTaps(dlg,(before,after)=>before!==after&&guardChoice(after));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound=cue=>{if(opts.sound!==false)window.iskraBridge.effect(cue)};
   const keys=new Set();
@@ -1201,7 +1203,7 @@ function open(opts={}){
     // Match the double-tap guard for keyboard users, including the number pad.
     if(!e.repeat&&(digit||code==='Enter'||code==='Space')){
       const target=digit?choices[digit-1]:e.target.closest('button');
-      if(target?.hasAttribute('data-payment')&&lastChoiceKey?.code===code&&e.timeStamp-lastChoiceKey.time<190){
+      if(guardChoice(target)&&lastChoiceKey?.code===code&&e.timeStamp-lastChoiceKey.time<190){
         e.preventDefault();return;
       }
       lastChoiceKey={code,time:e.timeStamp};

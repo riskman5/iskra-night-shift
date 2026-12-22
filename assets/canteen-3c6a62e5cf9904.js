@@ -94,12 +94,22 @@ window.iskraCanteen = function (a) {
   // Terrazzo, oak door surrounds and acoustic ribs. The centre of the entrance stays open.
   const terrazzo=new T.Mesh(new T.PlaneGeometry(18.05,18.04,16,16),floor);
   terrazzo.rotation.x=-pi/2;
-  terrazzo.position.z=-11;
+  terrazzo.position.z=-11;terrazzo.renderOrder=1;
   a.scene.add(terrazzo);
   box(0,3.98,-11,18.1,.16,18.07,charcoal);
   for(let x=-8.75;x<9;x+=.5) box(x,3.86,-11,.07,.10,17.92,0x353934);
   for (const sx of [-1,1]) {
     box(sx*6.5,1.94,-2.015,5,3.88,.12,cream);
+    // The bridge looks onto the reverse side of the entrance wall.
+    // Continue the tower cladding below the sill and beyond the transom.
+    box(sx*6.51,0,-1.92,5,12,.06,0x162536);
+    for(let i=0;i<8;i++){
+      const x=sx*(4.32+i*.626);
+      box(x,0,-1.881,.592,12,.046,i%2?0x334254:0x25374c);
+      box(x-.27,0,-1.844,.038,12,.057,0x5d6878);
+      if(i%3===1)box(x+.26,1.84,-1.84,.037,3.44,.036,warm);
+    }
+    for(const y of [-.09,3.84])box(sx*6.51,y,-1.835,5,.18,.102,charcoal);
     box(sx*4.06,1.8,-2.09,.12,3.6,.18,oak);
     // Keep the side piers and lintels, with open bays between them.
     box(sx*8.98,3.65,-11,.12,.58,18,0x31403c);
@@ -148,8 +158,9 @@ window.iskraCanteen = function (a) {
     for(let i=0;i<3;i++){
       const X=x+(i-1)*1.31;
       const canvas=document.createElement('canvas');
-      canvas.width=288;canvas.height=392;
+      canvas.width=a.eco?180:288;canvas.height=a.eco?245:392;
       const g=canvas.getContext('2d');
+      g.scale(canvas.width/288,canvas.height/392);
       g.fillStyle=['#a44535','#22443f','#d69a56'][i];g.fillRect(0,0,288,392);
       g.fillStyle='#ffde93';g.beginPath();g.arc(169,136,83,0,pi*2);g.fill();
       g.lineWidth=5;g.strokeStyle='#e3bc76';

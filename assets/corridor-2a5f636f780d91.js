@@ -133,6 +133,7 @@ window.iskraCorridor = function (a) {
       return seed / 4294967296;
     };
   }
+  const width=8.15, length=22, railX=184, unit=width/512, centre=9.02;
   const granite = surface(512, 1024, g => {
     const rand = noise(690);
     g.fillStyle = '#494e56';
@@ -158,8 +159,8 @@ window.iskraCorridor = function (a) {
     // Brass inlay in the granite leads to the serving line, with a blue
     // branch at the coffee counter. Bake it before adding the reflections.
     g.save();
-    g.translate(184,0);
-    g.scale(1,8.15*2/22);
+    g.translate(railX,0);
+    g.scale(1,2*width/length);
     const rail=new Path2D('M0 1242 V154 Q0 108 -46 108 H-71 Q-101 108 -101 78 V0');
     const cafe=new Path2D('M0 792 H109');
     const gold=g.createLinearGradient(0,0,0,1230);
@@ -176,17 +177,6 @@ window.iskraCorridor = function (a) {
       if(Math.abs(y-792)<58||Math.abs(y-300)<44)continue;
       g.beginPath();g.moveTo(0,y-6);g.lineTo(3,y);g.lineTo(0,y+6);g.lineTo(-3,y);g.fill();
     }
-    function inset(x,y,r,tone,mark){
-      g.save();g.translate(x,y);
-      for(const [radius,ink] of [[r+2,'#161f28'],[r,gold],[r-3,tone]]){
-        g.fillStyle=ink;g.beginPath();g.arc(0,0,radius,0,tau);g.fill();
-      }
-      g.strokeStyle='#f3d9a1';g.lineWidth=3.3;g.lineJoin='round';g.stroke(new Path2D(mark));
-      g.restore();
-    }
-    inset(0,300,32,'#123a39','M-7 16V-2 M-14 -16V-6 Q-14 0 -7 0 Q0 0 0 -6 V-16 M-7 -16 V-5 M11 16 V-16 Q5 -12 5 1 H11');
-    inset(0,792,27,'#193267','M-8 -11L4 0L-8 11 M3 -11L15 0L3 11');
-    inset(109,792,35,'#193267','M-17 -6H13 L11 4 Q9 12 -2 12 Q-14 12 -15 5 Z M13 -5 Q27 -5 14 5 H11 M-19 17 H17 M-8 -12 Q-5 -15 -9 -20 M2 -12 Q5 -15 1 -20');
     g.restore();
     // Window spill, pools of downlight and edge occlusion on the stone.
     for(let i=0;i<11;i++){
@@ -312,8 +302,52 @@ window.iskraCorridor = function (a) {
   // giving the player parallax when passing the window bays.
   // Restrict triangles crossing the near plane to a single bay on narrow cameras.
   granite.map.anisotropy=4;
-  const walkway=new T.Mesh(new T.PlaneGeometry(8.15,22,8,22),granite);
-  walkway.rotation.x=-side;walkway.position.z=9.02;a.scene.add(walkway);
+  const walkway=new T.Mesh(new T.PlaneGeometry(width,length,8,22),granite);
+  walkway.rotation.x=-side;walkway.position.z=centre;walkway.renderOrder=1;a.scene.add(walkway);
+
+  // Three enamel inlays share a single strip. The large stone map can stay
+  // at 512 pixels across, while the small symbols stay sharp at hoof level.
+  const marks=[
+    [0,300,34,'#155a55','M-23 32V1 M-35 -33V-11Q-35 4 -23 4Q-11 4 -11 -11V-33 M-23 -33V-7 M22 32V-33Q7 -21 7 6H22'],
+    [0,792,29,'#24489b','M-25 -24L0 0L-25 24 M5 -24L30 0L5 24'],
+    [109,792,37,'#24489b','M-35 -9H22Q21 21 -6 21Q-32 21 -35 -9Z M23 -6Q48 -7 28 9L18 10 M-37 30H31 M-18 -20C-24 -26 -10 -30 -17 -37 M3 -20C-3 -26 11 -30 4 -37']
+  ];
+  const cell=a.eco?128:224;
+  const inlay=panel(cell*marks.length,cell,g=>{
+    marks.forEach(([x,y,r,tone,line],i)=>{
+      g.save();g.translate(cell*(i+.5),cell/2);g.scale(cell/160,cell/160);
+      const metal=g.createLinearGradient(-64,-42,64,42);
+      for(const [p,c] of [[0,'#c9894c'],[.23,'#fff2b1'],[.48,'#a46a36'],[.8,'#ffdc89'],[1,'#f8e6bc']])
+        metal.addColorStop(p,c);
+      const glaze=g.createRadialGradient(-20,-52,3,0,0,75);
+      glaze.addColorStop(0,tone);glaze.addColorStop(1,'#0b182c');
+      for(const [radius,fill] of [[78,'#101824'],[74,metal],[67,glaze]]){
+        g.fillStyle=fill;g.beginPath();g.arc(0,0,radius,0,tau);g.fill();
+      }
+      g.fillStyle=metal;
+      for(let j=0;j<40;j++){
+        g.rotate(tau/40);
+        if(j%10)g.fillRect(-1,57,2,4);
+        else {g.beginPath();g.moveTo(0,50);g.lineTo(-4,57);g.lineTo(0,63);g.lineTo(4,57);g.fill()}
+      }
+      g.lineWidth=6;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#fff1bb';
+      if(x)g.rotate(side); // Read the cup while facing the counter.
+      g.stroke(new Path2D(line));g.restore();
+    });
+  });
+  // The enamel gradient is baked above. The only moving shadow here is
+  // the player's contact patch, which is drawn separately over the inlay.
+  const badgeMap=new T.CanvasTexture(inlay);
+  badgeMap.colorSpace='srgb';badgeMap.anisotropy=4;
+  const badges=new T.MeshBasicMaterial({map:badgeMap,alphaTest:.5});
+  const discs=marks.map(([x,y,r],i)=>{
+    const g=new T.PlaneGeometry(2*r*unit,2*r*unit),uv=g.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setX(j,(i+uv.getX(j))/marks.length);
+    g.rotateX(-side);
+    g.translate((railX+x)*unit-width/2,.003,centre-length/2+y*unit);
+    return g;
+  });
+  a.scene.add(new T.Mesh(T.mergeGeometries(discs),badges));
   box(0, 3.96, 9, 8.16, 0.13, 22.1, 0x27272c);
   box(4.05, 1.95, 9, 0.12, 3.9, 22, 0x647078);
   box(-4, 0.15, 9, 0.15, 0.30, 22, 0x384553);
@@ -391,7 +425,17 @@ window.iskraCorridor = function (a) {
   sign(3.84, 1.63, 16.9, 2.05, 0.49, '←   Столовая', '#fff0ca', '#233440', towardAisle);
   sign(-3.81, 2.38, 4.34, 1.48, 0.30, 'Теннис   →', '#fff4da', '#27364d', side);
   box(3.86, 1.58, 1.58, 0.05, 1.36, 1.62, 0x263244);
-  sign(3.815, 1.62, 1.58, 1.35, 0.71, '03', '#ffdf91', '#263244', towardAisle);
+  const directions=panel(576,304,g=>{
+    g.fillStyle='#152338';g.fillRect(0,0,576,304);
+    g.fillStyle='#ffdd88';g.fillRect(0,0,576,9);
+    g.font='bold 110px Onest, Arial';g.fillText('03',24,182);
+    g.font='bold 31px Onest, Arial';g.fillStyle='#e9f1fc';
+    g.fillText('СТОЛОВАЯ',282,110);g.fillText('ЛИФТЫ',282,220);
+    g.fillStyle='#95a2ad';g.fillRect(194,45,2,214);g.fillRect(225,153,313,2);
+    g.lineWidth=7;g.lineCap='round';g.lineJoin='round';g.strokeStyle='#ffdd88';
+    g.stroke(new Path2D('M263 97H226L242 81M226 97L242 113M226 207H263L247 191M263 207L247 223'));
+  });
+  plane(3.815,1.62,1.58,1.35,.71,directions,towardAisle);
 
   // Rounded leather pads on tapered oak legs with an inset brass foot rail.
   const cushion=surface(128,128,g=>{
@@ -545,7 +589,7 @@ window.iskraCorridor = function (a) {
   // Bake the needle clusters and light spill together. Only the bulbs,
   // wire and glass ornaments need parallax when walking past the counter.
   function spruce(x,y,z,length,sags,depth) {
-    const rng=noise(552+sags), width=length>5?2048:1536;
+    const rng=noise(552+sags), width=length>5?(a.eco?1024:1792):(a.eco?896:1280);
     const h=t=>.5-.5*Math.cos(sags*tau*t);
     const drop=t=>depth*h(t)+.009*Math.sin(51*t);
     const bulbs=Math.floor(length*10);
@@ -625,6 +669,23 @@ window.iskraCorridor = function (a) {
       g.beginPath();g.arc(px,py,.65+rng()*1.93,0,tau);g.fill();
       if(i%12===0){g.fillRect(px-1,py-8,2,16);g.fillRect(px-6,py-1,12,2);}
     }
+    // A lit winter skyline framing the wordmark on the service doors.
+    for(const [x,y] of [[294,111],[1110,136],[1394,84]]){
+      const glow=g.createRadialGradient(x,y,2,x,y,96);
+      glow.addColorStop(0,'#ffdcae85');glow.addColorStop(1,'#f1a09000');
+      g.fillStyle=glow;g.fillRect(x-96,y-96,192,192);
+    }
+    for(let x=6;x<1510;x+=39){
+      if((x>446&&x<1038)||(x>1140&&x<1290)||(x>1340&&x<1450))continue;
+      const y=82+rng()*62;
+      g.fillStyle='#16235a';g.fillRect(x,y,38,193-y);
+      g.fillStyle='#b1e0ff';g.fillRect(x,y-2,38,3);
+      g.fillStyle='#4f7bc5';g.fillRect(x+30,y,8,185-y);
+      for(let u=x+5;u<x+29;u+=8)for(let v=y+6;v<175;v+=11){
+        g.fillStyle=rng()<.36?'#ffd17b':'#2b479e';
+        g.fillRect(u,v,4,7);
+      }
+    }
     for(let i=0;i<3;i++){
       g.fillStyle=['#658be7','#aac8fb','#fdf9e9'][i];
       g.beginPath();g.moveTo(0,224);
@@ -633,12 +694,13 @@ window.iskraCorridor = function (a) {
     }
     g.fillStyle='#fff9df';g.font='bold 72px Arial, sans-serif';g.textAlign='center';
     g.fillText('drinkit coffee',768,145,445);
-    for(const px of [130,1210,1420])whale(g,px,83+(px%3)*14,px===1210?84:57,'#fffbe9');
-    for(const px of [39,251,295,337,431,1105,1347,1508]){
+    for(const px of [105,1200,1370])whale(g,px,84,px===1200?84:57,'#fffbe9');
+    for(const px of [39,198,259,368,460,1075,1155,1313,1465,1508]){
       const scale=.5+rng()*.8;
       g.save();g.translate(px,182);g.scale(scale,scale);
       for(let i=0;i<4;i++){
         const r=14+7*i;
+        g.fillStyle=i%2?'#fdf9ed':'#c1e3ff';
         g.beginPath();g.moveTo(0,-95+i*20);g.lineTo(-r,-62+i*23);g.lineTo(r,-62+i*23);g.fill();
       }
       g.restore();

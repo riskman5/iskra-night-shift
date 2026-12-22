@@ -148,6 +148,20 @@
   #sreDuty[data-stage] .srePlot {margin:.66em 0 .3em}
   #sreDuty[data-stage] .sreCaption {margin-top:.5em}
 }
+/* Leave both replies on screen even when browser chrome reduces the height. */
+@media (max-height:550px) and (max-aspect-ratio:6/5) {
+  #sreDuty[data-stage] header {min-height:14dvh;padding-top:3px}
+  #sreDuty[data-stage] .srePortrait {height:32dvh}
+  #sreDuty[data-stage] .sreVeil {background:linear-gradient(0deg,#081123 68%,#081123eb 78%,#08112300 86%,#020b1a8c)}
+  #sreDuty[data-stage] .sreTalk {margin-top:0}
+}
+@media (max-height:550px) and (max-width:680px) {
+  #sreDuty[data-stage] .sreLayout {row-gap:.75dvh}
+  #sreDuty[data-stage] .sreSource {margin-bottom:.3em;padding-bottom:.23em}
+  #sreDuty[data-stage] .sreBlocks {gap:.35em}
+  #sreDuty[data-stage] .sreRow {font-size:14px}
+  #sreDuty[data-stage] p {font-size:16px;line-height:1.18;margin:.3em 0}
+}
 `;
 
   // One minute per sample. The threshold is a service objective, never a timer.

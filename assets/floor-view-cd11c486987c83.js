@@ -1,5 +1,8 @@
 window.iskraFloorView = function(canvas, kit, files, repaint) {
   const T=kit.T;
+  // Cabin and rooms share one drawing buffer, including after a rotation.
+  let eco=false;
+  try{eco=localStorage.getItem('iskra.visual.1')==='0'}catch{}
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   // The key light bakes one depth map per room. Staff and the removable
   // tray have separate contact shadows and never leave prints behind.
@@ -55,7 +58,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   };
   function fit(){
     const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;
-    const ratio=Math.min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h)));
+    const pixels=eco?(navigator.maxTouchPoints?650000:1380000):1760000;
+    const ratio=Math.min(eco?.88:1.7,devicePixelRatio,Math.sqrt(pixels/(w*h)),4096/Math.max(w,h));
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio);
     camera.aspect=w/h;
@@ -179,7 +183,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     key.shadow.camera.up.set(0,0,-1);
     key.castShadow=true;
     const depth=22;
-    const size=canvas.clientWidth<700?1024:2048;
+    const size=eco||canvas.clientWidth<700?1024:2048;
     key.shadow.mapSize.set(floor===3?size/2:size,size);
     Object.assign(key.shadow.camera,{left:-10,right:10,bottom:-depth,top:depth,near:.1,far:42});
     key.shadow.camera.updateProjectionMatrix();
@@ -311,12 +315,13 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         map=new T.CanvasTexture(source);map.colorSpace='srgb';map.anisotropy=4;
         prints.set(source,map);
       }
-      const m=new T.MeshBasicMaterial({map,transparent:true,side:2,alphaTest:.02});
+      // A flat print has no overlapping back face to sort in a separate pass.
+      const m=new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,alphaTest:.02,forceSinglePass:true});
       return shape('plane',()=>new T.PlaneGeometry(1,1),m,x,y,z,w,h,1,ry);
     }
     function surface(w,h){
       const c=document.createElement('canvas');
-      const scale=Math.min(1024/w,512/h,440);
+      const scale=eco?Math.min(672/w,336/h,310):Math.min(1024/w,512/h,440);
       c.width=Math.max(16,Math.round(w*scale));c.height=Math.max(16,Math.round(h*scale));
       return c.getContext('2d');
     }
@@ -376,6 +381,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       horizon.colorSpace='srgb';horizon.wrapS=1000;horizon.repeat.x=4;
       const curtain=new T.Mesh(new T.CylinderGeometry(52,52,68,72,1,true),
         new T.MeshBasicMaterial({map:horizon,fog:false,side:1}));
+      // The distant sky can skip pixels already covered by buildings and walls.
+      curtain.renderOrder=2;
       curtain.scale.x=-1;curtain.rotation.y=.62;scene.add(curtain);
 
     }
@@ -508,7 +515,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     if(!cabin)yield* buildRoom();
     function* buildRoom(){
       exterior();yield;
-      const a={T,scene,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint,shaft,compress};
+      const a={T,scene,eco,box,rounded,shadow,cyl,ball,sign,plane,sky,polish,repaint,shaft,compress};
       const crew=(role,x,z,yaw,floorY=floor===4?.0095:0)=>{
         if(role==='asya'||role==='vera')colleague={x,z,yaw};
         const animate=window.iskraCrew(a,role,x,z,yaw,floorY);
