@@ -196,13 +196,15 @@ window.iskraSports.open=function(opts){
       if(mode==='playing')game.cancel?.();
       resize();if(mode!=='playing')draw();
     });
+    let savedKicker;
     listen(canvas,'webglcontextlost',e=>{
       e.preventDefault();lost=true;freeze();start.disabled=true;
+      savedKicker=Array.from($('#sportKicker').childNodes);
       $('#sportKicker').textContent='Восстанавливаем 3D…';
     });
     listen(canvas,'webglcontextrestored',()=>{
       lost=false;start.disabled=false;resize();draw();
-      $('#sportKicker').textContent=def.place;start.focus();
+      $('#sportKicker').replaceChildren(...savedKicker);start.focus();
     });
     function key(e){
       e.stopPropagation();
@@ -219,7 +221,12 @@ window.iskraSports.open=function(opts){
         if(e.repeat)e.preventDefault();
         return;
       }
-      if(e.target.matches('#sportPause,#sportX')&&['Space','Enter'].includes(code))return;
+      // Volleyball's buttons already handle native keyboard clicks, including aim.
+      if(['Space','Enter'].includes(code)&&(e.target.matches('#sportPause,#sportX')||
+          id==='volleyball'&&e.target.matches('#sportPlay button'))){
+        if(e.repeat)e.preventDefault();
+        return;
+      }
       e.preventDefault();if(!e.repeat)game.key?.(code,down);
     }
     listen(dialog,'keydown',key);listen(dialog,'keyup',key);
