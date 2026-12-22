@@ -20,7 +20,7 @@ window.iskraPool=(()=>{
 #pool canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #pool canvas:active{cursor:grabbing}
 #pool nav{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 1px 5px #071125,0 1px 12px #041430;
- background:linear-gradient(#0712269c,transparent 17%,transparent 80%,#091835ad)}
+ background:linear-gradient(#071226de,#07122695 calc(var(--y) + 30px),transparent calc(var(--y) + 80px),transparent 80%,#091835ad)}
 #pool button{font:inherit;text-shadow:inherit;pointer-events:auto;color:white;cursor:pointer;min-width:44px;min-height:44px;
  display:inline-grid;place-items:center;position:absolute;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 #pool button:focus-visible{outline:2px solid #ffda4a;outline-offset:3px}
@@ -250,6 +250,7 @@ window.iskraPool=(()=>{
         bar(steel,x+.42,1.08,16.4*s,.045,.36,.09);
       }
     }
+    const lifeRing=new T.TorusGeometry(.33,.077,8,10,PI/4);
     // Pool rails, loungers with rolled towels, and floating lane lines.
     for(const s of [-1,1]){
       for(const z of [-8.7,8.7]){
@@ -282,7 +283,8 @@ window.iskraPool=(()=>{
         bar(steel,9.4*s,1.57,z,.18,.044,.055);
         for(let i=0;i<8;i++){
           const t=i*PI/4;
-          piece(new T.TorusGeometry(.33,.077,8,10,PI/4),i%2?white:red,9.33*s,1.29,z,t,PI/2,0);
+          tmp.rotation.set(t,PI/2,0);
+          stamp(lifeRing,i%2?white:red,9.33*s,1.29,z,1,1,1);
         }
       }
       rod(white,[4.17*s,0,-12.49],[4.17*s,0,12.49],.018);
@@ -291,17 +293,42 @@ window.iskraPool=(()=>{
         rod(m,[4.17*s,.018,i*.2-.086],[4.17*s,.018,i*.2+.086],.059);
       }
     }
+    // Replace the plain top with a ribbed take-off pad, heel wedge and
+    // a stainless backstroke grip. The same pad repeats on all five blocks.
+    const grip=new T.MeshBasicMaterial({map:map(128,128,(c,w,h)=>{
+      c.fillStyle='#153978';c.fillRect(0,0,w,h);
+      for(let i=1;i<h;i+=6){
+        c.fillStyle='#285599';c.fillRect(3,i,w-6,2);
+        c.fillStyle='#081f45';c.fillRect(3,i+2,w-6,1);
+      }
+      c.fillStyle='#90d9ee';
+      for(const x of [2,w-7])c.fillRect(x,0,5,h);
+      c.fillStyle='#ffcc3c';c.fillRect(0,2,w,5);
+    })});
+    const signs=[],numbers=map(480,96,c=>{
+      c.fillStyle='#0c2960';c.fillRect(0,0,480,96);c.fillStyle='white';c.font='bold 78px Arial';
+      c.textAlign='center';
+      for(let i=0;i<5;i++)c.fillText(i+1,(i+.5)*96,75);
+    });
     for(let i=-2;i<=2;i++){
       const x=i*2.5;
       bar(steel,x,.32,-12.95,.32,.44,.41);
       bar(white,x,.593,-12.93,.71,.18,.7);
-      bar(navy,x,.697,-12.93,.69,.042,.65);
-      const number=map(96,96,(c,w,h)=>{
-        c.fillStyle='#0c2960';c.fillRect(0,0,w,h);c.fillStyle='white';c.font='bold 78px Arial';
-        c.textAlign='center';c.fillText(i+3,w*.5,75);
-      });
-      piece(new T.PlaneGeometry(.31,.31),new T.MeshBasicMaterial({map:number}),x,.32,-12.734);
+      bar(grip,x,.697,-12.93,.69,.042,.65);
+      bar(navy,x,.768,-13.152,.5,.05,.21,.52);
+      bar(white,x,.815,-13.24,.5,.028,.031);
+      for(const side of [-.26,.26]){
+        rod(steel,[x+side,.552,-12.70],[x+side,.485,-12.56],.019);
+      }
+      rod(steel,[x-.28,.485,-12.56],[x+.28,.485,-12.56],.019);
+      for(const side of [-1,1]){
+        const plate=new T.PlaneGeometry(.31,.31);
+        const uv=plate.attributes.uv;
+        for(let j=0;j<uv.count;j++)uv.setX(j,(i+2+uv.getX(j))/5);
+        signs.push(plate.rotateY(side>0?0:PI).translate(x,.32,-12.95+side*.216));
+      }
     }
+    piece(T.mergeGeometries(signs),new T.MeshBasicMaterial({map:numbers}),0,0,0);
     bake();
     // A tileable light field. Project parallel rays through a rippled
     // surface into a density map. Red/green hold the slopes, blue the caustic.
@@ -414,7 +441,8 @@ window.iskraPool=(()=>{
           vec2 tangent=vec2(view.z,-view.x);
           vec2 err=vec2(dot(tangent,slope),dot(view.xz,slope)*1.6);
           vec2 refUV=clamp(uv+err*.064*smoothstep(.0,.19,rim),.002,.998);
-          vec3 reflected=texture2D(mirror,refUV).rgb;
+          // Mirroring the up vector reverses the camera's horizontal axis.
+          vec3 reflected=texture2D(mirror,vec2(1.-refUV.x,refUV.y)).rgb;
           float grazing=1.-max(0.,dot(normal,view));
           float fresnel=.073+.85*pow(grazing,3.4);
           vec3 color=mix(refraction,reflected,fresnel);
@@ -431,7 +459,38 @@ window.iskraPool=(()=>{
     // Mirror the eye and target around y=0. The near clip plane is the
     // surface itself, excluding everything submerged from the reflection.
     const focus=new T.Vector3(),prevEye=new T.Vector3(),prevFocus=new T.Vector3();
-    const fur=hero.userData.beard?.material;
+    // A moving ripple only resolves the silhouette and the scarf. Follow
+    // the actual joints with one low-poly draw, without reskinning the goat.
+    const rig=hero.userData,fur=rig.beard?.material;
+    const reflectedParts=[];
+    function lobe(joint,color,x,y,z,w,h,d,rx=0,rz=0){
+      tmp.position.set(x,y,z);tmp.rotation.set(rx,0,rz);tmp.scale.set(w,h,d);
+      tmp.updateMatrix();
+      reflectedParts.push({joint,color,local:tmp.matrix.clone()});
+    }
+    const wool=0xe5d2b7;
+    lobe(rig.torso,wool,0,.02,0,.37,.39,.81);
+    lobe(rig.torso,wool,0,.24,.49,.268,.46,.28,.37);
+    lobe(rig.head,wool,0,0,.04,.295,.309,.38);
+    lobe(rig.head,wool,0,-.14,.36,.199,.16,.214);
+    for(const s of [-1,1]){
+      lobe(rig.head,0x49372b,s*.198,.42,-.12,.069,.33,.077,-.44,-s*.27);
+      lobe(rig.head,wool,s*.35,.06,-.06,.207,.077,.109,0,s*.36);
+    }
+    for(const leg of rig.legs)lobe(leg.joints[0],wool,0,-.45,0,.101,.58,.112);
+    lobe(rig.torso,rig.cloth.color,0,.317,.51,.352,.175,.352,.33);
+    const echo=new T.InstancedMesh(new T.SphereGeometry(1,8,6),basic(0xffffff),reflectedParts.length);
+    echo.visible=false;echo.frustumCulled=false;scene.add(echo);
+    function silhouette(){
+      hero.updateMatrixWorld();
+      for(let i=0;i<reflectedParts.length;i++){
+        const {joint,color,local}=reflectedParts[i];
+        echo.setMatrixAt(i,tmp.matrix.multiplyMatrices(joint.matrixWorld,local));
+        if(typeof color!=='number')echo.setColorAt(i,color);
+      }
+      echo.instanceMatrix.needsUpdate=echo.instanceColor.needsUpdate=true;
+    }
+    reflectedParts.forEach(({color},i)=>echo.setColorAt(i,new T.Color(color)));
     const outside=(pos,cam,edge)=>abs(pos)>edge+1&&Math.sign(pos)*cam>edge+1;
     let reflectedAt=-1;
     function reflect(){
@@ -447,17 +506,14 @@ window.iskraPool=(()=>{
       p[2]=m[1]*s;p[6]=m[5]*s;p[10]=m[9]*s+1;p[14]=m[13]*s;
       // With the camera and the whole goat beyond the same edge, rays to
       // her reflection cross dry decking. Keep a metre for the horns and ripples.
-      hero.visible=!(outside(player.x,eye.x,6.25)||outside(player.z,eye.z,12.5));
-      // The solid coat is enough below the ripple filter. Restore the shared
-      // strand material even if the renderer loses its context mid-pass.
-      const strands=fur?.visible;
-      if(fur)fur.visible=false;
-      water.visible=false;
+      echo.visible=!(outside(player.x,eye.x,6.25)||outside(player.z,eye.z,12.5));
+      if(echo.visible)silhouette();
+      hero.visible=water.visible=false;
       try{
         renderer.setRenderTarget(reflection);renderer.render(scene,mirror);
       }finally{
+        echo.visible=false;
         water.visible=hero.visible=true;
-        if(fur)fur.visible=strands;
         renderer.setRenderTarget(null);
       }
     }
@@ -471,14 +527,41 @@ window.iskraPool=(()=>{
     const feet=hero.userData.legs.map(()=>{const foot=shadow.clone();scene.add(foot);return foot});
     const gateShape=new T.TorusGeometry(1.12,.071,12,56,PI);
     const gateInner=new T.TorusGeometry(1.035,.014,7,48,PI);
-    const standby=ceramic(0x74b7e6),live=basic(0xffcd28),lit=basic(0xffffeb);
+    // Wrap around the tube. The reflective bands stay attached while
+    // the gate bobs and show up in the planar reflection as well.
+    function tube(active){
+      const tex=map(256,32,(c,w,h)=>{
+        c.fillStyle=active?'#ffca18':'#4899ca';c.fillRect(0,0,w,h);
+        for(let x of [0,28,77,174,223,251]){
+          c.fillStyle='#153550';c.fillRect(x-1,0,7,h);
+          c.fillStyle=active?'#fff8d8':'#a8e2ff';c.fillRect(x,0,5,h);
+        }
+        const sheen=c.createLinearGradient(0,0,0,h);
+        for(const [v,col] of [[0,'#fff6b887'],[.1,'#ffffff06'],[.18,'#ffffff80'],[.25,'#ffffff08'],[.44,'#52140066'],[.5,'#131f4399'],[.66,'#79360032'],[.79,'#ffffff12'],[.84,'#ffffff92'],[.93,'#ffffff06'],[1,'#fff6b887']])sheen.addColorStop(v,col);
+        c.fillStyle=sheen;c.fillRect(0,0,w,h);
+      });
+      return new T.MeshBasicMaterial({map:tex});
+    }
+    const standby=tube(false),live=tube(true),lit=basic(0xffffeb);
+    // Both floats share the gate's motion. Batch their mounts in the same draw.
+    const floats=[];
+    for(const sign of [-1,1]){
+      const x=sign*1.12;
+      const buoy=new T.SphereGeometry(.157,12,8).scale(1,.74,1).translate(x,0,0);
+      const foot=new T.CylinderGeometry(.112,.136,.068,12).translate(x,.11,0);
+      for(const g of [buoy,foot]){
+        const rgb=g===buoy?white.color:navy.color;
+        const data=new Float32Array(3*g.attributes.position.count);
+        for(let k=0;k<data.length;k+=3)rgb.toArray(data,k);
+        g.setAttribute('color',new T.Float32BufferAttribute(data,3));
+        floats.push(g);
+      }
+    }
+    const base=T.mergeGeometries(floats),glaze=new T.MeshStandardMaterial({vertexColors:true});
     const gates=[[0,8],[-1.95,2],[1.95,-4],[0,-10]].map(([x,z])=>{
       const root=piece(gateShape,standby,x,.035,z);
       const inner=new T.Mesh(gateInner,lit);root.add(inner);
-      for(const sign of [-1,1]){
-        const float=new T.Mesh(new T.SphereGeometry(.144,14,9),white);
-        float.position.x=sign*1.12;float.scale.y=.74;root.add(float);
-      }
+      root.add(new T.Mesh(base,glaze));
       return {x,z,root,inner};
     });
     const bubbleMat=basic(0xd0faff);
@@ -521,9 +604,9 @@ window.iskraPool=(()=>{
       const ratio=min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h)));
       if(w===width&&h===height&&ratio===renderer.getPixelRatio())return;
       width=w;height=h;reflectedAt=-1;
-      if(ratio!==renderer.getPixelRatio())renderer.setPixelRatio(ratio);
-      renderer.setSize(w,h,false);camera.aspect=w/h;
-      const k=min(1,Math.sqrt(329000/(w*h)));
+      renderer.setDrawingBufferSize(w,h,ratio);camera.aspect=w/h;
+      // Waves already blur fine highlights. Spend pixels on the main view.
+      const k=min(.8,Math.sqrt(212000/(w*h)));
       reflection.setSize(Math.round(w*k),Math.round(h*k));
       if(!result.hidden)draw();
     }
@@ -537,7 +620,7 @@ window.iskraPool=(()=>{
       ended=true;leave=null;events.abort();watch.disconnect();cancelAnimationFrame(raf);
       hero.removeFromParent();hero.position.copy(original.position);hero.rotation.copy(original.rotation);
       hero.visible=original.visible;hero.scale.copy(original.scale);parent?.add(hero);
-      const clean=new Set([ripples,reflection,live,standby,lit]);
+      const clean=new Set([ripples,reflection,live,live.map,standby,standby.map,lit]);
       scene.traverse(o=>{
         if(o.isInstancedMesh)clean.add(o);
         if(o.geometry)clean.add(o.geometry);
@@ -713,28 +796,6 @@ window.iskraPool=(()=>{
       swim+=(submerge-swim)*(1-exp(-15*dt));
       const t=reduce?time*.46:time;
       clock.value=t;
-      const bob=sin(t*3.18)*.019;
-      hero.rotation.set(0,PI-heading,0);
-      hero.position.set(player.x,.107-swim*(.704-bob),player.z);
-      shadow.visible=depth<-.04;shadow.position.set(player.x,.109,player.z);shadow.rotation.z=heading;
-      kit.poseWalker(hero,t,stride*(1-.59*swim),skin);
-      const rig=hero.userData;
-      rig.torso.rotation.x-=.113*swim;
-      rig.torso.rotation.z+=sin(t*5.2)*.037*swim;
-      rig.head.rotation.x+=.053*swim;
-      for(let i=0;i<4;i++){
-        const joints=rig.legs[i].joints,a=t*(3.74+stride*4)+(i%2?PI:0)+(i<2?0:PI*.5);
-        joints[0].rotation.x+=swim*(.64*cos(a)+.21);
-        joints[1].rotation.x+=swim*(-.46*sin(a)+(i<2?.37:-.35));
-        const foot=feet[i];
-        foot.visible=shadow.visible;
-        if(foot.visible){
-          joints[3].localToWorld(foot.position.set(0,-.172,.052));
-          const size=max(.21,1.08-max(0,foot.position.y-.1)*4);
-          foot.scale.set(.23*size,.19*size,1);foot.position.y=.107;
-        }
-      }
-      swimmer.set(player.x,player.z,swim);
       trail+=reduce?.46*dt:dt;
       if(inside&&trail>(stride>.18?.165:.57)){
         trail=0;wake[ripple++%wake.length].set(player.x,player.z,t);
@@ -751,6 +812,31 @@ window.iskraPool=(()=>{
         current++;target=null;effect('arrival');spray(gate.x,gate.z,23,1.74);
         phase(current===gates.length?'win':'race');
       }
+      return depth;
+    }
+    function pose(depth){
+      const t=clock.value;
+      const bob=sin(t*3.18)*.019;
+      hero.rotation.set(0,PI-heading,0);
+      hero.position.set(player.x,.107-swim*(.704-bob),player.z);
+      shadow.visible=depth<-.04;shadow.position.set(player.x,.109,player.z);shadow.rotation.z=heading;
+      kit.poseWalker(hero,t,stride*(1-.59*swim),skin);
+      rig.torso.rotation.x-=.113*swim;
+      rig.torso.rotation.z+=sin(t*5.2)*.037*swim;
+      rig.head.rotation.x+=.053*swim;
+      for(let i=0;i<4;i++){
+        const joints=rig.legs[i].joints,a=t*(3.74+stride*4)+(i%2?PI:0)+(i<2?0:PI*.5);
+        joints[0].rotation.x+=swim*(.64*cos(a)+.21);
+        joints[1].rotation.x+=swim*(-.46*sin(a)+(i<2?.37:-.35));
+        const foot=feet[i];
+        foot.visible=shadow.visible;
+        if(foot.visible){
+          joints[3].localToWorld(foot.position.set(0,-.172,.052));
+          const size=max(.21,1.08-max(0,foot.position.y-.1)*4);
+          foot.scale.set(.23*size,.19*size,1);foot.position.y=.107;
+        }
+      }
+      swimmer.set(player.x,player.z,swim);
       gates.forEach(({root},i)=>{root.position.y=.035+.02*sin(t*2.35+i)});
     }
     const mark=new T.Vector3();
@@ -784,13 +870,26 @@ window.iskraPool=(()=>{
       act.hidden=!touch&&!pin.hidden;
     }
     function draw(){
-      view();reflect();renderer.render(scene,camera);
+      view();reflect();
+      // Wet fur lies flat. Only skip the individual fibres once immersed.
+      const strands=fur?.visible;
+      if(fur&&swim>.88)fur.visible=false;
+      try{renderer.render(scene,camera)}
+      finally{if(fur)fur.visible=strands}
     }
     function loop(now){
       if(ended)return;
-      const dt=last?clamp((now-last)/1000,0,.066):0;last=now;
+      // Keep motion and the 22-second clock in sync on slower devices.
+      // Cap stalls and subdivide travel so a ring cannot be skipped.
+      const elapsed=last?clamp((now-last)/1000,0,.25):0;last=now;
       if(!document.hidden){
-        time+=dt;traffic?.(time);step(dt);draw();
+        const steps=max(1,Math.ceil(elapsed/.066)),dt=elapsed/steps;
+        let depth;
+        for(let i=0;i<steps;i++){
+          time+=dt;depth=step(dt);
+          if(!result.hidden)break;
+        }
+        traffic?.(time);pose(depth);draw();
       }
       if(result.hidden)raf=requestAnimationFrame(loop);
     }

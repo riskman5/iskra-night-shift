@@ -1167,10 +1167,11 @@ function open(opts={}){
     }else if(ready)still(here);
     refresh();
   }
+  let lastChoiceKey;
   function down(e){
     if(nested||panel||e.ctrlKey||e.altKey||e.metaKey||e.code==='Tab')return;
     if(!e.repeat&&opts.sound!==false)window.iskraBridge.unlock();
-    const code=e.code;
+    const code=e.code==='NumpadEnter'?'Enter':e.code;
     if(ride){
       if((code==='Enter'||code==='Space')&&cabin.contains(e.target)&&e.target.closest('button'))return;
       if(['KeyP','Escape','Enter','Space','KeyE'].includes(code)){
@@ -1193,7 +1194,16 @@ function open(opts={}){
       Number(code.match(/^(?:Digit|Numpad)([1-9])$/)?.[1]);
     if(!input.has(code)&&!digit&&!['Escape','Enter','Space','KeyE','KeyJ','KeyL'].includes(code))return;
     e.stopImmediatePropagation();
-    if((code==='Enter'||code==='Space')&&e.target.closest('button')&&!e.repeat)return;
+    // The first drink and its payment can have the same shortcut and focus.
+    // Match the double-tap guard for keyboard users, including the number pad.
+    if(!e.repeat&&(digit||code==='Enter'||code==='Space')){
+      const target=digit?choices[digit-1]:e.target.closest('button');
+      if(target?.hasAttribute('data-payment')&&lastChoiceKey?.code===code&&e.timeStamp-lastChoiceKey.time<190){
+        e.preventDefault();return;
+      }
+      lastChoiceKey={code,time:e.timeStamp};
+      if(!digit&&target)return;
+    }
     e.preventDefault();
     if(e.repeat)return;
     if(code==='Escape'){cancel();return}
