@@ -10,12 +10,33 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   // Leave the room intact until a different floor is actually requested.
   const logo=new Image();
   logo.src=files.logo;
-  const hero=kit.walker();
+  // The walker's "removed" event frees its GPU buffers. Transfer its
+  // parent within this renderer and detach the rig only at the end.
+  const hero=kit.walker(),passenger=new T.Group();
+  passenger.add(hero);
+  // The three neighbouring floors use the same streets, window atlas
+  // and traffic loop. Only the height of the observer changes.
+  const skyline=new T.Group(),traffic=window.iskraDistrict(T,skyline,5);
+  function level(n){return 3.2*(5-Math.max(1,Math.min(8,n)))}
+  const inlay=window.iskraCabin?.finish(T);
   const room=layer(),lift=layer();
   let active=room;
+  function disposeTree(root){
+    const resources=new Set();
+    root.traverse(o=>{
+      if(o.isLight)o.shadow?.dispose();
+      if(o.isInstancedMesh)o.dispose();
+      if(o.geometry)resources.add(o.geometry);
+      for(const m of [o.material].flat())if(m&&m!==inlay){
+        resources.add(m);
+        if(m.map)resources.add(m.map);
+      }
+    });
+    resources.forEach(o=>o.dispose());
+  }
   function layer(){
   const camera=new T.PerspectiveCamera(64,1,.035,180);
-  let dispenser,doorPose,district,horns,booth;
+  let dispenser,doorPose,horns,booth;
   let board, meal, kiosks, cabin, cup, marquee;
   let scene, callbacks=[], disposed=false, version=0, colleague=null;
   let current=null,building=null,promise=null,needShadow=true;
@@ -142,21 +163,11 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
   }
   function release(){
     version++;
-    dispenser?.dispose();dispenser=doorPose=district=horns=booth=marquee=null;
+    dispenser?.dispose();dispenser=doorPose=horns=booth=marquee=null;
     if(!scene)return;
     // Rig materials are shared with the main campaign renderer.
-    scene.remove(hero);
-    const resources=new Set();
-    scene.traverse(o=>{
-      if(o.isLight)o.shadow?.dispose();
-      if(o.isInstancedMesh)o.dispose();
-      if(o.geometry)resources.add(o.geometry);
-      for(const m of [o.material].flat())if(m){
-        resources.add(m);
-        if(m.map)resources.add(m.map);
-      }
-    });
-    resources.forEach(o=>o.dispose());
+    scene.remove(passenger,skyline);
+    disposeTree(scene);
     scene=null;callbacks=[];colleague=null;
   }
   function illuminate(floor){
@@ -240,7 +251,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     scene=new T.Scene();
     if(floor==='cabin'){
       scene.name='Лифт';
-      cabin=window.iskraCabin(T,scene);
+      cabin=window.iskraCabin(T,scene,false,inlay);
     }else{
       cabin=null;
       illuminate(floor);
@@ -354,8 +365,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     // streets are real foreground geometry, shared by every bay of this room.
     let horizon;
     function exterior(){
-      district=window.iskraDistrict(T,scene,floor);
-      if(typeof district==="function")callbacks.push(district);
+      if(traffic)callbacks.push(traffic);
       // Only the vertical gradient is sampled here. Buildings use geometry.
       const c=document.createElement('canvas');c.width=4;c.height=1024;
       const g=c.getContext('2d');
@@ -441,6 +451,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const [w,h,z]=floor===3?[.914,2.426,19.795]:floor===4?[1.23,2.61,8.7]:[.972,2.53,8.45];
       const leaves=[], warm=new T.MeshBasicMaterial({color:0xffe6ae});
       const steel=new T.MeshStandardMaterial({color:0xb8bbca,roughness:.34,metalness:.18});
+      // Slide into the jamb by clipping the outer UVs along with the
+      // visible width. Scaling the artwork itself makes it fold like paper.
+      const face=new T.PlaneGeometry(1,1);
       const back=z+2.6;
       box(0,h/2,back,w*2.35,h,.12,0x443329);
       box(0,.01,z+1.3,2.3*w,.034,2.72,0x464451);
@@ -455,14 +468,19 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
         const leaf=new T.Group();
         scene.add(leaf);leaves.push(leaf);
         leaf.position.set(side*w*.5,0,z);
-        const pane=box(0,h/2,0,w*.996,h,.061,steel);
-        const edge=box(-side*(w*.5-.026),h/2,-.038,.017,h,.012,0x433f4b);
-        leaf.add(pane,edge);
-        for(const y of [.29,h-.31])leaf.add(box(0,y,-.033,w*.985,.008,.004,0x77757b));
+        const pane=new T.Mesh(face,inlay||steel);
+        pane.position.set(0,h/2,-.031);pane.rotation.y=Math.PI;
+        pane.scale.set(-side*w,h,1);leaf.add(pane);
       }
       const indicator=box(0,h-.02,z-.044,1.87*w,.035,.038,warm);
       doorPose=fraction=>{
-        leaves.forEach((leaf,j)=>{leaf.scale.x=1-.998*fraction;leaf.position.x=(j?1:-1)*w*(.5+.5*fraction)});
+        const width=1-fraction,uv=face.attributes.uv;
+        uv.setX(1,width);uv.setX(3,width);uv.needsUpdate=true;
+        leaves.forEach((leaf,j)=>{
+          leaf.visible=width>0;
+          leaf.scale.x=width;
+          leaf.position.x=(j?1:-1)*w*(.5+.5*fraction);
+        });
         indicator.visible=fraction>0;
       };
       doorPose(0);
@@ -575,7 +593,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       for(const _ of building){} // early skip or synchronous fallback
       building=null;
     }
-    scene.add(hero);
+    scene.add(passenger,skyline);
+    if(!cabin)skyline.position.y=level(floor);
     doorPose?.(0);
     renderer.shadowMap.needsUpdate=!cabin&&needShadow;
     needShadow=false;
@@ -610,7 +629,7 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       console.warn('Подготовка этажа будет повторена при входе',error);
     });
   }
-  function ride(actor,t,number,direction,open,progress,to){
+  function ride(actor,t,number,direction,open,progress,to,from=number){
     // Wide, steady three-quarter view. Follow at shoulder height on tall
     // screens so even at the handrails both horns stay inside the frame.
     const portrait=Math.min(1,Math.max(0,(1.08-camera.aspect)/.58));
@@ -622,6 +641,8 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     camera.position.set(x,1.58,distance+actor.z*.69);
     camera.lookAt(x,1.09,-.6+actor.z*.69);
     placeActor(actor,t);
+    skyline.position.y=level(from)+(level(to)-level(from))*progress;
+    traffic?.(t);
     cabin(number,direction,open,progress,to);
     renderer.render(scene,camera);
   }
@@ -677,6 +698,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
     vend:room.vend,refreshCabinet:room.refreshCabinet,payments:room.payments,serve:room.serve,design:room.design,
     dispose(lost=false){
       lift.dispose();room.dispose();
+      passenger.remove(hero);
+      disposeTree(skyline);
+      if(inlay){inlay.map.dispose();inlay.dispose()}
       renderer.dispose();
       if(!lost)renderer.forceContextLoss();
     }

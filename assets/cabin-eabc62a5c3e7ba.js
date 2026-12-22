@@ -1,8 +1,8 @@
-/* Panorama lift. All material maps belong to this scene and use the same
-   disposal path as the floor interiors. Dimensions in metres. */
-window.iskraCabin=function(T,scene,parking){
+/* Panorama lift. The landing and cabin can share one door material. */
+window.iskraCabin=function(T,scene,parking,doorSurface){
   'use strict';
   const pi=Math.PI;
+  doorSurface??=window.iskraCabin.finish(T);
   let seed=7625;
   const rand=()=>((seed=seed*16807%2147483647)/2147483647);
   const glow=color=>new T.MeshBasicMaterial({color});
@@ -90,10 +90,7 @@ window.iskraCabin=function(T,scene,parking){
   }
   box(channel,0,2.844,.65,1.203,.107,4.66);
   for(let i=-6;i<=6;i++)box(steel,.088*i,2.789,.65,.031,.023,4.66);
-  const skyline=new T.Group();
-  scene.add(skyline);
   scene.background=new T.Color(parking?0x0d1523:0x263957);
-  const traffic=parking?null:window.iskraDistrict(T,skyline,5);
   for(const s of [-1,1]){
     const facing=-s*pi/2;
     if(parking){
@@ -124,14 +121,6 @@ window.iskraCabin=function(T,scene,parking){
     rod(lamp,s*1.758,.965,.389,.004,3.588);
   }
 
-  const doorSurface=paint(360,768,(g,w,h)=>{
-    gradient(g,w,h,[[0,'#2e2e33'],[.045,'#4e4b50'],[.16,'#6d6465'],[.52,'#534f53'],
-      [.84,'#837572'],[.95,'#b19173'],[1,'#473c37']]);
-    spot(g,248,81,143,356,'#ffd19149');
-    grain(g,w,h);
-    g.fillStyle='#ffecc7a3';g.fillRect(w-6,0,2,h);
-    g.fillStyle='#1b1b20';g.fillRect(0,0,4,h);
-  });
   const panels=paint(256,768,(g,w,h)=>{
     gradient(g,w,h,[[0,'#171922'],[.42,'#37343a'],[.83,'#27272e'],[1,'#14151e']]);
     grain(g,w,h);
@@ -284,7 +273,6 @@ window.iskraCabin=function(T,scene,parking){
   rim.position.set(-2.2,1.5,-1.5);scene.add(rim);
   const doorway=new T.PointLight(0xffd69f,0,4.35);
   doorway.position.set(0,1.85,-1.82);scene.add(doorway);
-  let travel=0;
   return function pose(number,direction,open,progress,destination){
     const id=number+':'+direction;
     if(id!==previous){show(number,direction);previous=id}
@@ -302,8 +290,80 @@ window.iskraCabin=function(T,scene,parking){
       destinationName.map.needsUpdate=true;
       landingFloor=number;
     }
-    if(direction)travel=direction;
-    skyline.position.y=-travel*progress*6.4;
-    traffic?.(performance.now()*.001);
   };
+};
+// One half of the brass city inlay. Mirror it at the seam of the doors.
+// The same finish is visible on approach and inside the cabin.
+window.iskraCabin.finish=function(T){
+  const sheet=document.createElement('canvas'),w=sheet.width=304,h=sheet.height=768;
+  const g=sheet.getContext('2d');
+  let seed=416;
+  const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  function bands(vertical,stops){
+    const fade=g.createLinearGradient(0,0,vertical?0:w,vertical?h:0);
+    for(const [t,tint] of stops)fade.addColorStop(t,tint);
+    return fade;
+  }
+  const steel=bands(false,[[0,'#242635'],[.09,'#464551'],[.39,'#706661'],[.61,'#43414a'],
+    [.78,'#3a3843'],[.91,'#8b7566'],[.965,'#bb956e'],[1,'#4c433f']]);
+  const gold=bands(false,[[0,'#c39459'],[.2,'#f8d799'],[.47,'#ffedba'],[.72,'#d1a16b'],[1,'#ffebc3']]);
+  g.fillStyle=steel;g.fillRect(0,0,w,h);
+  for(let i=0;i<5600;i++){
+    g.fillStyle=i%2?'#fff5d914':'#13162622';
+    g.fillRect(random()*w-90,random()*h,20+random()*171,.7);
+  }
+  g.fillStyle=bands(true,[[0,'#ffde9dba'],[.16,'#ffe3bb22'],[.52,'#14213640'],
+    [.65,'#0e182967'],[.94,'#15162fc4'],[1,'#0c0d18']]);
+  g.fillRect(0,0,w,h);
+  function gleam(x,y,r){
+    g.fillStyle=gold;g.beginPath();
+    for(let j=0;j<8;j++){
+      const a=j*Math.PI/4,b=j%2?r*.26:r;
+      g.lineTo(x+.71*b*Math.cos(a),y+b*Math.sin(a));
+    }
+    g.fill();
+  }
+  // Two nested arches, then a winter skyline reflected in the river.
+  g.strokeStyle=gold;
+  for(const radius of [236,245]){
+    g.lineWidth=radius===236?3:1.4;
+    g.beginPath();g.arc(0,365,radius,-Math.PI/2,0);
+    g.lineTo(radius,440);g.stroke();
+  }
+  for(const [x,y,r] of [[0,209,57],[84,191,12],[145,232,23],[51,265,10],[199,312,11],[0,101,16]])
+    gleam(x,y,r);
+  for(let i=0;i<58;i++){
+    const x=216*random(),y=365-Math.sqrt(216**2-x*x)*random();
+    g.fillStyle=i%3?'#ffefc488':'#ffe9b2';g.fillRect(x,y,2,2);
+  }
+  g.lineWidth=2.5;
+  function tower(x,b,top,slope=0){
+    const right=x+b;
+    g.fillStyle=steel;g.beginPath();
+    g.moveTo(x,439);g.lineTo(x,top);g.lineTo(right,top+slope);g.lineTo(right,439);
+    g.fill();g.fillStyle='#12192598';g.fill();g.stroke();
+    for(let i=x+7;i<right-3;i+=8){
+      const y=top+8+(i-x)/b*slope;
+      g.fillStyle=gold;
+      for(let j=y;j<431;j+=11)if(random()>.34)g.fillRect(i,j,3.1,5.4);
+    }
+  }
+  tower(18,29,337,-17);tower(59,44,280,25);tower(111,23,335);
+  tower(138,53,352,-41);tower(203,23,374);
+  tower(-12,39,392);tower(37,35,373);tower(92,26,358,7);
+  tower(126,40,395);tower(177,41,378,10);
+  g.fillStyle=gold;g.fillRect(0,439,244,4);g.fillRect(0,451,244,1.7);
+  for(let i=0;i<152;i++){
+    const t=random();
+    g.globalAlpha=(1-t)*.62;
+    g.fillRect(random()*212,457+t*80,random()*26+3,1.8);
+  }
+  g.globalAlpha=1;
+  for(const x of [12,274,281])g.fillRect(x,0,x===274?3:1.4,h);
+  g.fillRect(0,699,274,2.6);g.fillRect(0,707,274,1.2);
+  g.fillStyle='#12101a';g.fillRect(0,0,5,h);
+  g.fillStyle='#ffe0a8a8';g.fillRect(5,0,2,h);
+  const map=new T.CanvasTexture(sheet);
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  return new T.MeshBasicMaterial({map});
 };

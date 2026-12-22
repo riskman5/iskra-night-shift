@@ -335,6 +335,7 @@ window.iskraKadr=(()=>{
     }
     panel.oncancel=e=>{e.preventDefault();exit()};
     if(capture)camera();else feed();
+    return exit;
   }
   return {open,get active(){return live}};
 })();

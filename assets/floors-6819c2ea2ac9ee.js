@@ -385,6 +385,7 @@ function open(opts={}){
     dirty=true;if(ready)update(true);
   }
   function cancel(){
+    if(pending)return cancelDestination();
     if(view?.horns?.phase)return leaveHorns();
     if(liftPhase){resume();waitOutside();update(true);return}
     if(ready&&choices.length)resume();else close()
@@ -494,12 +495,17 @@ function open(opts={}){
       to(floor===5?'Игра · Платёж на ходу':'Игра · Разбор по долям','bonusGame'),
       to('Автомат с едой','vendo')];
   }
+  let interruptWing=null;
   async function visitWing(k){
     stop();nested=true;
     const finish=()=>{
+      interruptWing=null;
       if(closed)return;
       nested=false;last=performance.now();view?.fit();resume();act.focus({preventScroll:true});
     };
+    // Vending and the camera need the floor renderer. Other nested
+    // games have their own input and can continue in the stills viewer.
+    if(k==='vendo'||k==='photoWing')interruptWing=finish;
     try{
       if(k==='vendo')view.vend({reduce:reduced,sound:opts.sound,done:id=>{
         if(id){speedUntil=performance.now()+60000;window.iskraLife?.snack();window.iskraMilestone?.('vendo')}
@@ -507,7 +513,8 @@ function open(opts={}){
       }});
       else if(k==='photoWing'){
         await load(files.kadr);
-        if(!closed&&view)window.iskraKadr.open({
+        if(closed||!view)return;
+        interruptWing=window.iskraKadr.open({
           floor,capture:angle=>view?.photo(p,angle),close:finish,
           guest:view.booth?.source,clear:()=>view?.booth?.clear(),
           release:view.booth&&((source,img)=>{
@@ -522,6 +529,7 @@ function open(opts={}){
         if(!closed)window.iskraAfterhours.open(floor,finish,reduced);
       }
     }catch(error){
+      if(closed||(!view&&k==='photoWing'))return;
       console.warn('Лаунж',error);
       finish();say('Лаунж','Не удалось открыть. Попробуем ещё раз?',[['Повторить',()=>visitWing(k)],back]);
     }
@@ -1005,12 +1013,22 @@ function open(opts={}){
   }
   // All inter-floor callbacks resume after the doors open. Keep the
   // wallet, tray, drinks, workshop and fair in this controller throughout.
+  // Only a trip within this visit has a floor to return to. On a first
+  // entry (e.g. from the office map) cancel still returns to the caller.
+  let pending=null;
+  function cancelDestination(){
+    if(!pending)return close();
+    pending=null;
+    ride?.trip.dispose();ride=null;
+    loaded=true;
+    enter(floor);
+  }
   function beginTrip(from,to,arriveAt){
     stop();
     try{
       if(sceneFloor!=='cabin')view.make('cabin');
       sceneFloor='cabin';
-      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,close,sound),arriveAt,to};
+      ride={trip:window.iskraLift.journey(cabin,view,from,to,p.skin,cancelDestination,sound),arriveAt,to};
       ready=false;loading.hidden=true;dlg.dataset.mode='ride';
       last=performance.now();
       return true;
@@ -1035,10 +1053,15 @@ function open(opts={}){
     const moving=to!==floor;
     const room=moving&&[3,4,5].includes(to);
     const arriveAt=()=>{
+      pending=null;
       if(done)return done();
       if(floor!==to)enter(to);
       if(next)walk(next);
     };
+    // Keep script downloads reusable but ignore a cancelled request even
+    // if the player selects that same floor again before it resolves.
+    const request=room?{}:null;
+    pending=request;
     loaded=!room;
     const riding=moving&&view&&!reduced&&beginTrip(floor,to,arriveAt);
     if(room){
@@ -1048,16 +1071,14 @@ function open(opts={}){
       if(!riding)showDestination(to);
       try{
         await Promise.all(roomFiles(files,to,!!view).map(load));
-        if(closed)return;
+        if(closed||pending!==request)return;
         if(view)await view.prepare(to);
       }catch{
-        if(closed)return;
-        ride?.trip.dispose();ride=null;
-        loading.hidden=true;
-        ready=true;waitOutside();
+        if(closed||pending!==request)return;
+        cancelDestination();
         say('Лифт','Не удалось загрузить этаж',[['Повторить',()=>travel(to,next,done)],back]);return;
       }
-      if(closed)return;
+      if(closed||pending!==request)return;
       loaded=true;
     }
     // A lost context can end the animated ride before the scripts arrive.
@@ -1081,6 +1102,7 @@ function open(opts={}){
     else if(destination&&!['photoWing','bonusGame','vendo','horns'].includes(destination))arrive(destination);
     else arrive(names[floor][0]);
     renderer.dispose(true);
+    interruptWing?.();
   }
   function enter(n,entry){
     stop();p.speaking=false;p.tumble=null;dlg.dataset.mode='walk';
@@ -1285,7 +1307,9 @@ function open(opts={}){
     }
     if(!ready)return;
     if(liftPhase==='inside'&&sceneFloor==='cabin'){
-      if(dirty||(!reduced&&now-painted>85)){
+      // The floor picker covers a stationary cabin. Repaint on entry,
+      // late resources and resize, not continuously behind the panel.
+      if(dirty){
         paintCabin(now);
         dirty=false;painted=now;
       }
@@ -1337,7 +1361,7 @@ function open(opts={}){
     if(opts.sound!==false)window.iskraBridge.unlock();
   },{once:true,capture:true});
   dlg.addEventListener('click',e=>{if(e.detail&&!pressed){e.preventDefault();e.stopImmediatePropagation()}},true);
-  el('Cancel').onclick=close;
+  el('Cancel').onclick=cancelDestination;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready&&!liftPhase)navigation()};
   el('Lift').onclick=()=>{if(ready&&!nested)lift()};
   el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};

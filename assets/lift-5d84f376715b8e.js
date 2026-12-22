@@ -246,7 +246,7 @@ function journey(root,view,from,to,skin,cancel,sound){
     const arriving=time>=arrival;
     const door=ease(clamp(arriving?(time-arrival)/openTime:1-time/closeTime,0,1));
     const number=Math.round(from+(to-from)*progress);
-    view.ride(actor,clock,number,arriving?0:direction,door,progress,to);
+    view.ride(actor,clock,number,arriving?0:direction,door,progress,to,from);
     return number;
   }
   function redraw(){if(paused)draw()}

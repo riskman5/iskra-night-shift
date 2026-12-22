@@ -4098,7 +4098,7 @@ const iskraHeadReady = new Promise(ready=>{
 </style>
 <link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
 <script src="./assets/sre-303bd412526371.js"></script>
-<script src="./assets/lift-fc357148eeec8d.js"></script>
+<script src="./assets/lift-5d84f376715b8e.js"></script>
 <script src="./assets/district-2778fc1e7233bc.js"></script>
 <script>
 // Projecting light boxes at the doors and enamel floor markers on the columns.
@@ -4145,18 +4145,18 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
 </script>
 <script src="./assets/life-4cdab9c112f62d.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-789c0a77709350.js"></script>
+<script src="./assets/floors-6819c2ea2ac9ee.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
-const guardReplyTaps=(group,replaced=before=>!before.isConnected)=>{
+const guardReplyTaps=(group,replaced=before=>!before.isConnected,radius=8)=>{
  let previous;
  group.addEventListener('click',e=>{
   if(!e.detail)return;
   const button=e.target.closest('button');
   if(!button)return;
   const {clientX:x,clientY:y,timeStamp:time}=e;
-  if(previous&&replaced(previous.button,button)&&time-previous.time<190&&Math.hypot(x-previous.x,y-previous.y)<8){
+  if(previous&&replaced(previous.button,button)&&time-previous.time<190&&Math.hypot(x-previous.x,y-previous.y)<radius){
    e.preventDefault();e.stopImmediatePropagation();return
   }
   previous={button,x,y,time}
@@ -4775,7 +4775,11 @@ function open(opts={}){
  dlg.setAttribute('aria-label',opts.roof?'Салют на крыше в Москве':opts.bridge?'Москва · Переход между башнями':'Ночная смена в Петербурге');
  dlg.innerHTML='<div class="n25Body"></div><button class="n25Exit" type="button" aria-label="Закрыть" title="Закрыть">×</button>';
  const root=dlg.firstChild,exit=dlg.lastChild;
- if(!opts.bridge&&!opts.roof)guardReplyTaps(root);
+ // The till replaces the drink under the finger. Touch target adjustment
+ // can shift the second click several pixels even for identical taps.
+ if(opts.bridge)guardReplyTaps(root,(before,after)=>
+  !before.isConnected&&after.closest('[data-scene="checkout"],[data-scene="schedule"]'),12);
+ else if(!opts.roof)guardReplyTaps(root);
  let lastKey;
  let cleanup=()=>{},timeouts=[],hot=[],closed=false,step='',final=false;
  const sound=opts.sound!==false,free=!opts.onSave;
@@ -12189,12 +12193,12 @@ window.iskraStartLite = function(deferredPosters){
      drinkit:'./assets/view-drinkit-portrait-33d591e79b3280.webp',
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
-   view:'./assets/floor-view-d7643e61b59f5f.js',cabin:'./assets/cabin-a62bb9f37092f4.js',
+   view:'./assets/floor-view-5665db76128763.js',cabin:'./assets/cabin-eabc62a5c3e7ba.js',
    level5:'./assets/tpay-7f635270aaf44d.js',level4:'./assets/dolyame-0186402f722239.js',
    lunch:['./assets/canteen-a21ed27c11388c.js','./assets/corridor-b2f5b1ae3007a4.js'],
    crew:'./assets/crew-19a9703b69db93.js',arcades:'./assets/arcades-62f845cd0c0d09.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
-   kadr:'./assets/kadr-d5d14b1df5d380.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-820019ff013f7c.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-820019ff013f7c.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',
    aftertime:'./assets/aftertime-001b9f1267ac73.js'
  };
