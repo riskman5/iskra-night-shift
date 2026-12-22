@@ -662,6 +662,18 @@ window.iskraCorridor = function (a) {
     const sky=g.createLinearGradient(0,0,0,224);
     sky.addColorStop(0,'#071537');sky.addColorStop(.43,'#153998');sky.addColorStop(1,'#416be5');
     g.fillStyle=sky;g.fillRect(0,0,1536,224);
+    // Aurora behind the skyline on the two outer panels.
+    const ribbon=new Path2D('M0 74 C182 33 191 136 305 76 C390 31 420 34 490 74');
+    const glow=new Path2D(ribbon);
+    glow.bezierCurveTo(420,-16,390,-9,305,22);
+    glow.bezierCurveTo(191,68,182,-18,0,24);
+    for(const [x,dir] of [[0,1],[1536,-1]]){
+      g.save();g.translate(x,16);g.scale(dir,1);
+      g.fillStyle='#49dde236';g.fill(glow);
+      g.lineWidth=4;g.strokeStyle='#76ffeeaa';g.stroke(ribbon);
+      g.strokeStyle='#76ffee48';g.translate(0,-10);g.stroke(ribbon);
+      g.restore();
+    }
     const rng=noise(233);
     for(let i=0;i<240;i++){
       const px=rng()*1536,py=rng()*210;
@@ -692,8 +704,9 @@ window.iskraCorridor = function (a) {
       for(let px=0;px<=1540;px+=4)g.lineTo(px,168+i*17+14*Math.sin(px*.013+i*2)+8*Math.cos(px*.022+i));
       g.lineTo(1540,224);g.fill();
     }
-    g.fillStyle='#fff9df';g.font='bold 72px Arial, sans-serif';g.textAlign='center';
-    g.fillText('drinkit coffee',768,145,445);
+    g.font='bold 72px Arial, sans-serif';g.textAlign='center';
+    g.fillStyle='#0a205e';g.fillText('drinkit coffee',769,150,445);
+    g.fillStyle='#fff9df';g.fillText('drinkit coffee',768,145,445);
     for(const px of [105,1200,1370])whale(g,px,84,px===1200?84:57,'#fffbe9');
     for(const px of [39,198,259,368,460,1075,1155,1313,1465,1508]){
       const scale=.5+rng()*.8;
@@ -702,9 +715,25 @@ window.iskraCorridor = function (a) {
         const r=14+7*i;
         g.fillStyle=i%2?'#fdf9ed':'#c1e3ff';
         g.beginPath();g.moveTo(0,-95+i*20);g.lineTo(-r,-62+i*23);g.lineTo(r,-62+i*23);g.fill();
+        g.fillStyle='#486fbd82';g.beginPath();g.moveTo(0,-95+i*20);
+        g.lineTo(0,-62+i*23);g.lineTo(r,-62+i*23);g.fill();
       }
       g.restore();
     }
+    // Recessed enamel panels under the three swags, in the same print.
+    for(let i=0;i<16;i++){
+      const t=1-i/16;
+      g.fillStyle='#040c26';g.globalAlpha=.82*t;g.fillRect(0,6*i,1536,6);
+      g.globalAlpha=.47*t;g.fillRect(0,222-2*i,1536,2);
+      for(const x of [0,522,1046,1536]){
+        g.fillStyle='#040d21';g.globalAlpha=.78*t*t;g.fillRect(x+2*i,0,2,224);
+        g.fillRect(x-2-2*i,0,2,224);
+        g.fillStyle='#daf0ff';g.globalAlpha=.15*t*t;g.fillRect(x-5-5*i,0,5,224);
+      }
+    }
+    g.globalAlpha=1;g.fillStyle='#d8edff88';
+    for(const x of [0,522,1046])g.fillRect(x+3,0,3,224);
+    g.fillStyle='#fdf3c7cd';g.fillRect(0,218,1536,2);
   });
   plane(1.511,.567,10.605,4.207,.611,polarNight,towardAisle);
   spruce(1.462,.876,10.605,4.224,3,.094);

@@ -4156,7 +4156,7 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
 </script>
 <script src="./assets/life-4cdab9c112f62d.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-6fd1dbf03ca5b7.js"></script>
+<script src="./assets/floors-a74876827709d5.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -4792,7 +4792,7 @@ function open(opts={}){
   !before.isConnected&&after.closest('[data-scene="checkout"],[data-scene="schedule"]'),12);
  else if(!opts.roof)guardReplyTaps(root);
  let lastKey;
- let cleanup=()=>{},timeouts=[],hot=[],closed=false,step='',final=false;
+ let cleanup=()=>{},timeouts=[],hot=[],closed=false,step='',final=false,latteBack;
  const sound=opts.sound!==false,free=!opts.onSave;
  const tone=(...v)=>{if(sound){unlock();play(...v)}};
  function after(time,cb){timeouts.push(setTimeout(()=>{if(!closed)cb()},time))}
@@ -4804,6 +4804,7 @@ function open(opts={}){
   if(origin?.isConnected)origin.focus({preventScroll:true});opts.onClose?.()
  }
  function leave(){
+  if(step==='latte')return latteBack();
   if(free||step==='finish'||step==='call'||step==='recorded'){close();return}
   if(step==='leave'){hot[0]?.click();return}
   const back=step;step='leave';root.inert=true;
@@ -4817,7 +4818,7 @@ function open(opts={}){
  function keys(e){
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leave();return}
-  if(step==='ops'||step==='sky')return;
+  if(step==='ops'||step==='sky'||step==='latte')return;
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
     const act=hot.filter(b=>!b.disabled);
     if(act.length){e.preventDefault();e.stopImmediatePropagation();const j=act.indexOf(document.activeElement);act[(j+(e.code==='ArrowUp'?-1:1)+act.length)%act.length].focus({preventScroll:!opts.bridge})}return
@@ -4897,10 +4898,31 @@ function open(opts={}){
    else if(!order.picked)choice(box,'Забрать заказ',pickup);
    else choice(box,'К Долями на 4-й этаж',opts.onStudio?go(opts.onStudio):studio);
    if(opts.onPersonal)choice(box,'Заказать себе',go(opts.onPersonal));
+   choice(box,'Латте-арт',latte);
    if(opts.onTennis)choice(box,'Сыграть в теннис',go(opts.onTennis));
    if(opts.onCanteen)choice(box,'В столовую',go(()=>opts.onCanteen(order)));
    else choice(box,opts.onOrder?'Вернуться к смене':'В меню',close);
    focus();
+  }
+  latteBack=()=>{
+   lastKey=null;
+   exit.setAttribute('aria-label','Закрыть');exit.title='Закрыть';
+   landing();
+  };
+  async function latte(){
+   const panel=show('latte',place,'Бариста','Готовлю молоко…');
+   exit.setAttribute('aria-label','К стойке');exit.title='К стойке';
+   exit.focus({preventScroll:true});
+   try{
+    await window.iskraFloors.load('./assets/latte-56aca200b474df.js');
+    if(!panel.box.isConnected)return;
+    cleanup=window.iskraLatte(root,tone);
+   }catch(err){
+    if(!panel.box.isConnected)return;
+    panel.text.textContent='Не получилось открыть латте-арт.';
+    choice(panel.box,'Попробовать ещё раз',latte);
+    choice(panel.box,'К стойке',latteBack);focus();
+   }
   }
   function menu(){
    const {box}=show('counter',place,'Дринкит','Что возьмём на четверых?');
@@ -12379,8 +12401,8 @@ window.iskraStartLite = function(deferredPosters){
    },
    view:'./assets/floor-view-cd11c486987c83.js',cabin:'./assets/cabin-0c03f3d7902461.js',
    level5:'./assets/tpay-7cc29b952ee967.js',level4:'./assets/dolyame-0186402f722239.js',
-   lunch:['./assets/canteen-3c6a62e5cf9904.js','./assets/corridor-2a5f636f780d91.js'],
-   crew:'./assets/crew-19a9703b69db93.js',arcades:'./assets/arcades-6ade0c5db5819a.js',
+   lunch:['./assets/canteen-3c6a62e5cf9904.js','./assets/corridor-3862d202aea439.js'],
+   crew:'./assets/crew-0a33f990e3ae5a.js',arcades:'./assets/arcades-6ade0c5db5819a.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
    kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-fcd3eeb5189574.js',pool:'./assets/pool-18f625d78674c1.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',

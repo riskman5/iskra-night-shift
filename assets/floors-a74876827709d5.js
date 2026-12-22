@@ -268,8 +268,11 @@ function open(opts={}){
   // A second tap in the same spot must not buy the drink or lunch.
   // Walk controls are hidden (not detached) when the till opens.
   // In order 317 a second tap can also skip the receipt clue and leave the floor.
-  const guardChoice=target=>target&&(target.hasAttribute('data-payment')||(opts.incident&&reply.contains(target)));
-  guardReplyTaps(dlg,(before,after)=>before!==after&&guardChoice(after));
+  const guardChoice=target=>target&&(target.id==='floorBack'||target.hasAttribute('data-payment')||(opts.incident&&reply.contains(target)));
+  // When a receipt closes, the same finger can land on the newly exposed
+  // walk / eat control. Repeated taps on the same walk control stay valid.
+  guardReplyTaps(dlg,(before,after)=>before!==after&&
+    (guardChoice(after)||(reply.contains(before)&&(after===act||after===go))));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sound=cue=>{if(opts.sound!==false)window.iskraBridge.effect(cue)};
   const keys=new Set();

@@ -783,16 +783,26 @@
       }
       for(const pieces of parts.values()){
         if(pieces.length<2)continue;
-        const material=pieces[0].material.clone();
-        material.color.set(0xffffff);material.vertexColors=true;
+        // Keep a uniform colour on single-fabric joints. Only multi-colour
+        // groups need RGB per vertex, and only textured groups need UVs.
+        let material=pieces[0].material;
         const geo=T.mergeGeometries(pieces.map(o=>{
           o.updateMatrix();
           const g=o.geometry.clone().applyMatrix4(o.matrix);
-          const colors=new Float32Array(3*g.attributes.position.count);
-          for(let i=0;i<colors.length;i+=3)o.material.color.toArray(colors,i);
-          g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+          if(!material.map)g.deleteAttribute('uv');
           return g;
         }));
+        if(pieces.some(o=>o.material!==material)){
+          material=material.clone();
+          material.color.set(0xffffff);material.vertexColors=true;
+          const colors=new T.Float32BufferAttribute(geo.attributes.position.count*3,3);
+          let i=0;
+          for(const o of pieces){
+            const end=i+o.geometry.attributes.position.count*3;
+            for(;i<end;i+=3)o.material.color.toArray(colors.array,i);
+          }
+          geo.setAttribute('color',colors);
+        }
         joint.remove(...pieces);
         mesh(joint,geo,material);
       }
