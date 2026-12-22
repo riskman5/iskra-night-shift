@@ -1,6 +1,6 @@
 // The same articulated teammates travel to all three grounds. Coordinates
 // in the modeller are millimetres. At the match boundary, +Z is forward.
-window.iskraSports.actors = ({T,scene,kit,skin,id})=>{
+window.iskraSports.actors = ({T,scene,kit,skin,id,eco})=>{
   const {sin,cos,hypot,atan2,acos,min,max,PI}=Math;
   const paint=id==='paintball',ink=0x172536,sole=0xf6f7ed,slate=0x344961;
   const matte=new T.MeshLambertMaterial({vertexColors:true});
@@ -15,6 +15,8 @@ window.iskraSports.actors = ({T,scene,kit,skin,id})=>{
       color.setHex(c.base??c);
       const base=pos.length/3;
       rows.forEach(([y,w,d,z=0,x=0],r)=>{
+        // An oval pole or a closed end cap has only one triangle per sector.
+        const lower=r&&(rows[r-1][1]>1e-8||rows[r-1][2]>1e-8),upper=w>1e-8||d>1e-8;
         for(let j=0;j<n;j++){
           const a=j*2*PI/n,xx=x+w*sin(a),zz=z+d*cos(a);
           if(transform)pos.push(...transform(xx,y,zz));
@@ -23,7 +25,8 @@ window.iskraSports.actors = ({T,scene,kit,skin,id})=>{
           tint.push(color.r*value,color.g*value,color.b*value);
           if(!r)continue;
           const i=base+(r-1)*n,b=i+j,f=i+(j+1)%n;
-          index.push(b,f,b+n,f,f+n,b+n);
+          if(lower)index.push(b,f,b+n);
+          if(upper)index.push(f,f+n,b+n);
         }
       });
     }
@@ -290,12 +293,56 @@ window.iskraSports.actors = ({T,scene,kit,skin,id})=>{
     pose();
     return {root,pose,muzzle};
   }
-  let visitor,mask,jacket;
+  let visitor,mask,jacket,prepareGoat,restore;
   function goat(c){
     const root=group(scene),walker=visitor=kit.walker();
     walker.scale.setScalar(.54);walker.rotation.set(0,0,0);walker.position.set(0,0,0);root.add(walker);
     root.name='Искра';
-    const {head,torso}=walker.userData;
+    const {head,torso,eyes,bell}=walker.userData;
+    // The shared visitor's animated coat does not use Three's static frustum
+    // test. Enclose the whole rig, including the marker, in match-local space.
+    const view=new T.Frustum(),vp=new T.Matrix4(),eye=new T.Vector3();
+    const bounds={center:new T.Vector3(),radius:1.16};
+    const front=[...eyes,bell],original=[walker,...front].map(o=>[o,o.visible]);
+    const reduced=[];
+    if(eco){
+      // Keep every visible fibre. Only omit the far side of the muzzle when
+      // looking straight at the back of the head, using the posed head frame.
+      for(const m of head.children){
+        const g=m.geometry;
+        if(!g?.morphAttributes.position||m===walker.userData.beard)continue;
+        const v=g.attributes.position,ix=g.index?.array,list=[];
+        const hidden=i=>Math.abs(v.getX(i))<.126&&v.getZ(i)>.12&&v.getY(i)<.06&&v.getY(i)>-.25;
+        for(let i=0;i<(ix?.length??v.count);i+=3){
+          const a=ix?ix[i]:i,b=ix?ix[i+1]:i+1,c=ix?ix[i+2]:i+2;
+          if(hidden(a)&&hidden(b)&&hidden(c))continue;
+          list.push(a,b,c);
+        }
+        const full=g.index;
+        g.setIndex(list);
+        reduced.push({geo:g,full,low:g.index});
+        g.setIndex(full);
+      }
+    }
+    let wasRear=false;
+    prepareGoat=camera=>{
+      camera.updateMatrixWorld();
+      vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(vp);
+      root.localToWorld(bounds.center.set(0,.62,0));
+      walker.visible=view.intersectsSphere(bounds);
+      if(!walker.visible||!eco)return;
+      head.worldToLocal(eye.copy(camera.position));
+      const rear=eye.z< -3&&Math.abs(eye.x)<-.24*eye.z&&eye.y>=0&&eye.y<-.50*eye.z;
+      if(rear===wasRear)return;
+      wasRear=rear;
+      for(const part of front)part.visible=!rear;
+      for(const {geo,full,low} of reduced)geo.setIndex(rear?low:full);
+    };
+    restore=()=>{
+      for(const [o,visible] of original)o.visible=visible;
+      for(const {geo,full} of reduced)geo.setIndex(full);
+    };
     let muzzle;
     if(paint){
       mask=group(head);jacket=group(torso);
@@ -330,7 +377,8 @@ window.iskraSports.actors = ({T,scene,kit,skin,id})=>{
     return {root,pose,muzzle};
   }
   function dispose(){
+    restore?.();
     mask?.removeFromParent();jacket?.removeFromParent();visitor?.removeFromParent();
   }
-  return {person,goat,dispose};
+  return {person,goat,dispose,prepare(camera){prepareGoat?.(camera)}};
 };

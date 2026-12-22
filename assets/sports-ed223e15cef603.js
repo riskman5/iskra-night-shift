@@ -42,6 +42,11 @@ window.iskraSports.open=function(opts){
   #sportOptions button:after{content:'↻';font-size:1.23em}
   #sportStart{margin-top:16px;display:flex;align-items:center;justify-content:center;gap:25px;padding:12px 21px;color:#0f1524;background:var(--gold);font:720 clamp(16px,1.55vw,19px)/1.25 Onest;border-radius:3px;min-height:46px}
   #sportStart:after{content:'→';font:600 1.24em Onest}
+  #sportResultActions{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:baseline}
+  #sportOther{border-bottom:1px solid #fff9;border-radius:0;color:white;min-height:40px;font:620 15px Onest,sans-serif}
+  #sports[data-mode=result] #sportKicker{display:flex;align-items:center;gap:9px;color:#ffdf72;letter-spacing:.07em}
+  #sportKicker svg{fill:none;stroke:currentColor;stroke-linejoin:round;stroke-width:1.7;width:1.7em;height:1.7em}
+  @media(max-width:350px){#sportResultActions{gap:4px 14px}#sportOther{font-size:14px}}
   #sportStart:hover{background:#ffe994}
   @media(max-width:570px){
    #sportName{font-size:12px;max-width:25%;text-overflow:ellipsis;overflow:hidden}
@@ -63,7 +68,7 @@ window.iskraSports.open=function(opts){
   <div id="sportIntro"><div id="sportCopy">
    <div id="sportKicker"></div><h2></h2>
    <p id="sportText"></p><p id="sportHelp"></p><div id="sportRecord"></div>
-   <div id="sportOptions"></div><button id="sportStart"></button>
+   <div id="sportOptions"></div><div id="sportResultActions"><button id="sportStart"></button><button id="sportOther" hidden>К выездам</button></div>
   </div></div>
   <div id="sportBar"><span id="sportName"></span>
     <div id="sportScore" hidden><strong></strong>  :  <strong></strong><small></small></div>
@@ -112,7 +117,7 @@ window.iskraSports.open=function(opts){
     camera.aspect=w/h;camera.updateProjectionMatrix();game.resize(w,h);
   }
   function draw(){
-    if(!lost){game.draw();renderer.render(scene,camera)}
+    if(!lost){game.draw();actors.prepare?.(camera);renderer.render(scene,camera)}
   }
   function tick(now){
     if(mode!=='playing'||lost)return;
@@ -124,7 +129,7 @@ window.iskraSports.open=function(opts){
     mode=dialog.dataset.mode=next;
     menu.hidden=false;ui.hidden=true;pause.hidden=true;
     scorePanel.hidden=next==='intro';
-    options.hidden=next!=='intro';
+    options.hidden=next!=='intro';$('#sportOther').hidden=next!=='result';
     $('#sportName').textContent='';
     $('#sportKicker').textContent=def.place;
     $('h2').textContent=title;
@@ -134,9 +139,14 @@ window.iskraSports.open=function(opts){
     start.textContent=button;start.focus({preventScroll:true});
   }
   const recordKey='iskra.sports.'+id+'.1';
-  function finish({title,detail,value,unit}){
+  function finish({title,detail,value,unit,won}){
     if(mode!=='playing')return;
     show('result',title,detail,'','Ещё матч');
+    const wins=sports.cup(won?id:undefined);
+    const total=Object.keys(window.iskraFloorFiles.sports).length;
+    const label=wins.size===total?'Кубок команды получен':'Кубок команды · '+wins.size+' / '+total;
+    $('#sportKicker').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tripCup"/></svg>';
+    $('#sportKicker').append(label);
     if(Number.isFinite(value))try{
       const old=Number(localStorage.getItem(recordKey))||0;
       const best=Math.max(old,value);
@@ -165,7 +175,7 @@ window.iskraSports.open=function(opts){
   try{
     document.body.append(dialog);dialog.showModal();
     renderer=new T.WebGLRenderer({canvas,antialias:!eco,alpha:false,powerPreference:'high-performance'});
-    actors=sports.actors({T,kit,scene,id,skin});
+    actors=sports.actors({T,kit,scene,id,skin,eco});
     game=def.create({id,kit,T,scene,camera,renderer,skin,canvas,ui,style:$('#sportStyle'),options,touch,reduce,eco,
       score,finish,tone,person:actors.person,goat:actors.goat});
     resize();game.reset();draw();
@@ -176,6 +186,7 @@ window.iskraSports.open=function(opts){
       }
     });
     show('intro',def.title,def.intro,def.controls(touch),'Начать матч');
+    listen($('#sportOther'),'click',()=>{exit();window.iskraTeamTrips(sound,skin)});
     listen(start,'click',play);listen(pause,'click',freeze);listen($('#sportX'),'click',exit);
     // A second finger can pause while the first one is still charging a shot.
     listen(pause,'pointerdown',e=>{if(e.button===0&&!e.isPrimary){e.preventDefault();freeze()}});

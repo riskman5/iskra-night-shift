@@ -6523,6 +6523,16 @@ if(window.canPlay3D()){
 </div></section>
 <style>
 #sportsMenu .libraryBody{max-width:680px}
+#sportsMenu #tripProgress{display:flex;align-items:center;gap:12px;margin:12px 0 16px;color:#ffdf72;font:630 clamp(13px,1.6vw,18px)/1.45 Onest,sans-serif}
+#tripProgress svg{width:2.1em;height:2.1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round}
+#tripProgress small{display:block;color:white;font:450 .91em/1.45 Onest,sans-serif}
+#sportsMenu .libraryHead{margin-bottom:clamp(7px,2.4vh,24px)}
+#sportsMenu section button[data-won] span{color:#8cf0cd}
+#sportsMenu section button[data-won] span:before{content:'✓ ';font-weight:760}
+@media(max-height:380px){
+ #sportsMenu #tripProgress{margin:5px 0}
+ #sportsMenu section button{min-height:44px;padding-block:6px}
+}
 #sportsMenu section button{min-height:54px;padding:12px 0;gap:12px;border:0;border-bottom:1px solid #fff3;box-shadow:none;background:none;width:100%;border-radius:0;color:white;justify-content:space-between;font:600 clamp(17px,3vw,26px) Onest,sans-serif}
 #sportsMenu section button span{font-size:clamp(12px,1.9vw,17px);color:#ffeea6;font-weight:450}
 #sportsMenu section button:focus-visible,#sportsMenu:not(:has(button:focus-visible)) section button:hover{color:#ffdc61;outline:0;border-color:currentColor}
@@ -6532,6 +6542,7 @@ if(window.canPlay3D()){
  <div class="libraryBody">
   <div class="libraryHead"><h2 id="sportsMenuTitle">Командные выезды</h2>
    <button type="button" class="libraryClose" aria-label="Закрыть">×</button></div>
+  <div id="tripProgress"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#tripCup"/></svg><div><span></span><small></small></div></div>
   <section></section>
  </div>
 </dialog>
@@ -6545,7 +6556,7 @@ if(window.canPlay3D()){
     <button id="trip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.95 2.05c-1.04-1.04-2.63-.18-3.68.83L13.23 7.9 3.8 5.56 2 7.36l7.46 4.34-4.19 4.82-3.12-.26-1.27 1.27 4.56 2.04 2.03 4.47 1.27-1.27-.24-3.11 4.8-4.21L17.64 23l1.8-1.8-2.33-9.43 5-5.04c1.01-1.05.86-3.68-.16-4.68Z" fill="currentColor" stroke="none"/></svg>Свободный рейс</button>
     <button id="dutyStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>ИТ-дежурство</button>
     <button id="race"><svg><use href="#ram"/></svg>Турбо</button>
-    <button id="sportsStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v5q0 7-6 7T6 8V3Zm0 2H2q0 6 6 6m10-6h4q0 6-6 6M12 15v4m-5 2h10l-2-2H9Z"/></svg>Командные выезды</button>
+    <button id="sportsStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path id="tripCup" d="M6 3h12v5q0 7-6 7T6 8V3Zm0 2H2q0 6 6 6m10-6h4q0 6-6 6M12 15v4m-5 2h10l-2-2H9Z"/></svg>Командные выезды</button>
     <button id="driftStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 11q9-4 18 0M12 14v7M4 13l6 1m4 0 6-1"/></svg>Дрифт с Никитой</button>
     <button id="gardenStart" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 22l6-6C3 9 10 2 15 2c9 0 9 12 0 15q-4 1-7-1M12 7l5 5M10 11l3 3m2-9 4 4"/><circle cx="18" cy="20" r="2"/></svg>Падел в зимнем саду</button>
     <button id="smashStart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a8.5 8.5 0 1 1 9 9c-2 0-3-1-5 1l-2 2-4-4 2-2c2-2 0-4 0-6ZM6 12l6 6"/><circle cx="4" cy="4" r="2.3"/></svg>Матчбол с Павлом</button>
@@ -6575,10 +6586,18 @@ if(window.canPlay3D()){
 window.iskraTeamTrips = function(sound,skin=0){
   const menu=document.getElementById('sportsMenu');
   const games=menu.querySelector('section');
+  const wins=window.iskraSports.cup();
+  const total=Object.keys(window.iskraFloorFiles.sports).length;
+  const complete=wins.size===total;
+  menu.querySelector('#tripProgress span').textContent=complete?'Кубок команды получен':'Кубок команды · '+wins.size+' / '+total;
+  menu.querySelector('#tripProgress small').textContent=complete?'Победы во всех трёх видах спорта':'Выиграй по матчу в каждом виде спорта';
   games.replaceChildren();
   for(const [name,info] of Object.entries(window.iskraFloorFiles.sports)){
     const card=document.createElement('button'),label=document.createElement('span');
-    card.textContent=info.title;label.textContent=info.place;card.append(label);
+    card.textContent=info.title;
+    card.toggleAttribute('data-won',wins.has(name));
+    label.textContent=wins.has(name)?'Победа':info.place;
+    card.append(label);
     card.onclick=()=>window.iskraFloors.special(name,sound,skin);
     games.append(card);
   }
@@ -12268,13 +12287,25 @@ window.iskraStartLite = function(deferredPosters){
  const engine={url:'./assets/iskra-7a440b5d91ae47.js',bytes:5005013};
  window.iskraNikitaPortrait='./assets/nikita-67a58a894e7af6.webp';
  window.iskraNikitaTone='./assets/nikita-tone-d087d46948a7ef.webp';
- window.iskraSports={};
+ // One mark per discipline. Keep unlocks between outings, even without storage.
+ const teamWins=new Set();
+ window.iskraSports={cup(winner){
+   for(const name of Object.keys(window.iskraFloorFiles.sports)){
+     const key='iskra.sports.win.'+name+'.1';
+     if(winner===name)teamWins.add(name);
+     try{
+       if(winner===name)localStorage.setItem(key,'1');
+       if(localStorage.getItem(key)==='1')teamWins.add(name);
+     }catch{}
+   }
+   return teamWins;
+ }};
  window.iskraFloorFiles={
-   sportFrame:'./assets/sports-701c7f62dcb193.js',athletes:'./assets/actors-0a9ce331d6c191.js',
+   sportFrame:'./assets/sports-ed223e15cef603.js',athletes:'./assets/actors-7c3cbb41972763.js',
    sports:{
-     paintball:{title:'Пейнтбол',place:'Порт · 3 на 3',src:'./assets/paintball-77d3b1437d0922.js'},
-     basketball:{title:'Баскетбол',place:'Крыша · С Павлом',src:'./assets/basketball-3d08c8999e40b5.js'},
-     volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-34f9b59ad67b00.js'}
+     paintball:{title:'Пейнтбол',place:'Порт · 3 на 3',src:'./assets/paintball-019f46034d4170.js'},
+     basketball:{title:'Баскетбол',place:'Крыша · С Павлом',src:'./assets/basketball-291c8911215aa0.js'},
+     volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-a842d46879d936.js'}
    },
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
