@@ -150,6 +150,11 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(webgl&&(!garage||!direct)){
       probe=null; // The promenade now owns the GL context, including on cancellation.
       await window.iskraPromenade({...opts,canvas,garage,direct,waypoints,signal:entry.signal,
+        interrupted(deck){
+          if(closed)return;
+          if(garage)floor=deck;
+          issue('Связь с 3D-сценой прервалась.',true);
+        },
         backrooms:after=>openSpecial('liminal',sound,skin,after),
         present(){loading.close();loading.remove()}});
     }else {
@@ -160,9 +165,16 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     if(closed)return;
     releaseProbe();
     console.warn('Загрузка площадки',error);
+    issue('Не удалось открыть площадку.');
+  }
+  function issue(message,interrupted=false){
+    if(!loading.isConnected)document.body.append(loading);
+    if(garage)loading.dataset.place='Москва   /   Этаж '+String(floor).replace('-','−');
     loading.classList.add('issue');
-    loading.firstChild.textContent='Не удалось открыть площадку.';
-    const retry=document.createElement('button');retry.textContent='Повторить';
+    loading.firstChild.textContent=message;
+    if(interrupted)loading.querySelector('button').textContent='Выйти';
+    const retry=document.createElement('button');
+    retry.textContent=interrupted?(garage?'На парковку':'В зимний сад'):'Повторить';
     retry.onclick=()=>{close();activity(name,sound,skin,floor)};
     loading.append(retry);
     if(!flat){
@@ -172,6 +184,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
       loading.append(lite);
     }
     if(!loading.open)loading.showModal();
+    retry.focus({preventScroll:true});
   }
 }
 function load(src){

@@ -11,7 +11,12 @@ window.iskraNikita = (() => {
     return b.map((v,k)=>v+.5*f*(c[k]-a[k]+f*(2*a[k]-5*v+4*c[k]-d[k]+f*(3*(v-c[k])+d[k]-a[k]))));
   }
   const tone=new Image();
-  tone.src=window.iskraNikitaTone;
+  // In the garage, fetch the skin alongside the engine. A direct race
+  // starts with the still and may never need a 3D portrait.
+  function prepareTone(){
+    if(!tone.src)tone.src=window.iskraNikitaTone;
+  }
+  if(location.hash!=='#race')prepareTone();
   const ready=()=>tone.complete&&tone.naturalWidth>0;
   function build(T,scene,portrait=false){
     let seed=127;
@@ -65,15 +70,32 @@ window.iskraNikita = (() => {
     skin.vertexColors=true;
     // WebGL allocates immutable texture storage on first use. Never upload
     // a one-pixel stand-in and then change the size of that texture.
+    function detach(){
+      tone.removeEventListener('load',attachTone);
+      tone.removeEventListener('error',detach);
+      skin.removeEventListener('dispose',detach);
+    }
     function attachTone(){
+      detach();
+      skin.color.setHex(0xffffff);
       const projection=new T.CanvasTexture(tone);
       projection.colorSpace=T.SRGBColorSpace;
       projection.anisotropy=4;
       skin.map=projection;
       skin.needsUpdate=true;
     }
+    // Keep the person and his collision in sync even on a slow or failed
+    // image request. A race using just the still needs no face texture.
+    prepareTone();
     if(ready())attachTone();
-    else tone.addEventListener("load",attachTone,{once:true});
+    else {
+      skin.color.setHex(0xd99a7c);
+      if(!tone.complete){
+        tone.addEventListener('load',attachTone);
+        tone.addEventListener('error',detach);
+        skin.addEventListener('dispose',detach);
+      }
+    }
     const expression={value:0};
     skin.onBeforeCompile=shader=>{
       shader.uniforms.liftBrow=expression;
@@ -788,10 +810,6 @@ window.iskraNikita = (() => {
     root.name="Никита";
     root.scale.setScalar(.001);
     const update=build(T,root);
-    if(!ready()){
-      root.visible=false;
-      tone.addEventListener("load",()=>{root.visible=true},{once:true});
-    }
     update(0,false,0,0);
     return {root,update};
   }

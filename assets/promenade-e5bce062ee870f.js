@@ -8,6 +8,10 @@ window.iskraPromenade=async function(opts){
   const touch=!!navigator.maxTouchPoints||matchMedia('(pointer:coarse)').matches;
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
   const camera=new T.PerspectiveCamera(58,1,.035,185),hero=kit.walker();
+  // The walker releases its GPU resources on removal. Move a neutral
+  // parent between garage, cabin and car while they share one renderer.
+  const passenger=garage?new T.Group():hero;
+  if(garage)passenger.add(hero);
   const panel=document.createElement('dialog');
   panel.id='promenade';panel.dataset.place=garage?'parking':'garden';panel.dataset.renderer='3d';
   panel.setAttribute('aria-label',garage?'Подземная парковка':'Зимний сад');
@@ -166,15 +170,18 @@ window.iskraPromenade=async function(opts){
   const player={x:0,z:0},axis={x:0,z:0},keys=new Set(),mark=new T.Vector3(),focus=new T.Vector3();
   let scene,layout,world,shade,feet,level=clamp(-opts.floor-2,0,2),floor,frame,last=0,time=0;
   let yaw,pitch,heading,stride=0,steps=0,boom,walking=[],target,near,speaker,drag,stickId,mode='walk',boardStart=0;
-  let curling=!!opts.curling,extras=[],boost=0,ride=null;
+  const extras=new Map();
+  let curling=!!opts.curling,boost=0,ride=null;
   // Lift phases use visible time. Keep movement and the rest of the world on
   // the capped simulation step, even when a frame takes hundreds of ms.
   let lift=null,hiddenAt=0;
   function amenity(id,label,x,z,w,d,yaw=0) {
-    const mod=id==='yoga'?window.iskraYoga(T):window.iskraVending(T);
-    const group=mod.build();
+    if(!extras.has(id)){
+      const mod=id==='yoga'?window.iskraYoga(T):window.iskraVending(T);
+      extras.set(id,{mod,group:mod.build()});
+    }
+    const {mod,group}=extras.get(id);
     group.position.set(x,0,z);group.rotation.y=yaw;scene.add(group);
-    extras.push(mod);
     layout.walls.push([x-w/2,x+w/2,z-d/2,z+d/2]);
     const gap=d/2+.92;
     layout.spots.push({id,label,x:x+sin(yaw)*gap,z:z+cos(yaw)*gap,y:1.55,
@@ -188,6 +195,7 @@ window.iskraPromenade=async function(opts){
         if(spot.id==='vendo'){boost=60;window.iskraLife?.snack()}
         window.iskraMilestone?.(spot.id);
       }
+      if(renderer.getContext().isContextLost()){fallback();return}
       last=0;setMode('walk');fit();frame=requestAnimationFrame(loop);
     }});
   }
@@ -252,6 +260,7 @@ window.iskraPromenade=async function(opts){
     finally{renderer.setRenderTarget(null)}
   }
   function paint(){
+    layout.beforeDraw?.(camera);
     if(mode!=='finch'){renderer.render(scene,camera);return}
     const w=max(32,Math.ceil(canvas.width/4)),h=max(32,Math.ceil(canvas.height/4));
     const {far,blurred,bokeh,aperture}=getLens(),back=scene.background,hidden=[];
@@ -502,18 +511,21 @@ window.iskraPromenade=async function(opts){
     camera.updateProjectionMatrix();
     // The loop is idle while the call, panel or trip is paused.
     if(ride?.trip)ride.trip.redraw();
-    else if(lift?.paused){
+    else if(lift?.paused||mode==='menu'||mode==='cabin'){
       if(ride)drawCabin();
       else {view(0);paint()}
     }
   }
-  function disposePlace(){
+  function disposePlace(transfer=false){
     if(!scene)return;
-    releaseLens();hero.removeFromParent();
-    for(const mod of extras)mod.dispose?.();extras=[];
+    releaseLens();passenger.removeFromParent();
+    for(const {mod,group} of extras.values()){
+      if(transfer)group.removeFromParent();
+      else mod.dispose?.();
+    }
     dropCabin();
     world?.pavel?.body.removeFromParent();world?.pavel?.shadow.removeFromParent();
-    layout?.dispose?.();
+    if(!transfer)layout?.dispose?.();
     const resources=new Set();
     scene.traverse(o=>{
       if(o.isInstancedMesh)resources.add(o);
@@ -526,9 +538,10 @@ window.iskraPromenade=async function(opts){
     scene.clear();renderer.renderLists.dispose();
   }
   function changeFloor(next){
-    disposePlace();level=next;floor=-2-level;reset();
+    const fleet=layout?.takeFleet?.();
+    disposePlace(!!fleet);level=next;floor=-2-level;reset();
     scene=new T.Scene();
-    layout=garage?window.iskraDrift.parking({T,scene,level}):window.iskraWinter({T,scene,padelOnly:direct&&!curling});
+    layout=garage?window.iskraDrift.parking({T,scene,level,fleet}):window.iskraWinter({T,scene,padelOnly:direct&&!curling});
     if(!direct){
       if(garage)amenity('vendo','Выбрать перекус',-3.84,14.55,1.26,.86,PI);
       else {
@@ -538,13 +551,13 @@ window.iskraPromenade=async function(opts){
     }
     const pavel=garage?null:kit.playerPavel(scene);
     const coach=garage?scene.getObjectByName('Никита'):null;
-    world={T,scene,renderer,camera,hero,pavel,coach,racers:layout.racers,court:layout.court,rink:layout.rink,tick:t=>layout.tick(t,player,false)};
+    world={T,scene,renderer,camera,hero,passenger,pavel,coach,racers:layout.racers,court:layout.court,rink:layout.rink,tick:t=>layout.tick(t,player,false)};
     const tex=document.createElement('canvas');tex.width=tex.height=96;
     const ctx=tex.getContext('2d'),g=ctx.createRadialGradient(48,48,0,48,48,48);
     g.addColorStop(0,'#000416b3');g.addColorStop(.52,'#03081b65');g.addColorStop(1,'#0a0c1a00');
     ctx.fillStyle=g;ctx.fillRect(0,0,96,96);
     shade=new T.Mesh(new T.PlaneGeometry(1.05,1.47),new T.MeshBasicMaterial({map:new T.CanvasTexture(tex),transparent:true,depthWrite:false}));
-    shade.rotation.x=-PI/2;scene.add(shade,hero);
+    shade.rotation.x=-PI/2;scene.add(shade,passenger);
     feet=hero.userData.legs.map(()=>{const foot=shade.clone();scene.add(foot);return foot});
     [player.x,player.z,yaw]=layout.spawn;pitch=0;heading=yaw;boom=3.12;
     target=layout.spots[0];near=null;stride=0;
@@ -556,6 +569,10 @@ window.iskraPromenade=async function(opts){
   function setMode(next){
     if(next!=='walk'&&next!=='finch')hush();
     if(mode==='finch'&&next!=='finch')releaseLens();
+    // Route choices freeze simulation. Keep the composited frame and
+    // restart the clock on dismissal, including a tap outside the list.
+    if(next==='menu')cancelAnimationFrame(frame);
+    else if(mode==='menu'){last=0;frame=requestAnimationFrame(loop)}
     reset();mode=panel.dataset.mode=next;
     const walk=mode==='walk';
     menu.hidden=mode!=='menu';nav.setAttribute('aria-expanded',String(!menu.hidden));
@@ -570,6 +587,7 @@ window.iskraPromenade=async function(opts){
     lift?.dispose();lift=null;
     hush();mode='end';cancelAnimationFrame(frame);watch.disconnect();ev.abort();
     disposePlace();
+    if(garage)hero.removeFromParent();
     const lost=renderer.getContext().isContextLost();
     renderer.dispose();
     if(!lost)renderer.forceContextLoss();
@@ -586,7 +604,8 @@ window.iskraPromenade=async function(opts){
       // fallback must not immediately launch a second race.
       if(renderer.getContext().isContextLost())return garage?close():fallback();
       if(direct){close();return}
-      scene.add(hero);hero.visible=shade.visible=true;hero.scale.setScalar(.54);hero.rotation.set(0,PI-heading,0);
+      if(passenger.parent!==scene)scene.add(passenger);
+      hero.visible=shade.visible=true;hero.scale.setScalar(.54);hero.rotation.set(0,PI-heading,0);
       if(world.pavel){
         const p=world.pavel;p.body.visible=p.shadow.visible=true;p.body.position.set(.75,.018,-6);
         p.x=.75;p.z=-6;p.yaw=0;p.motion=0;p.body.rotation.set(0,0,0);
@@ -620,11 +639,17 @@ window.iskraPromenade=async function(opts){
     setMode('walk');target=spot;
     approach=spot.id==='tea'||spot.id==='sun'?spot.anchor:null;
     if(!inside(spot.x,spot.z))return;
-    const corners=[];
-    for(const [a,b,c,d] of layout.walls)for(const x of [a-.46,b+.46])for(const z of [c-.46,d+.46]){
-      if(inside(x,z))corners.push([x,z]);
+    if(clearPath(player,spot)){walking=[spot];return}
+    // Wide turns first. Between the greenhouse planters a 70 cm gap is
+    // walkable, but has no room for the usual 46 cm waypoint margin.
+    for(const margin of [.46,clearance+.02]){
+      const corners=[];
+      for(const [a,b,c,d] of layout.walls)for(const x of [a-margin,b+margin])for(const z of [c-margin,d+margin]){
+        if(inside(x,z))corners.push([x,z]);
+      }
+      walking=waypoints(player,spot,corners,clearPath)||[];
+      if(walking.length)return;
     }
-    walking=waypoints(player,spot,corners,clearPath)||[];
   }
   function callLift(){
     setMode('liftCall');yaw=heading=PI;pitch=0;
@@ -637,7 +662,7 @@ window.iskraPromenade=async function(opts){
         setMode('game');cancelAnimationFrame(frame);
         opts.backrooms(()=>{
           if(renderer.getContext().isContextLost()){fallback();return}
-          last=0;setMode('cabin');after();frame=requestAnimationFrame(loop);
+          last=0;setMode('cabin');fit();after();frame=requestAnimationFrame(loop);
         });
       }
     });
@@ -645,7 +670,7 @@ window.iskraPromenade=async function(opts){
   function dropCabin(){
     if(!ride)return;
     ride.trip?.dispose();
-    if(hero.parent===ride.room)scene.add(hero);
+    if(passenger.parent===ride.room)scene.add(passenger);
     const set=new Set();
     ride.room.traverse(o=>{
       if(o.geometry)set.add(o.geometry);
@@ -661,8 +686,8 @@ window.iskraPromenade=async function(opts){
   function chooseInside(){
     const room=new T.Scene(),pose=window.iskraCabin(T,room,true);
     ride={room,pose,to:floor};
-    room.add(hero);
-    setMode('cabin');lift.choose();
+    room.add(passenger);
+    setMode('cabin');drawCabin();lift.choose();
   }
   function travel(to){
     lift=null;ride.to=to;setMode('liftRide');
@@ -783,7 +808,7 @@ window.iskraPromenade=async function(opts){
     stick.firstChild.style.transform='translate('+axis.x*34+'px,'+axis.z*34+'px)';
   }
   stick.onpointerdown=e=>{
-    if(mode!=='walk')return;
+    if(mode!=='walk'||stickId!=null)return;
     stickId=e.pointerId;walking=[];stick.setPointerCapture(stickId);stickMove(e);
   };
   stick.onpointermove=stickMove;
@@ -829,7 +854,7 @@ window.iskraPromenade=async function(opts){
       x=f*sin(yaw)+h*cos(yaw);z=-f*cos(yaw)+h*sin(yaw);
       if(walking.length){
         const p=walking[0],d=dist(player,p);
-        if(d<.12)walking.shift();
+        if(!d)walking.shift();
         else{
           x=(p.x-player.x)/d;z=(p.z-player.z)/d;
           remaining=d;
@@ -849,8 +874,18 @@ window.iskraPromenade=async function(opts){
     const a=player.x,b=player.z;
     // Never overshoot a short final leg, even after a slow frame with the tea boost.
     const distance=min(speed*dt,remaining);
-    if(inside(a+x*distance,b))player.x+=x*distance;
-    if(inside(player.x,b+z*distance))player.z+=z*distance;
+    if(remaining!==Infinity){
+      // This segment was checked by clearPath. Follow it exactly, including
+      // the corner, so the next segment also starts at its checked point.
+      if(distance===remaining){
+        player.x=walking[0].x;player.z=walking[0].z;
+      }else{
+        player.x+=x*distance;player.z+=z*distance;
+      }
+    }else{
+      if(inside(a+x*distance,b))player.x+=x*distance;
+      if(inside(player.x,b+z*distance))player.z+=z*distance;
+    }
     const moved=hypot(a-player.x,b-player.z);
     if(moved>.0001){
       teaUntil=orbitUntil=-1;
@@ -940,7 +975,12 @@ window.iskraPromenade=async function(opts){
   function prompt(){
     if(mode!=='walk')return;
     near=null;
-    for(const s of layout.spots)if(dist(player,s)<s.r&&(!near||dist(player,s)<dist(player,near)))near=s;
+    // Keep the selected destination while passing a different action.
+    const guided=walking.length&&walking[walking.length-1]===target;
+    for(const s of layout.spots){
+      if(guided&&s!==target)continue;
+      if(dist(player,s)<s.r&&(!near||dist(player,s)<dist(player,near)))near=s;
+    }
     let s=near||target;
     const label=near||s.mod?s.label:garage?(s.id==='car'?'К машине':s.id==='lift'?'К лифту':'К Никите'):s.id==='exit'?'В офис':s.id==='court'||s.id==='east'?'К корту':s.label;
     const d=Math.ceil(dist(player,s));
@@ -965,15 +1005,15 @@ window.iskraPromenade=async function(opts){
     if(panel.dataset.near!==id)panel.dataset.near=id;
   }
   function loop(now){
-    if(mode==='end'||mode==='game')return;
+    if(mode==='end'||mode==='game'||mode==='menu')return;
     if(document.hidden){frame=requestAnimationFrame(loop);return}
     const dt=last?clamp((now-last)/1000,0,.065):0;last=now;
     if(lift?.paused){frame=requestAnimationFrame(loop);return}
-    if(mode!=='menu')time+=dt;
+    time+=dt;
     if(ride){
       if(ride.trip){
         if(ride.trip.tick(dt))arrive();
-      }else drawCabin();
+      }
       if(mode!=='end')frame=requestAnimationFrame(loop);
       return;
     }
@@ -1000,6 +1040,11 @@ window.iskraPromenade=async function(opts){
   }
   const watch=new ResizeObserver(fit);watch.observe(panel);
   function fallback(){
+    // A snack or yoga session must never drop the player onto a blank
+    // canvas or into an unrelated race after losing the shared context.
+    if(!direct){
+      close(false);opts.interrupted(floor);return;
+    }
     close();
     window.iskraFloors.activity(garage?'race':curling?'curling':'padel',opts.sound,opts.skin,floor,true);
   }

@@ -157,7 +157,8 @@
     material.alphaTest=.45;
     return material;
   }
-  function vehicleKit(T,scene){
+  function vehicleKit(T,scene,sharedPlates){
+    const plates=sharedPlates||T.trafficPlates();
     const materials=new Map();
     function solid(color,lit=false){
       const key=color+(lit?'glow':'');
@@ -200,7 +201,6 @@
     // The airport cars and our two GTs share HT's paint / glass / lamp attributes.
     // Reflect the garage ceiling in world space, so light strips travel over the
     // body as the car (or the player walking around it) turns.
-    const plates=T.trafficPlates();
     function finish(shell,glass=false){
       const material=new T.ShaderMaterial({
         uniforms:{coat:{value:new T.Color(shell)},labels:{value:plates},brake:{value:0},
@@ -295,8 +295,9 @@
             #include <colorspace_fragment>
           }`
       });
-      // Both scene disposal paths collect material.map.
-      material.map=plates;
+      // Shared plates outlive a race or a single deck. Standalone cars
+      // hand the texture to the usual scene disposal pass.
+      if(!sharedPlates)material.map=plates;
       return material;
     }
     const traffic=[[],[],[],[]];
@@ -716,12 +717,15 @@
     const T=kit.T,renderer=garage?.renderer||new T.WebGLRenderer({canvas,antialias:true,alpha:false});
     const camera=new T.PerspectiveCamera(60,1,.08,128);
     const runner=garage?.hero||kit.walker(),racers=garage?.racers;
+    const plates=racers?.plates||T.trafficPlates();
+    const passenger=garage?.passenger||new T.Group();
+    if(!garage)passenger.add(runner);
     let scene,road,player,ghost,prints,smoke,trailIndex=0,previous,paint,exhaust;
     const strip=new T.Object3D(),frustum=new T.Frustum(),projection=new T.Matrix4();
     let filterTraffic;
     function release(){
       if(!scene)return;
-      runner.removeFromParent();
+      passenger.removeFromParent();
       if(racers){
         // The jets belong to this track. Return both cars before disposing
         // the track, so the walk scene keeps its resources and parking poses.
@@ -740,7 +744,7 @@
     function build(track){
       release();
       road=track;scene=new T.Scene();scene.background=new T.Color(0x101c33);
-      const {solid,box,map,panel,halo,coupe,park,parked}=vehicleKit(T,scene);
+      const {solid,box,map,panel,halo,coupe,park,parked}=vehicleKit(T,scene,plates);
       scene.fog=new T.Fog(0x182b46,17,68);
       scene.add(new T.HemisphereLight(0xfff6e8,0x8097cb,1.58));
       const key=new T.DirectionalLight(0xd8efff,2.38);key.position.set(6,11,-7);scene.add(key);
@@ -1010,7 +1014,7 @@
       }else{
         player=coupe(false);ghost=coupe(true);
       }
-      player.body.add(runner);runner.position.set(-.42,.508,.055);runner.rotation.y=PI;runner.visible=true;
+      player.body.add(passenger);runner.position.set(-.42,.508,.055);runner.rotation.y=PI;runner.visible=true;
       // The four jets start at the actual pipe mouths, so they follow body roll in a slide.
       exhaust=new T.Group();player.body.add(exhaust);exhaust.position.set(0,.335,2.38);
       const fire=map(64,256,c=>{
@@ -1153,7 +1157,7 @@
           renderer.setDrawingBufferSize(w,h,ratio);
         camera.aspect=w/h;
       },
-      dispose(){release();if(!garage)renderer.dispose()}
+      dispose(){release();if(!garage){plates.dispose();runner.removeFromParent();renderer.dispose()}}
     };
   }
   // Project the same centreline and lane offsets when WebGL is unavailable.
@@ -2079,9 +2083,10 @@
     const watch=new ResizeObserver(()=>resize());watch.observe(dialog);
     garage(level);frame=requestAnimationFrame(loop);
   }
-  function parking({T,scene,level}){
+  function parking({T,scene,level,fleet}){
     const deck=level+2,track=circuit(level),accent=parseInt(track.color.slice(1),16);
-    const {solid,mesh,box,map,panel,halo,coupe,park,parked}=vehicleKit(T,scene);
+    const labels=fleet?.labels||T.trafficPlates();
+    const {solid,mesh,box,map,panel,halo,coupe,park,parked}=vehicleKit(T,scene,labels);
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const steel=0x5c6879,ink=0x181e2e,black=0x0d111a,pearl=0xb3bdd2,red=0xc7342e;
     const white=solid(0xe4f6ff,true),amber=solid(accent,true);
@@ -2114,11 +2119,13 @@
     light(2,3.8,4,0xecf6ff,14,9);
     light(-4,3.67,2.34,0x7ca8ff,21,10);
     light(0,3,-11,accent,35,12);
-    const paint=map(2048,2048,(c,w,h)=>{
+    // Bake all three decks at 48 texels per metre. Tile only the resin
+    // grain, so tyre tracks and light pools stay fixed in world space.
+    const paint=map(1536,1536,(c,w,h)=>{
       let seed=127;
       const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-      c.fillStyle='#424955';c.fillRect(0,0,w,h);
-      c.save();c.translate(1024,1024);c.scale(64,64);
+      c.fillStyle='#343e50';c.fillRect(0,0,w,h);
+      c.save();c.translate(w/2,h/2);c.scale(w/32,h/32);
       function pool(x,z,r,d,col){
         c.save();c.translate(x,z);c.scale(r,d);
         const g=c.createRadialGradient(0,0,0,0,0,1);
@@ -2126,8 +2133,10 @@
         c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
       }
       for(let x=-16;x<16;x+=4)for(let z=-16;z<16;z+=4){
-        c.strokeStyle='#232b34';c.lineWidth=.016;c.strokeRect(x,z,4,4);
         c.fillStyle=rand()<.5?'#b8c2c509':'#090e150c';c.fillRect(x,z,4,4);
+        c.strokeStyle='#131b29b0';c.lineWidth=.022;c.strokeRect(x,z,4,4);
+        c.strokeStyle='#a9bbcf3e';c.lineWidth=.012;c.strokeRect(x+.031,z+.031,3.94,3.94);
+        pool(x+4*rand(),z+4*rand(),1.4,1.25,'#0d132121');
       }
       c.fillStyle='#c2cfdb';
       for(const side of [-1,1]){
@@ -2140,18 +2149,54 @@
         c.fillStyle='#c2cfdb';c.fillRect(side*9.96,-13.6,.083,27.28);
         for(let z=-13.5;z<14;z+=2)c.fillRect(side*5.96,z,.089,1.13);
       }
-      for(const [x,z] of [[2.28,5],[-4.25,4.59]]){
-        c.lineWidth=.12;c.strokeStyle=track.color;c.strokeRect(x-1.64,z-3.1,3.28,6.2);
+      // Painted staging bays. Paired rubber traces follow each car's
+      // steering angle as it pulls out towards the gate.
+      for(const [x,z,number] of [[2.28,5,'01'],[-4.25,4.59,'02']]){
+        c.fillStyle='#0a152766';c.fillRect(x-1.64,z-3.1,3.28,6.2);
+        c.lineWidth=.086;c.strokeStyle=track.color;c.strokeRect(x-1.64,z-3.1,3.28,6.2);
+        c.fillStyle=track.color;
         for(const side of [-1,1]){
-          c.strokeStyle='#181e2e58';c.lineWidth=.17;
-          c.beginPath();c.moveTo(x+side*1.05,z+2);
-          c.bezierCurveTo(x+side*1.05,z-5,x+side*1.14,-4,side*1.27,-14);c.stroke();
+          c.fillRect(x+side*1.64,z+2.92,-side*.46,.18);
+          for(let k=-2;k<=2;k++){
+            const lane=side*1.02+.047*k;
+            c.strokeStyle=k%2?'#0a111a40':'#14192675';c.lineWidth=.038;
+            c.beginPath();c.moveTo(x+lane,z+1.54);
+            c.bezierCurveTo(x+lane+.25*Math.sign(x),z-6,lane-Math.sign(x)*.2,-4,lane,-14);c.stroke();
+          }
+        }
+        c.save();c.translate(x,z+3.7);
+        c.fillStyle='#192234ea';c.fillRect(-1.68,-.56,3.36,1.05);
+        for(const side of [-1,1]){
+          c.fillStyle=track.color;c.fillRect(1.68*side,-.56,-.06*side,1.05);
+          for(let i=0;i<4;i++)for(let j=0;j<3;j++)if((i+j)%2===0){
+            c.fillStyle=i===3?track.color:'#e2ecf3d9';
+            c.fillRect((.72+i*.2)*side,-.32+j*.2,.204*side,.204);
+          }
+        }
+        c.fillStyle='#f4f7fb';c.font='900 .73px Arial';c.textAlign='center';
+        c.transform(1,0,-.19,1,0,0);c.fillText(number,.01,.23);
+        c.restore();
+      }
+      // The protected pedestrian path leads from the lift to the driver.
+      c.fillStyle='#172338a6';c.fillRect(-.65,4.84,1.2,7.16);
+      for(const x of [-.66,.53]){
+        c.fillStyle=track.color+'ac';c.fillRect(x,4.84,.041,7.16);
+        c.fillStyle='#e9f6ffba';
+        for(let i=0;i<7;i++)c.fillRect(x-.024,5+i*1.09,.089,.16);
+      }
+      for(const z of [5.75,7.43,9.14,10.85]){
+        for(const side of [-1,1]){
+          c.save();c.translate(-.04,z);c.transform(side,.62,0,1,0,0);
+          c.fillStyle=track.color;c.fillRect(0,-.24,.38,.13);
+          c.fillStyle='#e7eff7';c.fillRect(0,-.017,.38,.067);c.restore();
         }
       }
       for(let z=-10;z<2;z+=3){
         c.fillStyle=track.color+'d4';c.beginPath();c.moveTo(0,z-.9);c.lineTo(.9,z);c.lineTo(0,z-.3);c.lineTo(-.9,z);c.fill();
       }
-      c.fillStyle='#cbd8e1';for(let j=0;j<16;j++)c.fillRect(-3.13+j*.41,12.02,.216,1.58);
+      c.fillStyle='#1d2437';c.fillRect(-3.37,11.92,6.66,1.79);
+      c.fillStyle=track.color;for(const z of [11.89,13.71])c.fillRect(-3.37,z,6.66,.058);
+      c.fillStyle='#cbd8e1';for(let j=0;j<16;j++)c.fillRect(-3.24+j*.41,12.02,.216,1.58);
       for(const x of [-12,-4,4,12])for(const z of [-12,-6,0,6,12]){
         pool(x,z,6,4.4,'#cfeaff7f');pool(x,z,3.3,.46,'#cfeaff4f');
         for(const k of [-.11,.11]){
@@ -2163,9 +2208,19 @@
       }
       pool(0,-13,6.3,3.9,track.color+'94');pool(0,14.6,3,.97,'#edfbff9c');
       c.restore();
-      for(let i=0;i<70000;i++){
-        c.fillStyle=rand()<.5?'#becce718':'#0a13211b';c.fillRect(rand()*w,rand()*h,rand()*3+1,rand()*3+1);
+      const tile=surface(256,256),grain=tile.getContext('2d');
+      const noise=grain.createImageData(256,256),rgba=noise.data;
+      for(let i=0;i<rgba.length;i+=4){
+        const n=rand();
+        rgba[i]=rgba[i+1]=rgba[i+2]=n<.6?8:235;
+        rgba[i+3]=rand()*(n<.02?96:n<.6?43:21);
       }
+      grain.putImageData(noise,0,0);
+      for(let i=0;i<135;i++){
+        grain.fillStyle=i%3?'#101a2b34':'#ecf5fd23';
+        grain.fillRect(rand()*256,rand()*256,.75+rand()*4,.6+rand());
+      }
+      c.fillStyle=c.createPattern(tile,'repeat');c.fillRect(0,0,w,h);
     });
     paint.map.anisotropy=4;
     const floorMat=new T.MeshStandardMaterial({map:paint.map,metalness:.18,roughness:.55});
@@ -2253,10 +2308,14 @@
       }
     }
     // Nearest cars share the exact bodywork, rims and number plates used in the race.
-    parked();
-    const player=coupe(false),ghost=coupe(true),hero=player.root;
+    const filterTraffic=parked(true),frustum=new T.Frustum(),projection=new T.Matrix4();
+    function beforeDraw(camera){
+      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      filterTraffic(frustum);
+    }
+    const player=fleet?.player||coupe(false),ghost=fleet?.ghost||coupe(true),hero=player.root;
     const bays=[[player,2.28,5,-.15],[ghost,-4.25,4.59,.195]];
-    const racers={player,ghost,restore(){
+    const racers={player,ghost,plates:labels,restore(){
       for(const [car,x,z,yaw] of bays){
         if(car.root.parent!==scene)car.moveTo(scene);
         car.root.position.set(x,0,z);car.root.rotation.y=yaw;car.root.visible=true;
@@ -2304,6 +2363,41 @@
     }
     // The lift faces the race gate. Its call button and position indicator are physical objects.
     const doors=[];
+    // One brushed-metal sheet across both sliding leaves. Each half
+    // carries its own markings and keeps them when the doors open.
+    const steelPrint=map(640,640,(c,w,h)=>{
+      const steel=c.createLinearGradient(0,0,w,.16*h);
+      for(const [p,col] of [[0,'#2c3648'],[.13,'#77889b'],[.29,'#b1c1cd'],[.4,'#637489'],
+          [.54,'#3d4d62'],[.69,'#64758c'],[.88,'#b9c5ca'],[1,'#64748b']])steel.addColorStop(p,col);
+      c.fillStyle=steel;c.fillRect(0,0,w,h);
+      const shade=c.createLinearGradient(0,0,0,h);
+      for(const [p,col] of [[0,'#070e1bc4'],[.09,'#0913261a'],[.14,'#ffffff24'],[.46,'#10243c4d'],
+          [.79,'#091325ac'],[.92,'#56708833'],[1,'#11182bcd']])shade.addColorStop(p,col);
+      c.fillStyle=shade;c.fillRect(0,0,w,h);
+      let seed=41;
+      for(let y=0;y<h;y++){
+        seed=Math.imul(seed,48271)>>>0;
+        c.fillStyle=y%2?'#f5fcff10':'#0415271e';c.fillRect((seed%500)-320,y,480+(seed%320),1);
+      }
+      for(const x of [0,320]){
+        c.fillStyle='#0c182d';c.fillRect(x,0,6,h);c.fillRect(x+314,0,6,h);
+        c.fillStyle='#ffffff63';c.fillRect(x+6,0,2,h);c.fillRect(x+311,0,2,h);
+        c.fillStyle='#0f1a2aeb';c.fillRect(x+6,158,308,110);
+        c.fillStyle=track.color;c.fillRect(x+6,268,308,6);c.fillRect(x+6,556,308,5);
+        c.fillStyle='#142137b5';c.fillRect(x+6,561,308,24);
+        c.save();c.beginPath();c.rect(x+6,561,308,24);c.clip();
+        c.transform(1,0,-.72,1,410,0);c.fillStyle=track.color;
+        for(let j=-1;j<=9;j++)c.fillRect(x+36*j,561,16,24);
+        c.restore();
+      }
+      c.textAlign='center';c.fillStyle='#f2f7fd';
+      c.font='bold 54px Arial';c.fillText('ЛИФТ',166,233);
+      c.fillStyle=track.color;c.font='bold 75px Arial';c.fillText('−'+deck,474,240);
+      for(const x of [23,604]){
+        c.fillStyle='#131d2b';c.fillRect(x-4,30,21,483);
+        c.fillStyle='#e5f6ff';c.fillRect(x,34,13,474);
+      }
+    });
     slab(0,3.55,15.63,5.82,1.62,.76,ink);
     slab(0,1.4,17.73,2.9,2.8,.12,steel);
     slab(0,1.48,17.645,2.56,2.54,.06,0x8c98a7);
@@ -2320,7 +2414,9 @@
       const door=new T.Group();scene.add(door);doors.push(door);
       door.position.set(s*.676,0,15.39);
       box(door,0,1.36,0,1.34,2.72,.113,steel);
-      box(door,0,1.35,-.061,1.26,2.62,.015,0x8794a2);
+      const leaf=panel(door,0,1.35,-.061,1.32,2.68,PI,steelPrint);
+      const uv=leaf.geometry.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.5+(s<0?.5:0));
       box(door,-s*.627,1.35,-.078,.016,2.61,.031,pearl);
       slab(1.48*s,1.42,15.285,.16,2.84,.32,pearl);
       slab(1.595*s,1.48,15.27,.048,2.96,.122,white);
@@ -2340,9 +2436,9 @@
     for(const s of [-1,1])slab(1.867+s*.016,1.29,14.919,.049,.011,.007,white).rotation.z=-s*.78;
     for(const [x,y] of [[0,0],[0,1],[1,1],[0,2]])
       tube(1.855+x*.026,1.055+y*.026,14.992,.008,.015,pearl,'z');
-    label(0,3.292,15.246,1.62,.535,marker(map,'ЛИФТ',3),PI);
+    slab(0,3.09,15.243,2.94,.051,.021,white);
     wall(0,15.55,5.99,.79);
-    const man=window.iskraNikita.actor(T);
+    const man=fleet?.man||window.iskraNikita.actor(T);
     const face=.33;
     man.root.position.set(-1.52,0,6.6);
     man.root.rotation.y=face;
@@ -2393,7 +2489,14 @@
       doors.forEach((door,i)=>door.position.x=(i?1:-1)*(.676+doorOpen*1.24));
       last=t;
     }
-    return {spawn:[0,11.1,0],bounds:[-15.78,15.78,-15.73,15.75],walls,spots,tick,racers,
+    return {spawn:[0,11.1,0],bounds:[-15.78,15.78,-15.73,15.75],walls,spots,tick,racers,beforeDraw,
+      // Keep the two detailed cars and Nikita on the GPU during a lift
+      // trip. Their parking spots and speech are still set on each deck.
+      takeFleet(){
+        for(const o of [player.root,ghost.root,man.root])o.removeFromParent();
+        return {player,ghost,labels,man};
+      },
+      dispose(){labels.dispose()},
       setLift(open){called=open;indicator.color.setHex(open?accent:0x5a677b)}};
   }
   function roadCar(T,scene){
