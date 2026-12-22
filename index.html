@@ -9451,7 +9451,10 @@ window.iskraClub = (() => {
           win:false, x:fe.x, y:fe.y, player:b.x, depth:b.y, reduce:reduced.matches};
         if (m === 1) drawSmash ||= createSmashShot(n);
         ee.clear();
-        He = actionPointer = -1;
+        // The steering thumb can stay on the table while the other thumb
+        // intercepts. Ignore aim during the shot, keep its pointer until lift.
+        if (m < 2) He = -1;
+        actionPointer = -1;
         te = le = false;
         oe = 0;
         l("cgStatus").hidden = true;
@@ -12142,7 +12145,7 @@ window.iskraStartLite = function(deferredPosters){
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',
    curling:'./assets/curling-c4b222c51e9023.js',promenade:'./assets/promenade-e5bce062ee870f.js',winter:'./assets/winter-5beebf4988a556.js',
-   drift:['./assets/nikita-d5b21eba9c925b.js','./assets/drift-784acd04f39993.js'],garden:['./assets/garden-0e633e2a806483.js'],
+   drift:['./assets/nikita-d5b21eba9c925b.js','./assets/drift-dd479cc46ec3c4.js'],garden:['./assets/garden-0e633e2a806483.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-7c1c4ddc516099.webp',

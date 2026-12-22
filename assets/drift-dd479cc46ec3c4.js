@@ -722,16 +722,24 @@
     if(!garage)passenger.add(runner);
     let scene,road,player,ghost,prints,smoke,trailIndex=0,previous,paint,exhaust;
     const strip=new T.Object3D(),frustum=new T.Frustum(),projection=new T.Matrix4();
+    // In the car the individual fur fibres project to less than a pixel.
+    // Draw the coloured undercoat, retaining the articulated driver and scarf.
+    const fibres=[],fur=runner.userData.beard?.material;
+    if(fur)runner.traverse(part=>{
+      if(part.visible && part.material===fur)fibres.push(part);
+    });
     let filterTraffic;
-    function release(){
+    function release(changingTrack=false){
       if(!scene)return;
       passenger.removeFromParent();
-      if(racers){
-        // The jets belong to this track. Return both cars before disposing
-        // the track, so the walk scene keeps its resources and parking poses.
-        if(exhaust)scene.add(exhaust);
-        racers.restore();
-      }
+      // Keep both GTs (and their GPU buffers) between track selections.
+      // On exit, loaned cars go back to the garage. Dispose our own pair
+      // with the final track. The jets always belong to the outgoing track.
+      if(exhaust)scene.add(exhaust);
+      if(changingTrack){
+        player.root.removeFromParent();
+        ghost.root.removeFromParent();
+      }else if(racers)racers.restore();
       const resources=new Set();
       scene.traverse(obj=>{
         if(obj.isInstancedMesh)obj.dispose();
@@ -742,7 +750,7 @@
       exhaust=scene=null;
     }
     function build(track){
-      release();
+      release(true);
       road=track;scene=new T.Scene();scene.background=new T.Color(0x101c33);
       const {solid,box,map,panel,halo,coupe,park,parked}=vehicleKit(T,scene,plates);
       scene.fog=new T.Fog(0x182b46,17,68);
@@ -759,19 +767,23 @@
         return {...p,nx:cos(angle),nz:sin(angle)};
       });
       // The floor bakes tyre wear, parking bays and reflected light into one texture.
-      const pavement=map(2048,2048,(c,w,h)=>{
+      // Cover just the area inside the walls at the same 16 texels/metre.
+      // The apron hides the lower wall seam at grazing camera angles.
+      const hw=[34,45,55][track.level],hd=56,span=2*(hw+1),depth=2*(hd+1);
+      const pavement=map(span*16,depth*16,(c,w,h)=>{
         let seed=127;
         const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
         // Tile only the asphalt grain. Rails, wear, skid marks and reflected
         // lights still follow the full resolution curve on every track.
-        const grain=surface(w/4,h/4),g=grain.getContext('2d');
+        const grain=surface(512,512),g=grain.getContext('2d');
         g.fillStyle='#31394b';g.fillRect(0,0,grain.width,grain.height);
         for(let i=0;i<3500;i++){
           g.fillStyle=rand()<.5?'#bac5dd19':'#050f201e';
           g.fillRect(rand()*grain.width,rand()*grain.height,rand()*3+1,rand()*3+1);
         }
-        c.fillStyle=c.createPattern(grain,'repeat');c.fillRect(0,0,w,h);
-        c.translate(w/2,h/2);c.scale(16,16);
+        c.translate(w/2,h/2);
+        c.fillStyle=c.createPattern(grain,'repeat');c.fillRect(-w/2,-h/2,w,h);
+        c.scale(16,16);
         c.strokeStyle='#11182c70';c.lineWidth=.043;
         for(let i=-64;i<=64;i+=8){c.strokeRect(i,-64,8,128);c.strokeRect(-64,i,128,8)}
         function stroke(offset,color,width){
@@ -853,8 +865,7 @@
         }
       });
       pavement.map.anisotropy=min(8,renderer.capabilities.getMaxAnisotropy());
-      panel(scene,0,0,0,128,128,0,pavement,true);
-      box(scene,0,5.64,0,128,.25,128,0x202838);
+      panel(scene,0,0,0,span,depth,0,pavement,true);
       const chevrons=[-1,1].map(side=>map(384,128,(c,w,h)=>{
         c.fillStyle='#0c1522';c.fillRect(0,0,w,h);c.fillStyle=track.color;
         if(side<0){c.translate(w,0);c.scale(-1,1)}
@@ -865,8 +876,24 @@
         }
       }));
       const stripe=map(256,64,(c,w,h)=>{
-        c.fillStyle='#252733';c.fillRect(0,0,w,h);c.fillStyle=track.color;
-        c.transform(1,0,-.6,1,0,0);for(let i=0;i<5;i++)c.fillRect(i*64,0,30,h);
+        c.fillStyle='#151a26';c.fillRect(0,0,w,h);c.fillStyle=track.color;
+        c.save();c.transform(1,0,-.6,1,0,0);
+        for(let i=0;i<5;i++)c.fillRect(i*64,0,30,h);
+        c.restore();
+        const coat=c.createLinearGradient(0,0,0,h);
+        for(const [t,col] of [[0,'#0b1220c0'],[.1,'#fffaf056'],[.46,'#ffffff09'],[.88,'#040a2344'],[1,'#070b15da']])coat.addColorStop(t,col);
+        c.fillStyle=coat;c.fillRect(0,0,w,h);
+        for(const y of [6,54]){
+          c.fillStyle='#101626a0';c.fillRect(0,y,w,2);
+          c.fillStyle='#fff6ce99';c.fillRect(0,y+2,w,1);
+        }
+        for(const x of [6,w-6]){
+          c.fillStyle='#161b24';c.fillRect(x-4,10,8,42);
+          for(const y of [17,44]){
+            c.fillStyle='#95a1ae';c.fillRect(x-2,y-2,4,5);
+            c.fillStyle='#ffffff';c.fillRect(x-2,y-2,4,2);
+          }
+        }
       });
       const floorName=marker(map,'−'+(2+track.level),1);
       const lit=solid(0xe4f6ff,true),rails=solid(accent,true),glow=halo('#c9eeff78');
@@ -918,7 +945,36 @@
         tmp.position.set(x,y,z);tmp.rotation.set(flat?-PI/2:0,a,tilt,'YXZ');
         tmp.scale.set(w,h,d);tmp.updateMatrix();batches.get(key).push(tmp.matrix.clone());
       }
-      const hw=[34,45,55][track.level],hd=56;
+      // One repeating cast concrete slab, with recessed service grilles,
+      // narrow formwork joints and reflected strip lights above the track.
+      const soffit=map(256,256,(ctx,w,h)=>{
+        const shade=ctx.createLinearGradient(0,0,w,h);
+        for(const [t,col] of [[0,'#172235'],[.39,'#40516a'],[.74,'#303d52'],[1,'#1d273d']])shade.addColorStop(t,col);
+        ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+        for(let i=0;i<1900;i++){
+          ctx.fillStyle=i%2?'#effbff0f':'#040d250f';
+          ctx.fillRect((i*1013)%w,(i*i*19+i*71)%251,2+(i%5),1);
+        }
+        for(let i=0;i<2;i++){
+          for(let x=0;x<w;x+=128){
+            ctx.fillStyle='#101927';ctx.fillRect(x,0,2,h);
+            ctx.fillStyle='#778aa4';ctx.fillRect(x+2,0,1,h);
+            for(const y of [8,120,136,248]){
+              ctx.fillStyle='#121829';ctx.fillRect(x+8,y,2,2);
+            }
+          }
+          ctx.translate(w,0);ctx.rotate(PI/2);
+        }
+        ctx.fillStyle='#60728a';ctx.fillRect(29,21,73,58);
+        ctx.fillStyle='#0e1521';ctx.fillRect(30,23,71,55);
+        for(let y=27;y<75;y+=5){
+          ctx.fillStyle='#39465b';ctx.fillRect(33,y,65,3);
+          ctx.fillStyle='#768da5';ctx.fillRect(33,y,65,1);
+        }
+      });
+      for(let x=-hw;x<hw;x+=8)for(let z=-hd;z<hd;z+=8){
+        place(soffit,x+4,5.515,z+4,8,8,1,0,true);
+      }
       for(const sign of [-1,1]){
         for(let i=-5;i<5;i++){
           place(bay,sign*hw,2.76,(i+.5)*hd/5,hd/5+.02,5.55,1,-sign*PI/2);
@@ -1008,8 +1064,8 @@
         panel(scene,b.x,2.52,b.z+.26,2.49,.68,-b.a,flag).rotation.z=side*PI/2;
       }
       filterTraffic=parked(true);
-      if(racers){
-        ({player,ghost}=racers);
+      if(!player && racers)({player,ghost}=racers);
+      if(player){
         player.moveTo(scene);ghost.moveTo(scene);
       }else{
         player=coupe(false);ghost=coupe(true);
@@ -1147,7 +1203,12 @@
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       filterTraffic(frustum);
-      renderer.render(scene,camera);
+      for(const part of fibres)part.visible=false;
+      try{
+        renderer.render(scene,camera);
+      }finally{
+        for(const part of fibres)part.visible=true;
+      }
     }
     return {
       draw,
@@ -1904,7 +1965,7 @@
       el('.dSpeak span').textContent=[
         'Газ автоматический. Рули и держи '+(touch?'«Занос»':'пробел')+' под аркой. За серию дам больше очков!',
         'Здесь два поворота подряд. Перед вторым отпусти ручник и переложи руль.',
-        'В шпильках держись ближе к центру. Заденешь борт — потеряешь скорость и серию.'
+        'В шпильках держись ближе к центру. Удар о борт замедлит машину. Арка без заноса прервёт серию.'
       ][level];
       try{resize(true)}catch(err){
         if(dialog.dataset.renderer==='2d')throw err;
@@ -2036,11 +2097,15 @@
     el('.dBack').onclick=()=>garage(level);
     el('.dClose').onclick=el('.dExit').onclick=exit;
     el('.dPause').onclick=pause;
-    nitro.onclick=boost;
-    group('[data-level]').forEach(b=>b.onclick=()=>garage(+b.dataset.level));
+    // Pointerdown spends the charge immediately. Ignore the follow-up click
+    // even if a drift refills it before release. Keep assistive activation.
+    nitro.onclick=e=>{if(!window.PointerEvent||!e.detail)boost()};
+    group('[data-level]').forEach(b=>b.onclick=()=>{
+      if(+b.dataset.level!==level)garage(+b.dataset.level);
+    });
     for(const b of buttons){
       b.onpointerdown=e=>{
-        if(status!=='race')return;
+        if(status!=='race'||e.button!==0)return;
         if(b===nitro){boost();return}
         e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.input);
       };
@@ -2055,8 +2120,8 @@
     dialog.oncancel=e=>{e.preventDefault();escape()};
     listen(window,'keydown',e=>{
       e.stopImmediatePropagation();
-      // A repeated handbrake must not activate a newly focused modal button.
-      if(e.code==='Space'&&e.repeat){e.preventDefault();return}
+      // A held start key or handbrake must not activate a newly focused modal button.
+      if(e.repeat&&(e.code==='Space'||e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();return}
       if(e.code==='Escape'||e.code==='KeyP'&&(status==='race'||status==='paused')){
         e.preventDefault();if(!e.repeat)escape();return;
       }
