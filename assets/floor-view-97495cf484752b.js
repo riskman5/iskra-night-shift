@@ -301,9 +301,10 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const r=Math.max(rt,rb,.0001);
       return shape('c'+[rt/r,rb/r,n],()=>new T.CylinderGeometry(rt/r,rb/r,1,n),c,x,y,z,r,h,r);
     };
-    // The many tiny bulbs along the serving line share one light mesh.
+    // Tiny serving-line bulbs, garlands and workshop pins can share a lighter mesh.
     // Keep the original round silhouettes of full-size props.
-    const ball=(x,y,z,rx,ry,rz,c)=>floor===3&&Math.max(rx,ry,rz)<.12
+    const beadRadius=floor===3 ? .12 : floor===4 ? .066 : 0;
+    const ball=(x,y,z,rx,ry,rz,c)=>Math.max(rx,ry,rz)<beadRadius
       ?shape('bead',()=>new T.SphereGeometry(1,10,6),c,x,y,z,rx,ry,rz)
       :shape('sphere',()=>new T.SphereGeometry(1,16,10),c,x,y,z,rx,ry,rz);
     // Store one GPU copy per canvas in this room, even when the wall

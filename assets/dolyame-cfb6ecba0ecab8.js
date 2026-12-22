@@ -56,7 +56,9 @@ window.iskraDolyame = function (a) {
   const parquet = timber(true), oak = timber(false);
 
   // A single, shared grain pattern keeps the upholstered pieces and acoustic panels related.
-  function weave(color, deep=false) {
+  const fabricMaps=new Map();
+  function fabric(deep) {
+    if(fabricMaps.has(deep))return fabricMaps.get(deep);
     const sheet=canvas(128,128),g=sheet.getContext('2d');
     g.fillStyle='#dedede';g.fillRect(0,0,128,128);
     for(let i=0;i<128;i+=4){
@@ -70,7 +72,11 @@ window.iskraDolyame = function (a) {
     const map=new T.CanvasTexture(sheet);map.colorSpace='srgb';map.anisotropy=4;
     map.wrapS=map.wrapT=1000;
     map.repeat.set(deep?4:2,deep?3:2);
-    return new T.MeshStandardMaterial({map,color,roughness:.89});
+    fabricMaps.set(deep,map);
+    return map;
+  }
+  function weave(color, deep=false) {
+    return new T.MeshStandardMaterial({map:fabric(deep),color,roughness:.89});
   }
   const leather=weave(0x382a41), ash=weave(0x83999b), linenMat=weave(0xede8e0);
   const frost=weave(0xe4ddff), grape=weave(0x7d729c), felt=weave(0x555062,true);
@@ -85,12 +91,13 @@ window.iskraDolyame = function (a) {
   for(const [t,o] of [[0,.5],[.21,.25],[.64,.064],[1,0]])fade.addColorStop(t,'rgba(255,255,255,'+o+')');
   shade.fillStyle=fade;shade.fillRect(0,0,96,96);
   const bloom=new T.MeshBasicMaterial({map:new T.CanvasTexture(halo),transparent:true,
-    depthWrite:false,color:0xffda96,blending:2,side:2});
+    depthWrite:false,color:0xffda96,blending:2,side:2,forceSinglePass:true});
   const glowQuad=new T.PlaneGeometry(1,1);
+  const halos=[];
   function haloAt(x,y,z,w,h,angle=0,flat=false) {
     const glow=new T.Mesh(glowQuad,bloom);
     glow.position.set(x,y,z);glow.rotation.set(flat?-pi/2:0,angle,0);
-    glow.scale.set(w,h,1);a.scene.add(glow);
+    glow.scale.set(w,h,1);a.scene.add(glow);halos.push(glow);
   }
 
   function rod(x1, y1, z1, x2, y2, z2, radius, color) {
@@ -769,36 +776,62 @@ window.iskraDolyame = function (a) {
 
   function pegboard(x,z) {
     const sheet=canvas(1024,320),g=sheet.getContext('2d');
-    g.fillStyle='#574756';g.fillRect(0,0,1024,320);
-    for(let j=12;j<1015;j+=18)for(let k=12;k<315;k+=18){
-      g.fillStyle='#fff4bf72';
-      g.beginPath();g.arc(j,k+1,2.1,0,pi*2);g.fill();
-      g.fillStyle='#1c102385';
-      g.beginPath();g.arc(j,k,2.4,0,pi*2);g.fill();
+    const light=g.createLinearGradient(0,0,0,320);
+    light.addColorStop(0,'#edb77f');light.addColorStop(.08,'#a27461');
+    light.addColorStop(.37,'#674f5b');light.addColorStop(1,'#382c43');
+    g.fillStyle=light;g.fillRect(0,0,1024,320);
+    // Bake the perforated fibreboard once, including the lower lip of each hole.
+    const tile=canvas(18,18),t=tile.getContext('2d');
+    for(let i=0;i<44;i++){
+      t.fillStyle=i%2?'#fff2cd16':'#1e102420';
+      t.fillRect(i*7%18,i*i%17,2,1);
     }
+    for(const [y,r,color] of [[13,2.8,'#fff1bf8c'],[11.7,2.9,'#28193199'],[12,2.1,'#1d1027bd']]){
+      t.fillStyle=color;t.beginPath();t.arc(12,y,r,0,pi*2);t.fill();
+    }
+    g.fillStyle=g.createPattern(tile,'repeat');g.fillRect(0,0,1024,320);
+    const edge=g.createLinearGradient(0,0,1024,0);
+    edge.addColorStop(0,'#1d102775');edge.addColorStop(.16,'#1d102700');
+    edge.addColorStop(.84,'#1d102700');edge.addColorStop(1,'#1d102775');
+    g.fillStyle=edge;g.fillRect(0,0,1024,320);
     rounded(x,1.543,z,3.456,1.147,.111,oak,.055);
     plane(x,1.543,z+.057,3.318,1.035,sheet);
     // Four pinned diagrams show how a square becomes the paper plane.
     const steps=canvas(920,268),d=steps.getContext('2d');
+    const facet=(color,...points)=>{
+      d.beginPath();d.moveTo(...points[0]);
+      for(let k=1;k<points.length;k++)d.lineTo(...points[k]);
+      d.closePath();d.fillStyle=color;d.fill();
+    };
     for(let j=0;j<4;j++){
-      const left=8+230*j;
-      d.fillStyle='#fff0cd';d.fillRect(left,8,207,252);
-      d.fillStyle='#52444d';d.font='600 22px Onest, sans-serif';d.fillText('0'+(j+1),left+14,42);
-      d.save();d.translate(left+106,146);
-      d.lineWidth=3;d.strokeStyle='#675a72';
-      const fold=points=>{
-        d.beginPath();d.moveTo(...points[0]);points.slice(1).forEach(v=>d.lineTo(...v));d.closePath();
-        d.fillStyle='#beaed5';d.fill();d.stroke();
-      };
-      if(j===0)fold([[-47,-68],[47,-68],[47,68],[-47,68]]);
-      if(j===1)fold([[0,-68],[47,-21],[47,68],[-47,68],[-47,-21]]);
-      if(j===2)fold([[0,-68],[34,27],[34,68],[-34,68],[-34,27]]);
+      d.save();d.translate(111+j*230,8);d.rotate([-.018,.013,-.009,.016][j]);
+      const paper=d.createLinearGradient(-88,0,72,252);
+      paper.addColorStop(0,'#fff9e3');paper.addColorStop(.75,'#fce8c4');paper.addColorStop(1,'#dfbf94');
+      d.save();d.shadowColor='#211028bb';d.shadowOffsetY=4;d.shadowBlur=4;
+      facet(paper,[-103,0],[103,0],[103,229],[81,250],[-103,250]);d.restore();
+      facet('#b49672',[79,226],[103,229],[81,250]);
+      facet('#fff7dc',[83,230],[103,229],[81,250]);
+      d.fillStyle='#52444d';d.font='600 22px Onest, sans-serif';d.fillText('0'+(j+1),-89,34);
+      d.translate(0,137);d.scale(1.16,1.16);
+      d.lineWidth=2.6;d.strokeStyle='#56436b';d.lineJoin='round';
+      const tip=[0,-68],front='#ac99cc',lit='#ddd3ed',shade='#796699';
       if(j===3){
-        fold([[-72,49],[72,-71],[-2,42],[-24,26]]);
-        fold([[34,63],[72,-71],[-24,26]]);
+        const nose=[72,-71],spine=[-24,26];
+        facet('#56436b',[-38,45],nose,[-2,42]);
+        facet(lit,[-72,49],nose,spine);d.stroke();
+        facet(front,[34,63],nose,spine);d.stroke();
+        facet(shade,spine,nose,[-6,35]);
+        facet('#f8ecff',[-70,48],nose,[-47,38]);
       }else{
+        const w=j===2?34:47,h=j===0?-68:j===1?-21:27;
+        facet(front,tip,[w,h],[w,68],[-w,68],[-w,h]);d.stroke();
+        facet('#c8b9e1',tip,[-w,h],[-w,68],[0,68]);
+        if(j){
+          const crease=[0,j===1?16:51];
+          facet(lit,tip,[-w,h],crease);d.stroke();
+          facet(shade,tip,[w,h],crease);d.stroke();
+        }
         d.setLineDash([6,5]);d.beginPath();d.moveTo(0,-68);d.lineTo(0,68);d.stroke();
-        if(j){d.beginPath();d.moveTo(0,-68);d.lineTo(j===1?47:34,j===1?-21:27);d.lineTo(0,16);d.lineTo(j===1?-47:-34,j===1?-21:27);d.stroke()}
       }
       d.restore();
     }
@@ -958,6 +991,12 @@ window.iskraDolyame = function (a) {
     list.forEach((m,i)=>inst.setMatrixAt(i,m));a.scene.add(inst);
   });
 
+  // The board compresses some lights. Batch only after the final transforms.
+  const glowBatch=new T.InstancedMesh(glowQuad,bloom,halos.length);
+  halos.forEach((o,i)=>{
+    o.updateMatrix();glowBatch.setMatrixAt(i,o.matrix);a.scene.remove(o);
+  });
+  a.scene.add(glowBatch);
   function projectDisplay(kind, focus = '', canvas = document.createElement('canvas'), launched = false) {
     const board = kind === 'board';
     canvas.width = board ? 1536 : 768;
@@ -1054,7 +1093,22 @@ window.iskraDolyame = function (a) {
     return canvas;
   }
   let shown = '', presenting = false;
-  return function updateBoard(label = '', launched = false) {
+  // Only allocate the hanging print on first use. The frame loop never
+  // redraws it. Subsequent edits reuse both the texture and the mesh.
+  let flake;
+  return function updateBoard(label = '', launched = false, pattern) {
+    if(pattern!==undefined){
+      if(pattern){
+        if(!flake){
+          flake=plane(-4.54,2.5,-4.62,.93,2.79,canvas(192,576),.1);
+          flake.name='Бумажная снежинка';
+        }
+        const map=flake.material.map;
+        window.iskraPaper.draw(map.image,pattern);
+        map.needsUpdate=true;
+      }
+      if(flake)flake.visible=!!pattern;
+    }
     if ((label === shown && presenting === launched) || !['', 'Даты платежей', 'Остаток к оплате'].includes(label)) return;
     shown = label;presenting = launched;
     projectDisplay('board', label, board, launched);

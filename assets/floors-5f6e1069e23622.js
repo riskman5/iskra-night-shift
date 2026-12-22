@@ -316,7 +316,7 @@ function open(opts={}){
       sceneFloor=floor;view?.make(floor);view?.fit();
       if(view?.horns)stations.horns=view.horns.stop;
       if(floor===5)view?.payments(shift);
-      if(floor===4)view?.design?.(project.design,project.launched);
+      if(floor===4)decorate();
       arrive(names[floor][0]);
     }
     refresh();
@@ -573,7 +573,7 @@ function open(opts={}){
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
       to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
-      to('Ася · продукт','asya'),to('Мастерская','studio'),
+      to('Ася · продукт','asya'),to('Мастерская · Снежинка','studio'),
       to('Игра · Ровный счёт','splitGame'),...venueChoices(to),chair,back
     ]);
   }
@@ -783,10 +783,53 @@ function open(opts={}){
           ]);
         }],['Изменить макет',()=>walk('mira')],back
       ]);
-    }else if(order?.picked)coffee(true);
-    else say('Мастерская   /   Долями','Ребята ждут горячие напитки из Дринкита. Принесёшь их — сложим украшение для открытки.',[
-      ['Спуститься за напитками',()=>travel(3,'drinkit')],back
-    ]);
+    }else{
+      const delivered=order?.picked;
+      say('Мастерская   /   Долями',delivered?'Напитки на столе. Украсим открытку или мастерскую?':
+        'Здесь можно вырезать снежинку. А если принесёшь ребятам напитки из Дринкита, сложим фигурку для открытки.',[
+        delivered?['Сложить фигурку для открытки',()=>coffee(true)]:['Спуститься за напитками',()=>travel(3,'drinkit')],
+        [window.iskraPaper?.saved?'Изменить снежинку':'Вырезать снежинку',paperStudio],back
+      ]);
+    }
+  }
+  let cutout;
+  function decorate(){
+    // A slow or unavailable editor must never delay the elevator or the calendar.
+    if(!window.iskraPaper){
+      view?.design(project.design,project.launched);
+      load(files.paper).then(()=>{
+        if(!closed&&sceneFloor===4&&window.iskraPaper?.saved){decorate();refresh()}
+      },()=>{});
+      return;
+    }
+    const pattern=window.iskraPaper.saved;
+    if(view)return view.design(project.design,project.launched,pattern);
+    if(!pattern){cutout?.remove();cutout=null;return}
+    if(!cutout){
+      cutout=document.createElement('canvas');cutout.id='floorSnow';
+      cutout.width=160;cutout.height=480;cutout.setAttribute('aria-hidden','true');
+      canvas.after(cutout);
+    }
+    window.iskraPaper.draw(cutout,pattern);
+  }
+  function paperStudio(){
+    if(!window.iskraPaper){
+      say('Мастерская','Достаём бумагу…',[back]);
+      const waiting=choices[0];
+      load(files.paper).then(()=>{
+        if(!closed&&choices[0]===waiting){resume();paperStudio()}
+      },()=>{
+        if(!closed&&choices[0]===waiting)say('Мастерская','Не удалось загрузить узоры.',[['Повторить',paperStudio],back]);
+      });
+      return;
+    }
+    stop();nested=true;
+    window.iskraPaper.open(dlg,note=>{
+      if(note)decorate();
+      nested=false;last=performance.now();resume();
+      if(note)cue.textContent=note;
+      act.focus({preventScroll:true});
+    },sound);
   }
   function placeTray(){
     if(floor===3)view?.serve({mask:cart,tray,fork,total:amount(cart),paid:!!paid,placed:here==='table'&&!!paid});
@@ -1047,6 +1090,7 @@ function open(opts={}){
   function displayMode(){
     canvas.hidden=!view;
     dlg.dataset.floor=floor;dlg.classList.toggle('sfSteps',!view);
+    if(floor===4)decorate();
     el('Hint').textContent=view?'WASD · идти      Тяни мышью · осмотр      E · действие':'Выбирай следующую остановку';
   }
   // All inter-floor callbacks resume after the doors open. Keep the
@@ -1155,7 +1199,6 @@ function open(opts={}){
         view.make(floor);
         if(view.horns)stations.horns=view.horns.stop;
         if(n===5)view.payments(shift);
-        if(n===4)view.design?.(project.design,project.launched);
       }catch(err){
         console.warn('Переход к короткой прогулке',err);
         view.dispose();view=null;
@@ -1423,14 +1466,25 @@ function open(opts={}){
   el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
   go.onclick=()=>{if(view?.horns?.phase)leaveHorns();else if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
   act.onclick=run;
-  // Chromium can suppress the first click after a quick swipe. Keep a tap
-  // responsive even when it follows the aiming gesture in the same frame.
-  for(const button of [act,go])button.addEventListener('touchend',e=>{
-    if(!view?.horns?.phase||!e.cancelable)return;
-    const t=e.changedTouches[0];
-    e.preventDefault();
-    if(document.elementFromPoint(t.clientX,t.clientY)===button)button.click();
-  },{passive:false});
+  // Browsers omit click for a second thumb on the controls and sometimes
+  // for a tap immediately after aiming the chair. Commit only on release.
+  for(const button of [act,go]){
+    let tap=null;
+    button.addEventListener('touchstart',e=>{
+      tap=e.touches.length>1&&(joystick!==null||look)
+        ?{id:e.changedTouches[0].identifier,station:here,label:button.textContent}:null;
+    },{passive:true});
+    button.addEventListener('touchcancel',()=>{tap=null});
+    button.addEventListener('touchend',e=>{
+      const t=e.changedTouches[0],start=tap;
+      tap=null;
+      if(!e.cancelable||(!start&&!view?.horns?.phase))return;
+      e.preventDefault();
+      // Walking while holding a button can put a different action under it.
+      if(start&&(t.identifier!==start.id||here!==start.station||button.textContent!==start.label))return;
+      if(document.elementFromPoint(t.clientX,t.clientY)===button)button.click();
+    },{passive:false});
+  }
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};
   window.addEventListener('keydown',down,true);
   window.addEventListener('keyup',up,true);

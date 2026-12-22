@@ -153,3 +153,66 @@
 }
 @keyframes liftReady{to{transform:translateX(150%)}}
 @keyframes liftArrival{from{filter:brightness(.62)}}
+
+/* Paper cutout on the same workbench in the stills viewer. */
+#floors #floorSnow{display:none;pointer-events:none}
+#floors.sfSteps[data-station=studio]:is([data-mode=walk],[data-mode=reply]) #floorSnow{
+  display:block;position:absolute;left:47%;top:17%;width:min(20vh,28vw);height:auto;
+  transform:translate(-50%,-83.33%);filter:drop-shadow(2px 5px 4px #180e284d)
+}
+#snowStudio::backdrop{background:#0d0b20c9;backdrop-filter:blur(10px)}
+#snowStudio[open]{
+  --diam:min(41vw,72vh,530px);
+  position:fixed;inset:0;margin:0;width:100%;height:100%;max-height:none;max-width:none;
+  border:0;padding:var(--top) var(--right) var(--base) var(--edge);box-sizing:border-box;
+  display:grid;grid-template-columns:var(--diam) min(40vw,375px);gap:6vw;align-items:center;
+  justify-content:center;align-content:safe center;color:#fffaf4;
+  background:linear-gradient(120deg,#62589126,#12102538);font:inherit;text-align:left;overflow:auto
+}
+#snowStudio .snowProof{
+  position:relative;width:var(--diam);height:var(--diam);border-radius:50%;
+  background:radial-gradient(closest-side,#7e8cc449,transparent);
+  border:1px dashed #fff4da38
+}
+#snowStudio .snowProof:after,#snowStudio .snowProof:before{
+  content:'';position:absolute;inset:6%;border-radius:50%;border:1px solid #fff4da26;pointer-events:none
+}
+#snowStudio .snowProof:after{inset:-3px calc(50% - 3px) auto;width:6px;height:6px;background:var(--paper)}
+#snowStudio .snowProof canvas{
+  position:relative;width:94%;height:94%;margin:3%;background:none;
+  filter:drop-shadow(2px 8px 6px #08091c6e);pointer-events:none
+}
+#snowStudio small{display:block;font-size:clamp(11px,1vw,14px);color:var(--ink);text-transform:uppercase;letter-spacing:.16em}
+#snowStudio h2{font:710 clamp(32px,4.2vw,64px)/1.1 Onest,sans-serif;letter-spacing:-.05em;color:inherit;margin:.15em 0 .65em}
+#snowStudio .snowCuts button{
+  width:100%;min-height:clamp(46px,8vh,66px);display:flex;align-items:center;border-top:1px solid #fff3;
+  border-radius:0;gap:.7em
+}
+#snowStudio .snowCuts span{font-size:.9em;font-weight:460;opacity:.8;margin-right:auto}
+#snowStudio .snowCuts strong{font-weight:620}
+#snowStudio .snowCuts button:last-child strong:before{
+  content:'';display:inline-block;vertical-align:.08em;background:var(--paper);
+  width:.53em;height:.53em;margin-right:.6em;transform:rotate(45deg)
+}
+#snowStudio .snowCuts button:after{
+  content:'';width:.42em;height:.42em;border:solid var(--ink);border-width:2px 2px 0 0;
+  transform:rotate(45deg);margin-right:.4em
+}
+#snowStudio footer{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:clamp(12px,4vh,40px) 0 0}
+#snowStudio #snowHang{font-size:1.18em;color:var(--ink)}
+#snowStudio #snowHang:before{content:'✧';font:1.36em/1 serif}
+#snowStudio #snowUndo{opacity:.8;font-size:.9em}
+#snowStudio #snowExit{position:absolute;top:var(--top);right:var(--right);justify-content:center;font-size:28px;line-height:1}
+@media(orientation:portrait){
+  #snowStudio[open]{--diam:clamp(116px,100vh - 330px,min(70vw,440px));grid-template-columns:min(100%,380px);justify-items:center;gap:3vh}
+  #snowStudio section{width:100%}
+  #snowStudio h2{margin-bottom:.36em}
+  #floors.sfSteps[data-station=studio]:is([data-mode=walk],[data-mode=reply]) #floorSnow{left:45%;top:18%}
+}
+@media(max-height:430px) and (orientation:landscape){
+  #snowStudio[open]{--diam:min(34vw,68vh);grid-template-columns:var(--diam) min(49vw,320px);gap:5vw;font-size:15px}
+  #snowStudio h2{font-size:26px;margin:0 0 8px}
+  #snowStudio small{display:none}
+  #snowStudio footer{margin-top:5px}
+  #snowStudio #snowExit{top:0;right:var(--right)}
+}
