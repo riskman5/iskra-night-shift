@@ -206,7 +206,8 @@ window.iskraSports.open=function(opts){
     });
     function key(e){
       e.stopPropagation();
-      if(e.altKey||e.ctrlKey||e.metaKey)return;
+      // Always release held movement/charge keys, even after Ctrl or Alt.
+      if(e.type==='keydown'&&(e.altKey||e.ctrlKey||e.metaKey))return;
       const code=e.code,down=e.type==='keydown';
       if(code==='Tab')return;
       if(code==='Escape'){e.preventDefault();if(down&&!e.repeat)exit();return}
