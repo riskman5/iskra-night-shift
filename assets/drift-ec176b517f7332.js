@@ -1937,6 +1937,12 @@
   #drift .dGarage .dActions button{font-size:clamp(13px,3.8vw,15px);padding-inline:0}
   #drift .dGarage .primary{white-space:normal;text-wrap:balance}
 }
+@media(max-aspect-ratio:82/100){
+  #drift .dSpeak{bottom:max(31%,calc(var(--bot) + 143px))}
+}
+@media(min-aspect-ratio:82/100) and (max-width:420px) and (max-height:479px){
+  #drift .dSpeak{left:auto;right:var(--end);width:max(49%,155px);bottom:calc(var(--bot) + 112px)}
+}
 </style>
   <canvas class="dWorld" aria-label="Закрытая подземная парковка"></canvas>
   <div class="dMenu">

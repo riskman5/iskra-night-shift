@@ -41,6 +41,11 @@ window.iskraLiminal=(()=>{
             }else{
               const clock=first&&px===-1.96&&z===-size&&row===1;
               add(clock?'clock':'desk',px,pz-.35,.74,.4);
+              // The three switches belong to the actual entrance, never a repeated wing.
+              if(first&&z===0&&row===-1){
+                const bit=i===start&&side===1?1:i===start-2&&side===1?2:i===start+2&&side===-1?4:0;
+                if(bit)fixtures[fixtures.length-1].star=bit;
+              }
               add('seat',px,pz+.35,.34,.36);
               if(first?abs(px)<2&&!clock||abs(px)>8&&row<0:roll>.88)
                 add('plant',px-side*.966,pz,.206,.563);
@@ -120,6 +125,12 @@ window.iskraLiminal=(()=>{
     wall=next[exit]^2;
     while(doors[exit]&(1<<wall))wall=(wall+1)%4;
     measure(exit);
+    // Among equally short routes take the unobstructed cross aisle back
+    // to the lift before turning into the central passage.
+    for(let j=1;j<=wing;j++){
+      next[start+j]=3;
+      next[start-j]=1;
+    }
     return {doors,distance,next,exit,wall,office:offices(doors,exit,seed)};
   }
   // Sliding collision against partitions, including the ends of walls in the adjacent bay.
@@ -136,8 +147,9 @@ window.iskraLiminal=(()=>{
   }
   function occupied(map,i,a,b,eye){
     for(const f of map.office(i)){
-      if(eye&&f.kind!=='pod')continue;
-      if(abs(a-f.x)<f.w+.31&&abs(b-f.z)<f.d+.31)return true;
+      // A monitor or a chair back can hide the entire walker from the lens.
+      const pad=eye&&f.kind!=='pod'?0:.31;
+      if(abs(a-f.x)<f.w+pad&&abs(b-f.z)<f.d+pad)return true;
     }
     return false;
   }
@@ -177,16 +189,25 @@ window.iskraLiminal=(()=>{
       grain(g,w,h,12);
     });
     // Staggered oak planks, with the light reflected below the linear pendants.
-    const boards=art(T,768,768,(g,w,h)=>{
+    const boards=art(T,640,640,(g,w,h)=>{
       g.fillStyle='#443933';g.fillRect(0,0,w,h);
       for(let y=0;y<h;y+=32){
-        for(let x=-random()*238;x<w;x+=256){
-          const k=floor(random()*22);
-          g.fillStyle='rgb('+(86+k)+','+(73+k)+','+(67+k)+')';
-          g.fillRect(x,y,255,31.5);
-          for(let i=0;i<51;i++){
-            const a=x+random()*125,b=y+random()*30;
-            g.fillStyle=i%3?'#392d2819':'#ffead71a';g.fillRect(a,b,random()*130,random()*1.5);
+        // Wrap each course at the tile boundary, including the grain around knots.
+        const offset=floor(random()*156);
+        for(let j=0;j<3;j++){
+          const x=round(j*w/3)-offset,k=floor(random()*23),knot=42+random()*116;
+          for(const left of [x,x+w]){
+            if(left>=w)continue;
+            g.fillStyle='rgb('+(89+k)+','+(74+k)+','+(64+k)+')';
+            g.fillRect(left,y,213,31);
+            g.fillStyle='#ffdfbe35';g.fillRect(left,y,213,1);g.fillRect(left,y,1,31);
+            for(let i=0;i<19;i++){
+              const v=y+2+i*1.48,b=(i-9)*exp(-((i-9)**2)/26);
+              g.strokeStyle=i%3?'#39251d37':'#ffe2b81f';g.lineWidth=.7;
+              g.beginPath();g.moveTo(left,v);
+              g.bezierCurveTo(left+42,v-2,left+knot-30,v+b*2.6,left+knot,v+b);
+              g.quadraticCurveTo(left+knot+24,v-b*.8,left+213,v);g.stroke();
+            }
           }
         }
       }
@@ -231,15 +252,39 @@ window.iskraLiminal=(()=>{
     const light=new T.DirectionalLight(0xfff7ed,1.82);
     light.position.set(-1.6,4,1.7);
     scene.add(light,new T.HemisphereLight(0xeef6ff,0xb9b2ac,1.52));
+    const furniture=[],clip=new T.Frustum(),vp=new T.Matrix4();
+    function upload(attr,count){
+      attr.clearUpdateRanges();
+      attr.addUpdateRange(0,count*attr.itemSize);
+      attr.needsUpdate=true;
+    }
+    // Dense fixtures have baked colours, unit scale and no reflection pass.
+    // Cache bounds on a room change and repack only when the visible set changes.
+    function cullFurniture(){
+      camera.updateMatrixWorld();
+      clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      for(const group of furniture){
+        const {mesh,bounds,matrices,indices}=group;
+        let visible=0,changed=false;
+        for(let j=0;j<group.count;j++){
+          if(!clip.intersectsSphere(bounds[j]))continue;
+          if(indices[visible]!==j){
+            indices[visible]=j;changed=true;
+            mesh.setMatrixAt(visible,matrices[j]);
+          }
+          visible++;
+        }
+        if(changed||visible>mesh.count)upload(mesh.instanceMatrix,visible);
+        mesh.count=visible;
+      }
+    }
     function batch(geometry,n,map,shaded=false,transparent=false){
       const params=map?{map}:{};
-      if(geometry.attributes.color)params.vertexColors=true;
       if(transparent)Object.assign(params,{transparent:true,depthWrite:false});
       const mat=shaded?new T.MeshLambertMaterial(params):new T.MeshBasicMaterial(params);
       const mesh=new T.InstancedMesh(geometry,mat,n);
-      // The reflection camera only needs the architecture behind the arch.
-      if(params.vertexColors)mesh.layers.set(1);
-      mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;batches.push(mesh);
+      mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;
+      batches.push(mesh);
       return (x,y,z,w,h,d,c,ry=0,rx=0,rz=0)=>{
         if(mesh.count>=n)return;
         obj.position.set(x,y,z);obj.rotation.set(rx,ry,rz,'YXZ');obj.scale.set(w,h,d);obj.updateMatrix();
@@ -286,7 +331,20 @@ window.iskraLiminal=(()=>{
       geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
       geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
       geo.computeVertexNormals();
-      return batch(geo,n,null,true);
+      const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}),n);
+      mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;
+      mesh.layers.set(1);
+      geo.computeBoundingSphere();
+      const bounds=Array.from({length:n},()=>geo.boundingSphere.clone());
+      const matrices=Array.from({length:n},()=>new T.Matrix4());
+      const group={mesh,bounds,matrices,indices:new Int16Array(n),count:0};
+      furniture.push(group);
+      return (x,z,ry=0)=>{
+        if(group.count>=n)return;
+        const j=group.count++;
+        matrices[j].makeRotationY(ry).setPosition(x,0,z);
+        bounds[j].copy(geo.boundingSphere).applyMatrix4(matrices[j]);
+      };
     }
     function buildSeat(box,pipe,face){
       const graphite=0x222934,trim=0x262c36,cloth=0x2e3540,steel=0x87939e;
@@ -517,6 +575,43 @@ window.iskraLiminal=(()=>{
       grad.addColorStop(0,'#3e5268');grad.addColorStop(1,'#090f1b');
       g.fillStyle=grad;g.fillRect(0,0,384,216);shield(g,192,106,1.13);
     });
+    function winter(g,on){
+      const rand=randomFrom(1717),sky=g.createRadialGradient(96,51,3,96,51,99);
+      sky.addColorStop(0,on?'#c97520':'#286b84');sky.addColorStop(1,'#081333');
+      g.fillStyle=sky;g.fillRect(0,0,192,108);
+      for(let i=0;i<56;i++){
+        g.fillStyle=i%4?'#ffffff88':'#fff0ba';g.fillRect(rand()*192,rand()*105,2,2);
+      }
+      for(let i=0;i<20;i++){
+        const y=104-rand()*29;
+        g.fillStyle='#0a1930';g.fillRect(i*10,y,11,34);
+        g.fillStyle='#ffe0a8';g.fillRect(i*10+3,y+6,3,3);
+      }
+      g.beginPath();
+      for(let i=0;i<10;i++){
+        const r=i%2?18:42,a=i*PI/5;
+        g.lineTo(96+r*sin(a),51-r*cos(a));
+      }
+      g.closePath();g.lineJoin='round';g.strokeStyle=on?'#fff5be':'#ffe261';g.lineWidth=6;
+      if(on){g.fillStyle='#ffd02c';g.fill()}
+      g.stroke();
+    }
+    const unlitStar=print('star',192,108,g=>winter(g,false),3);
+    const litStar=print('litStar',192,108,g=>winter(g,true),3);
+    // One texture and one draw for all strands, including the bloom around each bulb.
+    const festoon=print('lights',512,112,g=>{
+      const dip=x=>8+58*(1-((x-256)/256)**2);
+      g.strokeStyle='#27232d';g.lineWidth=2.4;
+      g.beginPath();g.moveTo(0,8);g.quadraticCurveTo(256,124,512,8);g.stroke();
+      for(let x=16;x<512;x+=32){
+        const y=dip(x)+10,c=['#ffba35','#ffe28c','#ff7859','#ffda5c','#64f4cd'][(x-16)/32%5];
+        g.fillStyle='#2f3039';g.fillRect(x-2,y-11,4,9);
+        const glow=g.createRadialGradient(x,y,2,x,y,29);
+        glow.addColorStop(0,c);glow.addColorStop(.3,c+'92');glow.addColorStop(1,c+'00');
+        g.fillStyle=glow;g.fillRect(x-29,y-29,58,58);
+        g.fillStyle='#fffbd5';g.beginPath();g.ellipse(x,y,3.5,5,0,0,2*PI);g.fill();
+      }
+    },30,true);
     const clockFace=print('crt',420,310,(g,w,h)=>{
       const bg=g.createRadialGradient(193,118,36,204,147,252);
       bg.addColorStop(0,'#2e4257');bg.addColorStop(1,'#080e18');
@@ -552,17 +647,17 @@ window.iskraLiminal=(()=>{
         const close=dist<10;
         if(dist<15)shadowPatch(x,.005,z,f.w*3.4,f.d*3.7,1,0xffffff,0,-PI/2);
         if(kind==='plant'){
-          if(dist<13)planter(x,0,z,1,1,1,0xffffff);
+          if(dist<13)planter(x,z);
           else{
             box(x,.47,z,.39,.33,1.1,0x34383a);
             box(x,.766,z,.435,.29,1.155,0x487243);
           }
         }else if(kind==='pod'){
           const booth=x>0?pink:green;
-          booth(x,0,z,1,1,1,0xffffff);
+          booth(x,z);
           glass(x,1.15,z+.437,1.094,2.194,1,0xffffff);
         }else if(kind==='seat'){
-          if(dist<9)seat(x,0,z,1,1,1,0xffffff,(style-.5)*.54);
+          if(dist<9)seat(x,z,(style-.5)*.54);
           else{
             box(x,.446,z,.49,.091,.45,coal);
             box(x,.83,z+.24,.454,.594,.072,coal,0,.13);
@@ -570,14 +665,15 @@ window.iskraLiminal=(()=>{
           }
         }else{
           const clock=kind==='clock';
-          if(dist<12||clock)desk(x,0,z,1,1,1,0xffffff);
+          if(dist<12||clock)desk(x,z);
           else{
             box(x,.739,z,1.47,.05,.785,0xf8f9fb);
             box(x,1.17,z-.125,.76,.445,.047,0x172130);
             box(x,.65,z-.2,1.27,.96,.065,0x899299);
           }
           if(dist<12||clock){
-            const display=clock?clockFace:style<.13?brand:style<.31?desktop:idle;
+            const display=clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):
+              style<.13?brand:style<.31?desktop:idle;
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
             if(close){
@@ -793,11 +889,12 @@ window.iskraLiminal=(()=>{
     }
     terminal(start,2,false);terminal(map.exit,map.wall,true);
     const reserved=batches.map(o=>o.count);
-    let previous=-1;
-    function build(i){
-      if(previous===i)return;
-      previous=i;
+    let previous=-1,lights=0;
+    function build(i,state){
+      if(previous===i&&lights===state)return;
+      previous=i;lights=state;
       batches.forEach((o,j)=>o.count=reserved[j]);
+      for(const group of furniture){group.count=0;group.indices.fill(-1)}
       for(let v=-5;v<=5;v++)for(let u=-5;u<=5;u++){
         if(i%N+u<0||i%N+u>=N||floor(i/N)+v<0||floor(i/N)+v>=N)continue;
         const id=i+u+N*v,x=cx(id),z=cz(id),random=randomFrom(seed+Math.imul(pattern(id),163819));
@@ -807,8 +904,13 @@ window.iskraLiminal=(()=>{
         const dist=hypot(u,v)*size;
         if(dist>30)continue;
         const lit=lobby(id)||random()>.12;
+        const warm=lights&&lobby(id)&&abs(x)<=2*size&&(lights&(x<0?2:x>0?4:1));
+        if(warm){
+          for(const a of [0,PI])festoon(x,2.512,z-1.98,size,1.18,1,0xffffff,a);
+          glare(x,.009,z-.85,5.4,3.15,1,0xffb843,0,-PI/2);
+        }
         ground(x,0,z,size+.003,size+.003,1,lit?0xffffff:0x999eae,0,-PI/2);
-        ceiling(x,H,z,size+.003,size+.003,1,lit?0xe3e8ee:0x787c8f,0,PI/2);
+        ceiling(x,H,z,size+.003,size+.003,1,warm?0xffe6bd:lit?0xe3e8ee:0x787c8f,0,PI/2);
         if(dist<26)furnish(id,random);
         // Service trays behind the acoustic fins, with continuous light strips.
         for(const s of [-1,1]){
@@ -818,7 +920,7 @@ window.iskraLiminal=(()=>{
             for(let j=-2;j<=2;j++)if(j!==0)box(x,H-.16,line+j*.536,size,.117,.047,0x5d6872);
           }
           box(x,H-.172,line,size,.145,.126,0x676d75);
-          basic(x,H-.249,line,size,.012,.103,lit?0xfffdf3:0x8996a2);
+          basic(x,H-.249,line,size,.012,.103,warm?0xffe193:lit?0xfffdf3:0x8996a2);
           if(lit&&dist<16)glare(x,H-.257,line,size*1.6,.81,1,0xe0f5ff,0,PI/2);
         }
         if(id===start-N)guide(0,z-1.51,0);
@@ -852,9 +954,11 @@ window.iskraLiminal=(()=>{
           for(const s of [-1,1])shade(xx+dx[d]*s*.314,.001,zz+dz[d]*s*.314,size,.451,1,0xffffff,a+(s>0?PI:0),-PI/2);
         }
       }
-      for(const mesh of batches){
-        mesh.instanceMatrix.needsUpdate=true;
-        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+      // Only upload the live prefix. A rapid turn or a short trip can
+      // rebuild several rooms before the next render consumes the ranges.
+      for(const mesh of batches)if(mesh.count){
+        upload(mesh.instanceMatrix,mesh.count);
+        if(mesh.instanceColor)upload(mesh.instanceColor,mesh.count);
       }
     }
     const stripe=new T.MeshBasicMaterial({color:0xff9b54});
@@ -941,6 +1045,7 @@ window.iskraLiminal=(()=>{
       const tilt=atan2(1.52,arm)-min(.278,arm*.265);
       camera.position.set(p.x-s*arm,1.92+lift+min(.35,height),p.z+c*arm);
       camera.rotation.set(-tilt+clamp(pitch,-.64,.24)*min(.7,.36*arm),-yaw,0,'YXZ');
+      cullFurniture();
     }
     function dispose(){
       restore();
@@ -1092,7 +1197,9 @@ window.iskraLiminal=(()=>{
 #liminal .lStick b{position:absolute;inset:31%;border-radius:50%;background:#fffaddb8;pointer-events:none}
 #liminal .lExit{position:absolute;bottom:17%;left:var(--edge);white-space:nowrap;
   font-size:1.22em;font-weight:650;border-bottom:2px solid #fff3c9}
+#liminal .lStick:not([hidden]) ~ .lExit{left:50%;transform:translateX(-50%);bottom:55%;font-size:1.06em}
 @media(max-width:700px){#liminal .lExit{left:50%;transform:translateX(-50%);bottom:55%;font-size:1.06em}#liminal header p{font-size:14px}#liminal nav{flex-direction:column;align-items:end;gap:5px}}
+@media(max-width:700px) and (min-height:430px){#liminal .lGuide[hidden] ~ .lExit{bottom:66%}}
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 </style>
 <header><p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
@@ -1129,6 +1236,10 @@ window.iskraLiminal=(()=>{
       if(turn)return atan2(turn.x-p.x,p.z-turn.z);
       if(where===map.exit)return atan2(cx(where)+dx[map.wall]*half-p.x,p.z-cz(where)-dz[map.wall]*half);
       const d=map.next[where],j=where+step[d];
+      // A diagonal to the next room can cut straight through a desk.
+      // Return to the clear centre line first, as drawn by the floor guide.
+      if(abs(d%2?p.z-cz(where):p.x-cx(where))>.3)
+        return atan2(cx(where)-p.x,p.z-cz(where));
       return atan2(cx(j)-p.x,p.z-cz(j));
     }
     function update(){
@@ -1153,6 +1264,40 @@ window.iskraLiminal=(()=>{
     const clock=map.office(start-N).find(o=>o.kind==='clock');
     const toClock=()=>atan2(clock.x-p.x,p.z-clock.z+.14);
     const atClock=()=>hypot(p.x-clock.x,p.z-clock.z)<2.56;
+    const stars=[start,start-2,start+2].map(i=>map.office(i).find(f=>f.star));
+    const lightKey='iskra.liminal.lights.1';
+    // Low three bits are the discovered stations. Only a completed row can be switched off.
+    let lights=0,hintUntil=7;
+    try{
+      const stored=localStorage.getItem(lightKey);
+      if(/^(?:[0-7]|15)$/.test(stored))lights=Number(stored);
+    }catch{}
+    const litMask=()=>lights===15?0:lights;
+    const collected=()=>Number(!!(lights&1))+Number(!!(lights&2))+Number(!!(lights&4));
+    function station(){
+      if(abs(p.x)>12||abs(p.z)>4.2)return;
+      for(const f of stars){
+        if((lights&7)!==7&&(lights&f.star))continue;
+        if(hypot(p.x-f.x,p.z-f.z)<2.38)return f;
+      }
+    }
+    function clue(){
+      const next=stars.find(f=>!(lights&f.star));
+      if(!next)return 'Гирлянда 17 · 3/3. Управляй огнями у любой звезды.';
+      const side=next.x>p.x?'справа':'слева';
+      return 'Гирлянда 17 · '+collected()+'/3. Звезда '+side+' в первом ряду у лифта.';
+    }
+    function switchStar(f){
+      const complete=(lights&7)===7;
+      lights=complete?lights^8:lights|f.star;
+      try{localStorage.setItem(lightKey,String(lights))}catch{}
+      view.build(where,litMask());
+      audio.chime(litMask()?collected()-1:0);
+      tip.hidden=false;hintUntil=age+6;
+      tip.textContent=complete?(litMask()?'Гирлянда включена':'Гирлянда выключена'):
+        lights===7?'Гирлянда 17 · 3/3. Весь зал сияет!':clue();
+      leave.hidden=true;
+    }
     async function readClock(){
       chapter=true;reset();audio.hide();cancelAnimationFrame(frame);
       leave.hidden=true;tip.hidden=false;tip.textContent='Подключение к ночной смене…';
@@ -1167,7 +1312,7 @@ window.iskraLiminal=(()=>{
         tip.hidden=false;
         tip.textContent=error?'Связь прервалась. Попробуй ещё раз.':!won?'Найди освещённую дверь.':
           privateLine?'«Спасибо, что остался на линии». Теперь на часах полночь.':'«Слышно на всех этажах!» Теперь на часах полночь.';
-        age=0;mirrorAt=-1;
+        age=0;hintUntil=6;mirrorAt=-1;
         frame=requestAnimationFrame(loop);
       }
       try{
@@ -1179,6 +1324,8 @@ window.iskraLiminal=(()=>{
     function exit(){
       if(escaped||chapter)return;
       if(atClock())return readClock();
+      const star=station();
+      if(star)return switchStar(star);
       if(gallery.landing(p)){
         // The stair at the far end of this doorway is on the ceiling.
         reset();p.x=7.21;p.z=-33.3;yaw=0;pitch=.47;place();
@@ -1193,7 +1340,7 @@ window.iskraLiminal=(()=>{
     function place(){
       const id=cell(p.x,p.z);
       if(where!==id){
-        where=id;view.build(id);update();
+        where=id;view.build(id,litMask());update();
         if(id===map.exit){
           // Do not turn a held strafe into a step back out of the doorway.
           reset();
@@ -1240,12 +1387,15 @@ window.iskraLiminal=(()=>{
       place();
       view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt);
       const landing=gallery.landing(p);
-      const monitor=atClock();
-      leave.hidden=!landing&&!monitor&&where!==map.exit;
+      const monitor=atClock(),star=!monitor&&station();
+      leave.hidden=!landing&&!monitor&&!star&&where!==map.exit;
       if(!leave.hidden){
-        const left=sin(toClock()-yaw);
-        const arrow=!monitor||abs(left)<.45?'':left<0?'← ':'→ ';
-        const label=arrow+(monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):landing?'Шагнуть в свет':'Выйти')+(touch?'':' · E');
+        const left=sin((star?atan2(star.x-p.x,p.z-star.z):toClock())-yaw);
+        const arrow=(!monitor&&!star)||abs(left)<.45?'':left<0?'← ':'→ ';
+        const action=monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+          star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
+          landing?'Шагнуть в свет':'Выйти';
+        const label=arrow+action+(touch?'':' · E');
         if(leave.textContent!==label)leave.textContent=label;
       }
       if(show&&where!==map.exit){
@@ -1257,7 +1407,7 @@ window.iskraLiminal=(()=>{
         if(length.textContent!==label)length.textContent=label;
       }
       if(where===map.exit){tip.hidden=false;tip.textContent='Нашлась дверь!'}
-      else if(age>6)tip.hidden=true;
+      else if(age>hintUntil)tip.hidden=true;
       help.hidden=age>8||show;
     }
     let mirrorAt=-1,mirrorYaw=0,mirrorPitch=0;
@@ -1334,6 +1484,7 @@ window.iskraLiminal=(()=>{
     on(pad,'lostpointercapture',releaseStick);
     on(canvas,'webglcontextlost',close);
     if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.';
+    else tip.textContent='Найди выход. '+clue();
     root.prepend(canvas);document.body.append(root);root.showModal();root.focus({preventScroll:true});
     fit();place();frame=requestAnimationFrame(loop);
   }
