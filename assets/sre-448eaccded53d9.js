@@ -62,8 +62,8 @@
 }
 #sreDuty .srePlot input::-webkit-slider-thumb {width:1px;height:1px;appearance:none}
 #sreDuty .srePlot:focus-within {outline:2px solid var(--gold);outline-offset:6px}
-#sreDuty .srePlot:before {content:'';position:absolute;inset:0 auto 0 var(--sample);width:1px;background:linear-gradient(transparent,var(--accent) 35%,var(--accent) 65%,transparent);opacity:.62}
-#sreDuty .sreDot {position:absolute;left:var(--sample);width:10px;height:10px;transform:translate(-50%,-50%);background:var(--accent);border-radius:50%;box-shadow:0 0 0 6px #fff2,0 0 18px var(--accent)}
+#sreDuty .sreGuide {position:absolute;top:0;bottom:0;width:1px;background:linear-gradient(transparent,var(--accent) 35%,var(--accent) 65%,transparent);opacity:.62}
+#sreDuty .sreDot {position:absolute;width:10px;height:10px;transform:translate(-50%,-50%);background:var(--accent);border-radius:50%;box-shadow:0 0 0 6px #fff2,0 0 18px var(--accent)}
 #sreDuty .sreTimes,#sreDuty .sreCaption {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:clamp(13px,1.05vw,19px);color:var(--muted)}
 #sreDuty .sreTimes {position:relative}
 #sreDuty .sreTimes b {position:absolute;left:clamp(5.8em,var(--tick),100% - 5.8em);transform:translateX(-50%);white-space:nowrap;color:#eef2ff;font-weight:600}
@@ -162,6 +162,104 @@
   #sreDuty[data-stage] .sreRow {font-size:14px}
   #sreDuty[data-stage] p {font-size:16px;line-height:1.18;margin:.3em 0}
 }
+/* A fine dot grid and a soft edge light on the glass of Masha's terminal. */
+#sreDuty .sreBoard {
+  background:radial-gradient(ellipse closest-side,#417fb31a,transparent);
+}
+#sreDuty .srePlot,#sreDuty .sreSignal {
+  background:radial-gradient(circle at 1px 1px,#adceff27 .75px,transparent 1px) 0 0 / 8px 8px,
+    linear-gradient(#15324f66,#0b1c3155);
+  box-shadow:inset 0 1px #90c6ff29,inset 0 -1px #90c6ff29
+}
+#sreDuty .sreTrack:after {background:linear-gradient(#fff3,transparent 50%,#07102820),var(--c)}
+#sreDuty .sreTrack {background:repeating-linear-gradient(115deg,#add2ff17 0 3px,#add2ff0b 3px 6px)}
+#sreDuty .srePagerOpen {
+  font:640 clamp(15px,1.3vw,21px)/1.1 Onest,Arial,sans-serif;gap:.5em;
+  color:var(--gold);min-height:44px;margin-left:1.4em
+}
+#sreDuty .srePagerOpen svg {width:1.32em;height:1.32em;margin:0;stroke-width:1.65}
+#sreDuty .srePagerOpen small {font:inherit;font-size:.8em;border:1px solid #ffda6973;padding:.15em .36em;border-radius:4px}
+#sreDuty .srePagerOpen:disabled {opacity:1;cursor:default;color:var(--mint);filter:none}
+#sreDuty .srePagerOpen:disabled small {display:none}
+#sreDuty .sreSignal {
+  display:flex;gap:2%;align-items:flex-end;height:clamp(96px,19dvh,240px);
+  position:relative;margin:1em 0 .4em;isolation:isolate
+}
+#sreDuty .sreSignal i {
+  position:relative;flex:1;background:linear-gradient(#90c6ffba,#6388bf20);border-top:2px solid #9dc4f6
+}
+#sreDuty .sreSignal .sreWindow {position:absolute;top:0;bottom:0;background:#71f3c924;border-inline:1px dashed #71f3c999}
+#sreDuty .sreSignal i.inWindow {background:linear-gradient(#71f3c9bb,#71f3c914);border-color:var(--mint)}
+#sreDuty .sreSignal i.firstPing:after {
+  content:'';position:absolute;top:-1px;left:50%;transform:translate(-50%,-50%);
+  height:10px;width:10px;border:2px solid var(--navy);border-radius:50%;
+  background:white;box-shadow:0 0 0 4px #fff3,0 0 14px #afebff
+}
+#sreDuty .sreSignal hr {position:absolute;inset:auto 0 0;margin:0;border:0;border-top:2px dashed var(--gold)}
+#sreDuty .sreTuner {display:flex;align-items:center;gap:12px;margin-top:.6em}
+#sreDuty .sreTuner button {justify-content:center;font-size:24px;min-height:44px;width:44px;flex:none;color:var(--gold);padding:0}
+#sreDuty .sreTuner input {appearance:none;flex:1;width:0;min-width:0;height:44px;margin:0;cursor:pointer;touch-action:pan-y;
+  background:linear-gradient(to right,var(--gold) var(--fill),#4f6480 var(--fill)) center / 100% 3px no-repeat
+}
+#sreDuty .sreTuner input::-webkit-slider-thumb {
+  appearance:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--gold);
+  background:var(--navy);box-shadow:0 0 0 4px #ffda6920,0 0 14px #ffda693d
+}
+#sreDuty .sreTuner input::-moz-range-thumb {
+  width:13px;height:13px;border-radius:50%;border:2px solid var(--gold);background:var(--navy)
+}
+#sreDuty .sreTuner input:focus-visible {outline:0;box-shadow:inset 0 -1px #ffda6970}
+#sreDuty .sreTuner button {border:1px solid #ffda693d;border-radius:50%}
+#sreDuty .sreTuner strong {min-width:3em;font-weight:670;font-size:clamp(18px,1.5vw,24px);color:var(--gold)}
+#sreDuty .sreTuner :disabled {opacity:.65;cursor:default}
+#sreDuty .sreTuner button:focus-visible {outline:1px solid var(--gold);text-decoration:none}
+#sreDuty .sreWindowTime {color:var(--mint);font-weight:650}
+#sreDuty[data-pager] .sreSource code {color:var(--gold)}
+@media(pointer:coarse){#sreDuty .srePagerOpen small {display:none}}
+@media(max-aspect-ratio:6/5) {
+  #sreDuty[data-stage] header {padding-top:0}
+  #sreDuty[data-stage] header>svg {display:none}
+  #sreDuty .srePagerOpen {margin:0}
+  #sreDuty .sreSignal {height:clamp(84px,17dvh,172px)}
+}
+@media(max-height:680px){
+  #sreDuty .sreSignal {margin:.55em 0 .32em;height:clamp(70px,19dvh,110px)}
+  #sreDuty .sreTuner {margin-top:0;gap:6px}
+  #sreDuty .sreTuner button {font-size:20px}
+  #sreDuty[data-stage] header {font-size:11px}
+}
+@media(max-height:550px) and (max-aspect-ratio:6/5){
+  #sreDuty[data-stage] header {min-height:13dvh;width:40%;line-height:1.15;padding:0}
+  #sreDuty .sreSignal {height:16dvh}
+}
+@media(max-height:460px) and (max-aspect-ratio:6/5) {
+  #sreDuty[data-stage] header {min-height:44px}
+  #sreDuty[data-stage] header>span {display:none}
+  #sreDuty[data-stage] .sreBlocks {gap:3px}
+  #sreDuty[data-stage] .sreRow {line-height:1.13}
+}
+@media(max-height:575px) and (min-aspect-ratio:6/5) {
+  #sreDuty[data-stage] header {min-height:44px;gap:6px}
+  #sreDuty[data-stage] header>svg {display:none}
+  #sreDuty .srePagerOpen {margin:0}
+  #sreDuty .sreSignal {height:23dvh}
+  #sreDuty .sreTuner strong {font-size:16px}
+  #sreDuty[data-pager] .sreTimes {font-size:12px}
+}
+@media(max-height:575px) and (min-aspect-ratio:6/5) and (max-width:570px) {
+  #sreDuty[data-stage] .sreRole {display:none}
+  #sreDuty[data-stage] .sreActor {gap:3px}
+  #sreDuty[data-stage] .srePortrait {height:53%}
+  #sreDuty[data-stage] .sreLayout {align-content:end}
+  #sreDuty[data-stage] .srePagerOpen small {display:none}
+  #sreDuty[data-stage] .sreSource {font-size:11px;gap:4px}
+}
+@media(min-width:590px) and (max-aspect-ratio:6/5) and (min-height:681px) {
+  #sreDuty[data-stage] .sreLayout {row-gap:1.4dvh;padding-bottom:max(2dvh,env(safe-area-inset-bottom))}
+  #sreDuty[data-stage] .sreTalk {margin-top:0}
+  #sreDuty[data-stage] .srePlot {height:12dvh}
+  #sreDuty[data-stage] p {font-size:clamp(20px,2.8dvh,27px)}
+}
 `;
 
   // One minute per sample. The threshold is a service objective, never a timer.
@@ -230,7 +328,7 @@
       rows:[['Переводы','в норме'],['Пуши','без дублей'],['Сигнал дежурному','через 30 с']]
     }
   ];
-  const format = n => n.toLocaleString('ru-RU');
+  const format = new Intl.NumberFormat('ru-RU').format;
   const clock = min => (21 + Math.floor(min / 60)) + ':' + String(min % 60).padStart(2,'0');
   function plot(board,metric,selected){
     const {name,unit,start,limit,max,values,mark,note} = metrics[metric];
@@ -266,12 +364,12 @@
           <path stroke="var(--gold)" vector-effect="non-scaling-stroke" stroke-dasharray="6 4" d="M0 ${target}H500"/>
           <polyline points="${points}"/>
         </svg>
-        <span class="sreDot"></span>
+        <span class="sreGuide"></span><span class="sreDot"></span>
         <input type="range" min="0" max="${last}" value="${selected[metric]??last}" aria-label="${name} по минутам">
       </div>
       <div class="sreTimes"><span>${clock(start)}</span><b>${note?note+' · '+clock(start+mark):clock(start+last/2)}</b><span>${clock(start+last)}</span></div>
       <div class="sreCaption">${goal}</div>`);
-    const dot = board.querySelector('.sreDot');
+    const dot = board.querySelector('.sreDot'), guide = board.querySelector('.sreGuide');
     const slider = board.querySelector('input');
     const output = board.querySelector('strong');
     const time = service.querySelector('time');
@@ -280,7 +378,7 @@
       const i = slider.valueAsNumber, amount = values[i];
       const label = format(amount) + (unit ? ' ' + unit : '');
       selected[metric] = i;
-      board.style.setProperty('--sample',100 * i / last + '%');
+      dot.style.left = guide.style.left = 100 * i / last + '%';
       board.style.setProperty('--accent',amount>limit ? high : normal);
       dot.style.top = y(amount) + '%';
       output.textContent = label;
@@ -315,6 +413,31 @@
   function summary(board,rows){
     board.insertAdjacentHTML('beforeend',`<div class="sreReport" style="--c:var(--mint)">
       ${rows.map(([k,v])=>`<div class="sreRow">${k}<b>${v}</b></div>`).join('')}</div>`);
+  }
+
+  // Measure one queue sample per minute. Page on the first sample at or
+  // above the threshold, even if a later spike would also have qualified.
+  const calls = [
+    {name:'Дринкит', start:120, window:[7,9], threshold:10,
+      lag:[4,9,21,13,8,11,17,24,31,39,54,45,19],
+      win:'Успели! Я позвала бариста к выдаче. Весь этаж с кофе.'},
+    {name:'Открытки', start:143, window:[5,6], threshold:55,
+      lag:[11,28,36,25,30,41,46,57,53,41,24,18,9],
+      win:'Ещё минута, и открытки бы застряли. Запускаю резервную очередь.'},
+    {name:'Салют', start:167, window:[8,9], threshold:30,
+      lag:[6,8,12,5,16,13,9,14,17,21,34,46,54],
+      win:'Успела переключить трансляцию. Салют увидят оба офиса!'}
+  ];
+  const pagerKey = 'iskra.sre.pager.1';
+  const firstPing = (call,value) => call.lag.findIndex(n=>n>=value);
+  const onTime = (call,i) => i>=call.window[0] && i<=call.window[1];
+  function readPager(){
+    try{
+      const values = JSON.parse(localStorage.getItem(pagerKey));
+      if(Array.isArray(values) && values.length<=calls.length && values.every((v,i)=>
+        Number.isInteger(v) && v>=5 && v<=60 && v%5===0 && onTime(calls[i],firstPing(calls[i],v))))return values;
+    }catch{}
+    return [];
   }
 
   // The missing order is independent of the two training incidents and of the player's wallet.
@@ -371,7 +494,7 @@
     report();
   }
 
-  function open({stage=0, save, close, portrait, briefing}={}){
+  function open({stage=0, save, close, portrait, briefing, ring}={}){
     if (active) return;
     let progress = Number.isInteger(stage) && stage>=0 && stage<=6 ? stage : 0;
     let step = progress;
@@ -390,7 +513,7 @@
         </header>
         <section class="sreBoard" aria-label="Телеметрия"></section>
         <div class="sreTalk">
-          <div class="sreActor"><b>Маша</b> SRE-лид</div>
+          <div class="sreActor"><b>Маша</b><span class="sreRole">SRE-лид</span></div>
           <p aria-live="polite"></p>
           <div class="sreChoices"></div>
         </div>
@@ -431,6 +554,106 @@
       button.onclick = fn;
       choices.append(button);
     }
+    let returnToDuty, tune;
+    if(!briefing)dlg.querySelector('header').insertAdjacentHTML('beforeend',`
+      <button type="button" class="srePagerOpen" aria-label="Пейджер Маши" aria-keyshortcuts="3">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4"/>
+          <path d="M7 5V2m-1 8h12v3H6zm0 6h3m2 0h2m2 0h3"/></svg>Пейджер<small>3</small>
+      </button>`);
+    const pager=dlg.querySelector('.srePagerOpen');
+    let saved = briefing ? [] : readPager();
+    function showPager(values){
+      const call = calls[values.length];
+      const counter = dlg.querySelector('.sreProgress');
+      pager.disabled=true;
+      dlg.dataset.pager=values.length;
+      board.style.removeProperty('--accent');
+      choices.replaceChildren();
+      tune=null;
+      counter.textContent=call?'Порог '+(values.length+1)+'/3':'Готово · 3/3';
+      if(!call){
+        board.innerHTML='<div class="sreService"><h2>Пейджер настроен</h2></div>';
+        summary(board,calls.map((c,i)=>[c.name,values[i]+' с · '+clock(c.start+firstPing(c,values[i]))]));
+        line.textContent='Три сигнала вовремя. Искра, принимаю дежурство! Можно налить какао.';
+        choose('К дежурству',returnToDuty);
+        choose('Настроить заново',()=>showPager([]));
+        choices.firstChild.focus({preventScroll:true});
+        dlg.scrollTop=0;
+        return;
+      }
+      const [from,to]=call.window, at=i=>clock(call.start+i);
+      // Each gap between columns is 2% of the chart width.
+      const width=102/call.lag.length;
+      board.innerHTML=`
+        <div class="sreSource"><b>Ожидание в очереди</b><code></code></div>
+        <div class="sreService"><h2>${call.name}</h2></div>
+        <div class="sreSignal" aria-hidden="true">
+          <span class="sreWindow" style="left:${from*width-1}%;width:${(to-from+1)*width}%"></span>
+          ${call.lag.map((s,i)=>`<i class="${onTime(call,i)?'inWindow':''}" style="height:${s*100/65}%"></i>`).join('')}
+          <hr>
+        </div>
+        <div class="sreTimes"><span>${at(0)}</span><span class="sreWindowTime">${at(from)} – ${at(to)}</span><span>${at(call.lag.length-1)}</span></div>
+        <div class="sreTuner">
+          <strong></strong>
+          <button type="button" aria-label="Снизить порог">−</button>
+          <input type="range" min="5" max="60" step="5" value="${call.threshold}" aria-label="Порог сигнала в секундах">
+          <button type="button" aria-label="Поднять порог">+</button>
+        </div>`;
+      const slider=board.querySelector('input'),buttons=board.querySelectorAll('button');
+      const bars=board.querySelectorAll('i'),rule=board.querySelector('hr');
+      const signal=board.querySelector('code'),threshold=board.querySelector('strong');
+      const task=matchMedia('(pointer:coarse)').matches
+        ? 'Меняй порог кнопками − и +. Первый звонок нужен в зелёной зоне.'
+        : 'Меняй порог стрелками ← →. Первый звонок нужен в зелёной зоне.';
+      line.textContent=task;
+      let ping=-1;
+      function preview(){
+        const v=slider.valueAsNumber;
+        bars[ping]?.classList.remove('firstPing');
+        ping=firstPing(call,v);
+        bars[ping]?.classList.add('firstPing');
+        threshold.textContent=v+' с';
+        slider.style.setProperty('--fill',100*(v-5)/55+'%');
+        rule.style.bottom=v*100/65+'%';
+        signal.textContent=ping<0?'Тишина':'Звонок '+at(ping);
+        slider.setAttribute('aria-valuetext',v+' с. '+signal.textContent+'. Цель с '+at(from)+' до '+at(to));
+        if(line.textContent!==task)line.textContent=task;
+      }
+      tune=delta=>{
+        if(delta>0)slider.stepUp();else slider.stepDown();
+        preview();
+      };
+      buttons[0].onclick=()=>tune(-1);
+      buttons[1].onclick=()=>tune(1);
+      slider.oninput=preview;
+      preview();
+      choose('Проверить порог',()=>{
+        if(!onTime(call,ping)){
+          line.textContent=ping<0?'Тишина. Очередь даже на пике не дошла до порога. Снизь его.':
+            ping<from?'Рановато! Это короткий всплеск, очередь справится сама. Подними порог.':
+              'Поздно, клиенты уже ждут. Снизь порог, чтобы позвать меня раньше.';
+          return;
+        }
+        values=values.concat(slider.valueAsNumber);
+        if(values.length>=saved.length){
+          saved=values;
+          try{localStorage.setItem(pagerKey,JSON.stringify(values))}catch{}
+        }
+        tune=null;
+        slider.disabled=buttons[0].disabled=buttons[1].disabled=true;
+        line.textContent=call.win;
+        ring?.();
+        signal.style.color='var(--mint)';
+        counter.textContent='Вовремя · '+values.length+'/3';
+        choices.replaceChildren();
+        choose(values.length===calls.length?'Посмотреть итог':'Следующая очередь',()=>showPager(values));
+        choose('К дежурству',returnToDuty);
+        choices.firstChild.focus({preventScroll:true});
+      });
+      choose('К дежурству',returnToDuty);
+      slider.focus({preventScroll:true});
+      dlg.scrollTop=0;
+    }
     function next(){
       step++;
       if(step>progress) {
@@ -440,6 +663,11 @@
       show(false,step===3);
     }
     function show(hint=false, halftime=false){
+      delete dlg.dataset.pager;
+      tune=null;
+      pager.disabled=false;
+      returnToDuty=()=>{show(hint,halftime);pager.focus({preventScroll:true})};
+      pager.onclick=()=>showPager(saved);
       const final = step===6;
       const review = final || halftime;
       const event = review ? reviews[final?1:0] : prompts[step];
@@ -484,7 +712,22 @@
       if(e.repeat&&(e.key==='Enter'||e.key===' ')){
         e.preventDefault();e.stopImmediatePropagation();return;
       }
-      const digit = Number(e.code?.match(/^(?:Digit|Numpad)([12])$/)?.[1]||e.key);
+      const digit = Number(e.code?.match(/^(?:Digit|Numpad)([123])$/)?.[1]||e.key);
+      if(digit===3 && pager && !pager.disabled){
+        e.stopImmediatePropagation();e.preventDefault();
+        if(!e.repeat)pager.click();
+        return;
+      }
+      if(tune && ['ArrowLeft','ArrowRight'].includes(e.key)){
+        e.stopImmediatePropagation();e.preventDefault();
+        tune(e.key==='ArrowLeft'?-1:1);
+        return;
+      }
+      if(tune && e.target.tagName==='INPUT' && e.key==='Enter'){
+        e.stopImmediatePropagation();e.preventDefault();
+        choices.firstChild.click();
+        return;
+      }
       const n = choices.children.length;
       const delta = e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
       if(delta && e.target.tagName==='INPUT') return;
@@ -492,7 +735,7 @@
       e.stopImmediatePropagation();
       e.preventDefault();
       if(e.repeat)return;
-      if(e.key==='Escape')leave();
+      if(e.key==='Escape')back();
       else if(delta){
         const index = Array.from(choices.children).indexOf(document.activeElement);
         choices.children[(Math.max(0,index)+delta+n)%n].focus();
@@ -508,8 +751,16 @@
         e.stopImmediatePropagation();
       }
     },true);
+    // The browser emits no click for the second finger while the first
+    // holds the chart. Require release on the original button.
+    dlg.addEventListener('pointerup',e=>{
+      if(e.pointerType!=='touch'||e.isPrimary)return;
+      const button=e.target.closest('button');
+      if(button && button.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
+    });
     dlg.querySelector('.sreExit').onclick = leave;
-    dlg.oncancel = e=>{e.preventDefault();leave()};
+    function back(){if(pager?.disabled)returnToDuty();else leave()}
+    dlg.oncancel = e=>{e.preventDefault();back()};
     document.body.append(dlg);
     dlg.showModal();
     active=true;

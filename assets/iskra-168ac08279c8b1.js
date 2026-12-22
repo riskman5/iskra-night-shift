@@ -66267,6 +66267,7 @@ const journey = (() => {
       pe();
       window.iskraSRE.open({
         portrait:window.iskraDutyPortrait,stage:before,
+        ring:()=>{if(tl){Vr();Yt("read")}},
         save(stage){
           if(stage===6)window.iskraMilestone("sre");
           if(story)journey.saveDuty(stage);
