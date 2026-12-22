@@ -7,7 +7,7 @@ const dutyLink=location.hash==='#sre'||location.hash==='#incident';
 const practiceTable=({'#billiards':0,'#smash':1,'#hockey':2,'#kicker':3})[location.hash];
 const practiceLink=practiceTable !== undefined;
 const poolLink=location.hash==='#pool';
-const outingLink=['#curling','#padel','#garden','#drift','#race'].includes(location.hash)?location.hash.slice(1):'';
+const outingLink=['#curling','#padel','#garden','#drift','#race','#payrun','#splitshot'].includes(location.hash)?location.hash.slice(1):'';
 if(dutyLink){
   const portrait=document.createElement('link');
   portrait.rel='preload';portrait.as='image';portrait.fetchPriority='high';
@@ -4145,7 +4145,7 @@ window.iskraDirections=function(ctx,w,h,left,right,split=.5){
 </script>
 <script src="./assets/life-4cdab9c112f62d.js"></script>
 <script defer src="./assets/horns-97d48b481b8928.js"></script>
-<script src="./assets/floors-6819c2ea2ac9ee.js"></script>
+<script src="./assets/floors-051af433a6900f.js"></script>
 </head><body>
 <script>
 // A double tap on a disappearing reply must not press the one that replaces it.
@@ -6455,7 +6455,7 @@ body #mirrorGate svg{stroke:var(--uiGold)}
   visibility();
 })();
 
-window.iskraLiteRoute = /^(?:#(?:short|billiards|smash|hockey|kicker|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|padel|curling|pool|poolrooms|liminal|2359|echo|link|parallax)|#wish\/[123])$/.test(location.hash);
+window.iskraLiteRoute = /^(?:#(?:short|billiards|smash|hockey|kicker|sre|incident|night|drinkit|floor3|dolyame|tpay|roof|drift|garden|race|payrun|splitshot|padel|curling|pool|poolrooms|liminal|2359|echo|link|parallax)|#wish\/[123])$/.test(location.hash);
 window.canPlay3D = (requested=false) => {
   if(window.iskraLiteRoute&&!requested)return false;
   // Probe the same canvas and attributes used by the renderer. No extra context on mobile.
@@ -11736,6 +11736,8 @@ window.iskraStartLite = function(deferredPosters){
   button('Матчбол с Павлом',()=>match(1,true,true),'',extras);
   button('Пул · Три лузы',()=>match(0,true,true),'',extras);
   button('Кёрлинг с Павлом',()=>window.iskraFloors.activity('curling',audio),'',extras);
+  button('Разбор по долям',()=>window.iskraFloors.activity('splitshot',audio),'',extras);
+  button('Платёж на ходу',()=>window.iskraFloors.activity('payrun',audio),'',extras);
   if(liteGym)button('В зал с Павлом',()=>{
     show('desk','ИСКРА    /    СПОРТ','В зал с Павлом','В каком городе тренируемся? Прогресс общий для двух залов.','liteHome');
     button('Москва · 17 → 2 этаж',()=>liteGym.open(true));
@@ -12198,7 +12200,7 @@ window.iskraStartLite = function(deferredPosters){
    lunch:['./assets/canteen-a21ed27c11388c.js','./assets/corridor-b2f5b1ae3007a4.js'],
    crew:'./assets/crew-19a9703b69db93.js',arcades:'./assets/arcades-62f845cd0c0d09.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
-   kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-625359d8d82037.js',pool:'./assets/pool-820019ff013f7c.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
+   kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-fcd3eeb5189574.js',pool:'./assets/pool-820019ff013f7c.js',baths:'./assets/baths-cdb68637c68643.js',liminal:'./assets/liminal-4ccf86f7e9572f.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',
    aftertime:'./assets/aftertime-001b9f1267ac73.js'
  };

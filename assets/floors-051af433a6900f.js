@@ -103,9 +103,10 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   const loading=document.createElement('dialog');
   loading.id='outingLoad';
   loading.innerHTML='<span role="status"></span> <button type="button">Отмена</button>';
+  const bonus=name==='payrun'?5:name==='splitshot'?4:0;
   const garage=name==='drift'||name==='race',curling=name==='curling',direct=name==='race'||name==='padel'||curling;
-  loading.dataset.place=garage?'Москва   /   Этаж '+String(floor).replace('-','−'):'Москва   /   Терраса';
-  loading.firstChild.textContent=garage?'Парковка':'Зимний сад';
+  loading.dataset.place=bonus?'Москва   /   Этаж '+bonus:garage?'Москва   /   Этаж '+String(floor).replace('-','−'):'Москва   /   Терраса';
+  loading.firstChild.textContent=bonus?(bonus===5?'Платёж на ходу':'Разбор по долям'):garage?'Парковка':'Зимний сад';
   document.body.append(loading);
   loading.showModal();active=true;
   window.dispatchEvent(new Event('iskra:duelopen'));
@@ -126,6 +127,13 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
   }
   loading.oncancel=loading.lastChild.onclick=close;
   try{
+    if(bonus){
+      await load(files.afterhours);
+      if(closed)return;
+      loading.close();
+      window.iskraAfterhours.open(bonus,close,matchMedia('(prefers-reduced-motion: reduce)').matches);
+      return;
+    }
     const canvas=document.createElement('canvas');
     const webgl=!flat&&window.WebGL2RenderingContext&&canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
     probe=webgl;
@@ -177,7 +185,7 @@ async function activity(name,sound,skin=0,floor=-2,flat=false){
     retry.textContent=interrupted?(garage?'На парковку':'В зимний сад'):'Повторить';
     retry.onclick=()=>{close();activity(name,sound,skin,floor)};
     loading.append(retry);
-    if(!flat){
+    if(!flat&&!bonus){
       const lite=document.createElement('button');
       lite.textContent=garage?'Гонка в 2D':curling?'Кёрлинг в 2D':'Падел в 2D';
       lite.onclick=()=>{close();activity(name,sound,skin,floor,true)};
@@ -400,15 +408,24 @@ function open(opts={}){
     5:[3,'drinkit','К выдаче','Забрать № 317'],
     6:[17,'','К Маше','']
   };
+  // Keep pickup local to this visit. An interrupted delivery resumes at
+  // the counter; the saved final step means Masha actually got her cup.
+  let carryingCocoa=false;
+  const incidentStop=()=>stops[carryingCocoa?6:incident.step];
   function followIncident(){
-    const [to,key]=stops[incident.step];
-    if(to===17)travel(17,null,()=>{close();incident.report()});
+    const [to,key]=incidentStop();
+    if(to===17)travel(17,null,()=>{
+      if(carryingCocoa)incident.advance();
+      close();incident.report();
+    });
     else travel(to,key);
   }
   function investigate(){
     const talk=(who,line,items)=>say(who+'   /   № 317',line,items,'sfTalk');
     function found(who,text,label){
-      incident.advance();update(true);
+      if(incident.step===5)carryingCocoa=true;
+      else incident.advance();
+      update(true);
       talk(who,text,[[label,followIncident],['Осмотреть этаж',()=>{}]]);
     }
     if(incident.step===1){
@@ -441,7 +458,7 @@ function open(opts={}){
     stop();callOnArrival=false;
     Object.assign(p,point(key),{yaw:pi,pitch:.07,facing:pi,shot:key,framed:true,focus:1});
     showLift('calling');sound('click');
-    const mission=incident&&stops[incident.step];
+    const mission=incident&&incidentStop();
     panel=window.iskraLift.panel({
       from:floor,limited:!opts.onStop&&!mission,mission:!!mission,suggested:mission?mission[0]:opts.suggested,
       onEnter(){
@@ -490,9 +507,10 @@ function open(opts={}){
   function canteenGoal(){return paid?'table':!tray?'tray':!fork?'fork':cart?'till':'salad'}
   function toCanteen(){travel(3,canteenGoal())}
   function venueChoices(to){
-    if(!view)return [];
+    const game=floor===5?'Платёж на ходу':'Разбор по долям';
+    if(!view)return [['Автомат · '+game,()=>visitWing('bonusGame')]];
     return [to('Т-Кадр · Сфотографироваться','photoWing'),
-      to(floor===5?'Игра · Платёж на ходу':'Игра · Разбор по долям','bonusGame'),
+      to('Игра · '+game,'bonusGame'),
       to('Автомат с едой','vendo')];
   }
   let interruptWing=null;
@@ -963,7 +981,7 @@ function open(opts={}){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
     }
     if(incident){
-      const [to,key,where,action]=stops[incident.step];
+      const [to,key,where,action]=incidentStop();
       game.hidden=true;
       const reached=!!key&&k===key;
       cue.textContent=reached?stations[k][0]+' · № 317':'Заказ № 317 · '+to+' этаж';
