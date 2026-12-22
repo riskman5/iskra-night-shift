@@ -504,7 +504,7 @@ window.iskraPromenade=async function(opts){
     const w=panel.clientWidth,h=panel.clientHeight;
     if(!w||!h)return;
     const ratio=garage?window.iskraDrift.scale(w,h,1.7,2350000):
-      min(devicePixelRatio,1.7,Math.sqrt(2350000/(w*h)));
+      window.iskraGarden.scale(w,h,1.7,2350000);
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio);
     camera.aspect=w/h;

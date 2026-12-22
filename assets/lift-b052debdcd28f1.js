@@ -238,8 +238,20 @@ function journey(root,view,from,to,skin,cancel,sound){
     if(skipped&&skip.textContent==='Вернуться')cancel();
     else skipped=true;
   }
-  pause.onclick=()=>hold(!paused);
-  skip.onclick=finish;
+  // While walking, a tap with the other hand may not generate a click.
+  // Accept that pointer here once, even if the browser also sends a click.
+  let handled=null;
+  function activate(button){
+    if(button===pause)hold(!paused);else finish();
+  }
+  pause.onpointerdown=skip.onpointerdown=e=>{
+    handled=null;
+    if(finger===null||e.isPrimary||e.button!==0)return;
+    e.preventDefault();handled=e.pointerId;activate(e.currentTarget);
+  };
+  pause.onclick=skip.onclick=e=>{
+    if(e.pointerId!==handled)activate(e.currentTarget);
+  };
   hold(false);
   const clamp=(a,b,c)=>Math.min(c,Math.max(a,b));
   const ease=f=>f*f*(3-2*f);
@@ -295,7 +307,7 @@ function journey(root,view,from,to,skin,cancel,sound){
     document.removeEventListener('visibilitychange',resetClock);
     root.classList.remove('waiting');
     controls(false);root.hidden=true;
-    skip.onclick=pause.onclick=null;
+    skip.onclick=pause.onclick=skip.onpointerdown=pause.onpointerdown=null;
   }
   return {tick,key,redraw,dispose};
 }

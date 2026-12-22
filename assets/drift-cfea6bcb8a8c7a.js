@@ -2315,6 +2315,10 @@
     el('.dBack').onclick=()=>garage(level);
     el('.dClose').onclick=el('.dExit').onclick=exit;
     el('.dPause').onclick=pause;
+    // A second finger gets no click while the first is steering or drifting.
+    listen(el('.dPause'),'pointerdown',e=>{
+      if(e.button===0&&!e.isPrimary){e.preventDefault();pause()}
+    });
     // Pointerdown spends the charge immediately. Ignore the follow-up click
     // even if a drift refills it before release. Keep assistive activation.
     nitro.onclick=e=>{if(!window.PointerEvent||!e.detail)boost()};

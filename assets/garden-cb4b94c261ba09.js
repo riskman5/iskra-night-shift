@@ -42,7 +42,11 @@ function turf(g,P,stroke,grain){
     for(const y of [3.5,16.5]){
       wash(4.47*side,y,3.4,4.5,'#7ce5fc9c');
       wash(3.7*side,y,2.3,2.9,'#7beaff55');
+      wash(3.45*side,y,1.8,1.45,'#c6f8ff42');
     }
+    // Sand gathers in the corners. The pile is flatter where players pivot.
+    for(const y of [2.45,17.55])wash(1.9*side,y,2.4,1.2,'#8eb6ed35');
+    for(const y of [.3,19.7])wash(4.65*side,y,.83,1.5,'#ddc89f47');
     // Shadows from the posts fan out from the nearest lamps.
     for(const y of [0,1.75,3.5,5.25,7,8.5,10,12,14,16,18,20]){
       const bend=(y-(y<10?3.5:16.5))*.23;
@@ -54,9 +58,20 @@ function turf(g,P,stroke,grain){
       g.fill();
       wash(4.99*side,y,.37,.32,'#031337aa');
     }
-    for(const y of [1,5,9,13,17,19])wash(5*side,y,.56,.85,'#ffdf9c62');
+    for(const y of [1,5,9,13,17,19])wash(5*side,y,.75,1.18,'#ffdf9c88');
     for(let j=0;j<8;j++)band((5-j*.042)*side,0,(4.958-j*.042)*side,20,'rgba(6,29,72,'+(.4-j*.05)+')');
     wash(side*4.93,10,.71,1.36,'#020f33ca');
+  }
+  // Short, paired light and dark sweeps where a shoe has slid on the pile.
+  // Use court metres to keep the same scuffs in the perspective backdrop.
+  for(const [x,y,d] of [[-2.7,2.5,1],[2,2.18,-1],[.78,4.7,1],[-3.7,5.1,-1],
+      [2.9,6.6,-1],[1.8,7.25,1],[-1.7,12,-1],[3,14,1],[-2.6,17.6,1],[1,18.2,-1]]){
+    for(let i=0;i<4;i++){
+      const h=y+i*.039;
+      g.beginPath();g.moveTo(...P(x,h));
+      g.quadraticCurveTo(...P(x+d*.21,h-.18),...P(x+d*(.8-i*.12),h+i*.04));
+      g.strokeStyle=i%2?'#c8eaff2b':'#01164533';g.lineWidth=stroke*.61;g.stroke();
+    }
   }
   // Stencilled end marks, outside the service boxes.
   for(const y of [1,19]){
@@ -78,7 +93,8 @@ function turf(g,P,stroke,grain){
   g.beginPath();
   for(const y of [3,17]){g.moveTo(...P(-5,y));g.lineTo(...P(5,y))}
   g.moveTo(...P(0,2.8));g.lineTo(...P(0,17.2));
-  g.lineWidth=stroke;g.strokeStyle='#f0fbff';g.stroke();
+  g.lineWidth=stroke*1.95;g.strokeStyle='#042d645e';g.stroke();
+  g.lineWidth=stroke*1.14;g.strokeStyle='#f0fbff';g.stroke();
   const shade=g.createLinearGradient(0,P(0,10)[1],0,P(0,9)[1]);
   shade.addColorStop(0,'#0318378b');shade.addColorStop(1,'#0b194b00');
   band(-5,9,5,10,shade);
@@ -119,8 +135,13 @@ function court({T,scene}){
   const pane=new T.MeshStandardMaterial({transparent:true,side:2,depthWrite:false,roughness:.18,
     opacity:.59,map:courtMap(T,256,384,(g,w,h)=>{
       const tint=g.createLinearGradient(0,0,0,h);
-      tint.addColorStop(0,'#96dfff63');tint.addColorStop(.32,'#417cb940');tint.addColorStop(.75,'#5596d235');
-      tint.addColorStop(1,'#96eaff83');g.fillStyle=tint;g.fillRect(0,0,w,h);
+      tint.addColorStop(0,'#d6f6ffb0');tint.addColorStop(.23,'#417cb940');tint.addColorStop(.65,'#5596d235');
+      tint.addColorStop(.92,'#70c2fd76');tint.addColorStop(1,'#e1faffbd');g.fillStyle=tint;g.fillRect(0,0,w,h);
+      // Polished edges catch the court lights. Frost collects at the sill.
+      g.fillStyle='#bce9ffaa';g.fillRect(0,0,5,h);g.fillRect(w-5,0,5,h);
+      g.fillStyle='#fff1c8a1';g.fillRect(0,6,w,4);g.fillRect(0,h-8,w,2);
+      g.fillStyle='#d5f1ff55';
+      for(let i=0;i<w;i+=2)g.fillRect(i,h,2,-4-11*Math.sin(5*i)**4);
       g.transform(1,0,-.53,1,0,0);g.fillStyle='#e0f7ff37';g.fillRect(120,0,32,h);g.fillRect(164,0,7,h);
       g.fillStyle='#fff9d332';g.fillRect(296,0,16,h);
     })});
@@ -205,7 +226,17 @@ function court({T,scene}){
   return {group,rear};
 }
 
-window.iskraGarden={court,open(opts={}){
+// The walk and the match share the canvas. Respect the office preset
+// when the phone rotates and when returning from the court.
+function gardenScale(w,h,limit,pixels){
+  try{
+    if(localStorage.getItem('iskra.visual.1')==='0'){
+      limit=.88;pixels=Math.min(pixels,navigator.maxTouchPoints?650000:1380000);
+    }
+  }catch{}
+  return Math.min(devicePixelRatio,limit,Math.sqrt(pixels/(w*h)));
+}
+window.iskraGarden={court,scale:gardenScale,open(opts={}){
   if(document.querySelector('#garden'))return;
   const root=document.createElement('dialog');
   root.id='garden';root.setAttribute('aria-label','Падел в зимнем саду');
@@ -264,6 +295,27 @@ window.iskraGarden={court,open(opts={}){
 #garden :is(section,footer) .primary:after{opacity:1}
 #garden :is(section,footer) button:focus-visible{outline:0}
 #garden :is(section,footer) button:focus-visible:after{height:2px;opacity:1}
+#garden:not([data-practice=yes]) .practice,#garden[data-mode=drill] header output,
+#garden:not([data-mode=drill]) :is(.marks,.target,.cursor,.gauge),#garden:not([data-phase=serve]) .gauge,
+#garden[data-phase=play] .cursor,
+#garden[data-mode=drill][data-phase=serve] footer b{display:none}
+#garden .practice{white-space:nowrap}
+#garden[data-phase=play] .target{opacity:.62}
+#garden:is([data-phase=point],[data-phase=over]) .cursor{width:8px;height:8px;background:#102b47;border-width:1px}
+#garden .marks{margin-right:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+#garden .marks strong{color:var(--gold);margin-left:.55em}
+#garden .target,#garden .cursor{pointer-events:none;position:absolute;left:0;top:0;border-radius:50%}
+#garden .target{
+  background:radial-gradient(ellipse closest-side,#ffdf5b 0 38%,#fffbdc 39% 42%,#1b98959c 45% 84%,#6bfff0 89% 99%,transparent 100%);
+  filter:drop-shadow(0 1px 2px #031b3c)
+}
+#garden .cursor{width:13px;height:13px;border:2px solid white;box-shadow:0 0 0 2px #11335a;background:#11335a63}
+#garden .cursor:after{content:"";position:absolute;inset:36%;background:white}
+#garden .gauge{width:min(23em,65%);margin-right:auto;font-size:clamp(13px,2.1vh,19px);font-weight:530}
+#garden .gauge div{height:6px;margin:10px 0 6px;background:#dae6ff8f;position:relative;border-radius:6px}
+#garden .gauge i,#garden .gauge em{position:absolute;top:0;bottom:0;background:#4cebd6;border-radius:4px}
+#garden .gauge i:after{content:"";position:absolute;inset:-1px var(--edge,30%);background:var(--gold);border-radius:2px}
+#garden .gauge em{width:4px;top:-6px;bottom:-6px;margin-left:-2px;background:white;box-shadow:0 0 4px #00102e}
 #garden aside{
   position:absolute;inset:0;display:grid;align-items:center;padding:max(20px,4vh) max(6vw,var(--side));
   background:linear-gradient(90deg,#050c20ca,#050c2087 41%,#050c2021 81%);
@@ -297,14 +349,14 @@ window.iskraGarden={court,open(opts={}){
   #garden .cue{top:calc(max(5px,env(safe-area-inset-top)) + 44px)}
 }
 </style>`+'<canvas aria-label="Искра внизу, Павел на дальней половине корта"></canvas>'+
-    '<header><output aria-label="Счёт"><span>Искра</span><b>0</b><i aria-hidden="true"></i><b>0</b><span>Павел</span></output>'+
+    '<header><div class="marks" aria-live="polite"><span></span><strong></strong></div><output aria-label="Счёт"><span>Искра</span><b>0</b><i aria-hidden="true"></i><b>0</b><span>Павел</span></output>'+
     '<button aria-label="Как играть">?</button><button aria-label="Пауза"><svg viewBox="0 0 24 24"><path d="M7 4h2v16H7zM15 4h2v16h-2z"/></svg></button>'+
     '<button aria-label="Выйти из сада"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></header>'+
-    '<footer><b></b><button hidden>Свеча</button><button class="primary">Подать</button></footer>'+
+    '<div class="target"></div><div class="cursor"></div><footer><b></b><div class="gauge"><span></span><div><i></i><em></em></div></div><button class="practice">На точность</button><button hidden>Свеча</button><button class="primary">Подать</button></footer>'+
     '<aside hidden><section><h2></h2><p></p><button class="primary"></button><button hidden>Сыграть с профи</button><button>Выйти</button></section></aside>';
   document.body.append(root);root.showModal();
   const el=q=>root.querySelector(q);
-  const [help,pause,exit,lob,hit,again,expert,leave]=root.querySelectorAll('button');
+  const [help,pause,exit,practice,lob,hit,again,expert,leave]=root.querySelectorAll('button');
   const [own,away]=root.querySelectorAll('output b');
   const shade=el('aside'),hint=el('footer b'),flat=el('canvas');
   let canvas=opts.world?.renderer.domElement||flat;
@@ -467,7 +519,7 @@ window.iskraGarden={court,open(opts={}){
     W=root.clientWidth;H=root.clientHeight;mid=W*.5;scale=clamp(H/720,.62,1.65);
     bottom=H-max(H*.121,69);top=H*(W<H?.32:.343);
     unit=min(W*.092,H*.12);vert=min(H*.086,unit*1.31);
-    pixel=min(devicePixelRatio,2,sqrt(2400000/(W*H)));
+    pixel=model?gardenScale(W,H,2,2400000):min(devicePixelRatio,2,sqrt(2400000/(W*H)));
     if(model){model.fit();return}
     for(const target of [canvas,backdrop]){
       target.width=W*pixel;target.height=H*pixel;
@@ -572,6 +624,7 @@ window.iskraGarden={court,open(opts={}){
       line([x,n-3],[x,n+3],'#ffd367',8*scale);
     }
   }
+  const targetRing=el('.target'),cursor=el('.cursor'),gauge=el('.gauge'),needle=el('.gauge em');
   const hero={y:2.4,x:-1.6},pavel={y:17.6,x:.8};
   const keys=new Set();
   const ball={},trail=[],ripples=[];
@@ -579,7 +632,77 @@ window.iskraGarden={court,open(opts={}){
   let a=0,b=0,rally=0,phase,hold=0,finger,aim,buffer=0,high=false,status='',message='',until=0;
   let startY,depthStart,depthAim;
   let pro=false,unlocked=!!window.iskraLife?.found('padel');
-  let audio;
+  let audio,drill=null;
+  // Five diagonal serves. Distances and scoring radii are in court metres.
+  const targets=[[2.4,14.3],[3.6,15.5],[1.24,13],[3.32,13.38],[2.04,15.7]];
+  const seriesKey='iskra.padel.precision.1';
+  function seriesBest(){
+    try{
+      const n=Number(localStorage.getItem(seriesKey));
+      if(Number.isInteger(n)&&n>=0&&n<=15)return n;
+    }catch{}
+    return 0;
+  }
+  function beginSeries(start){
+    stop();sleep();pro=false;a=b=0;
+    drill=start?{turn:0,total:0,perfect:0,best:seriesBest()}:null;
+    ready();resume();
+  }
+  function setupServe(){
+    const d=drill,[x,y]=targets[d.turn];
+    d.tx=d.turn%2?-x:x;d.ty=y;d.x=d.tx;d.y=y;d.depth=false;
+    setGauge();
+  }
+  function setGauge(){
+    const d=drill;
+    d.elapsed=0;d.span=d.depth?5.2:4.9;
+    // A horizontal sweep only traverses the opposite service box.
+    d.start=d.depth?11.7:d.tx<0?-4.95:.05;
+    const at=((d.depth?d.ty:d.tx)-d.start)/d.span;
+    // After the first lock, show the playable slice of each ring.
+    const off=d.depth?(d.x-d.tx)**2:0;
+    const rim=sqrt(max(0,1.15**2-off)),gold=sqrt(max(0,.46**2-off));
+    const band=gauge.querySelector('i');
+    band.style.left=(at-rim/d.span)*100+'%';
+    band.style.width=200*rim/d.span+'%';
+    band.style.setProperty('--edge',(rim?50*(1-gold/rim):50)+'%');
+    gauge.querySelector('span').textContent=(d.depth?'Глубина':'Направление')+(touch?'':'   ·   Пробел');
+    hit.textContent=d.depth?'Подать':'Выбрать';
+    aimServe(0);
+  }
+  function project(x,y){return model?model.project(x,y):P(x,y)}
+  function aimServe(dt){
+    const d=drill;
+    d.elapsed+=dt;
+    const f=1-abs(1-(d.elapsed*(.68+d.turn*.065)%2));
+    if(d.depth)d.y=d.start+f*d.span;else d.x=d.start+f*d.span;
+    const [x,y]=project(d.x,d.y);
+    cursor.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+    needle.style.left=100*f+'%';
+  }
+  function positionTarget(){
+    const {tx,ty}=drill,[x,y]=project(tx,ty);
+    const w=project(tx+1.15,ty)[0]-x,h=project(tx,ty-1.15)[1]-project(tx,ty+1.15)[1];
+    Object.assign(targetRing.style,{left:x-w+'px',top:y-h/2+'px',width:2*w+'px',height:h+'px'});
+    if(phase==='serve')aimServe(0);
+    else if(phase!=='play'){
+      const [a,b]=project(ball.x,ball.y);
+      cursor.style.transform='translate('+a+'px,'+b+'px) translate(-50%,-50%)';
+    }
+  }
+  function gradeServe(x,y){
+    const d=drill,distance=hypot(x-d.tx,y-d.ty);
+    const points=distance<=.46?3:distance<=1.15?1:0;
+    d.total+=points;if(points===3)d.perfect++;
+    if(d.turn===4&&d.total>d.best){
+      try{localStorage.setItem(seriesKey,String(max(d.total,seriesBest())))}catch{}
+    }
+    stop();phase='point';hold=1.4;
+    status=points===3?'Точно в центр!  +3':points?'В круге!  +1':'Мимо круга';
+    note('До центра '+distance.toFixed(2).replace('.',',')+' м',hold);
+    tone(points?587:262,.3,.058,points===3?1174:points?754:174);
+    update();
+  }
   function tone(f,length,volume,to=f){
     if(!audio||audio.state!=='running'||document.hidden)return;
     const osc=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
@@ -589,20 +712,25 @@ window.iskraGarden={court,open(opts={}){
   }
   function note(label,life=.9){message=label;until=clock+life}
   function update(){
-    root.dataset.phase=phase;root.dataset.mode=pro?'pro':'normal';
+    root.dataset.phase=phase;root.dataset.mode=drill?'drill':pro?'pro':'normal';
+    root.dataset.practice=!drill&&!pro&&!a&&!b&&phase==='serve'?'yes':'no';
+    if(drill){
+      el('.marks span').textContent='Подача '+(drill.turn+1)+'/5';
+      el('.marks strong').textContent=drill.total+' / 15';
+    }
     own.textContent=a;away.textContent=b;
     hit.textContent=phase==='serve'?'Подать':'Удар';
-    lob.hidden=phase!=='play';
-    hit.hidden=phase==='point'||phase==='over';
+    lob.hidden=!!drill||phase!=='play';
+    hit.hidden=phase==='point'||phase==='over'||!!drill&&phase==='play';
   }
   function ready(){
     phase='serve';rally=0;buffer=0;until=0;hold=0;
     trail.length=ripples.length=0;
-    const d=(a+b)%2===0?1:-1;
+    const d=(drill?drill.turn:a+b)%2===0?1:-1;
     Object.assign(hero,{x:-1.6*d,y:2.4,dx:0,dy:0,swing:0,side:d,reach:0,height:0,contact:7.6});
     Object.assign(pavel,{x:.86*d,dx:0,swing:0,side:-d,reach:0,height:0});
     Object.assign(ball,{x:hero.x+.84*d,y:hero.y,z:.9,to:null});
-    update();
+    update();if(drill)setupServe();
   }
   const gravity=9.81;
   // Solve the arc for a first bounce inside the service lines. A wide drive
@@ -637,11 +765,11 @@ window.iskraGarden={court,open(opts={}){
     const steer=Number(right)-Number(left)||(finger!=null?Math.sign(ball.x-hero.x):0);
     const direction=(me&&steer)||(receiver.x>=0?-1:1);
     const cross=me&&!serve&&!loft&&abs(ball.x)>1&&Math.sign(ball.x)!==direction;
-    const target=serve?-Math.sign(hero.x)*1.95:
+    const target=drill?drill.x:serve?-Math.sign(hero.x)*1.95:
       me?direction*(loft?3.16:4.7):
       pro?direction*[4.5,2.4,4.76,3.55][((a+b)*3+(rally-1)/2)%4]:
       rally===1?direction*[4.82,2.4,3.88,-3.3,4.82][(a+b)%5]:direction*[2.1,4.76,3.54,1.4][(a+b+rally)%4];
-    const landing=me?(serve?14.6:loft?16.1:15.1):4.9;
+    const landing=drill?drill.y:me?(serve?14.6:loft?16.1:15.1):4.9;
     const t=serve?1.12:me?(loft?1.55:1.01)-.032*(hero.y-2.4):pro?1.1-min(.13,rally*.022):1.19-min(.21,rally*.022);
     const vx=(target-ball.x)/t,vy=(landing-ball.y)/t;
     Object.assign(ball,{vx,vy,vz:gravity*t/2-ball.z/t,age:0,bounces:0,to:receiver});
@@ -672,6 +800,10 @@ window.iskraGarden={court,open(opts={}){
       audio??=new (window.AudioContext||window.webkitAudioContext)();
       if(audio.state==='suspended')audio.resume().catch(()=>{});
     }catch{}
+    if(drill){
+      if(phase!=='serve'||drill.elapsed<.12)return;
+      if(!drill.depth){drill.depth=true;setGauge();return}
+    }
     if(phase==='serve'){send(hero);return}
     if(phase!=='play'||ball.to!==hero)return;
     high=loft;buffer=prepare;
@@ -691,13 +823,18 @@ window.iskraGarden={court,open(opts={}){
   function step(dt){
     clock+=dt;
     if(phase==='point'){
-      hold-=dt;if(hold<=0)ready();return;
+      hold-=dt;
+      if(hold<=0){
+        if(drill&&drill.turn===4){phase='over';update();show('result')}
+        else{if(drill)drill.turn++;ready()}
+      }
+      return;
     }
     if(phase!=='play')return;
     const me=ball.to===hero;
     const steer=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'));
-    move(hero,finger!=null?aim:hero.x+steer*.5,7.8,dt);
-    if(opts.world){
+    move(hero,drill?hero.x:finger!=null?aim:hero.x+steer*.5,7.8,dt);
+    if(opts.world&&!drill){
       // Re-solve the intercept as the player comes to the net. Waiting
       // for a floor bounce is mandatory on the serve only.
       const advance=finger!=null?depthAim-hero.y:Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
@@ -709,7 +846,7 @@ window.iskraGarden={court,open(opts={}){
     // He shifts before contact, so his open corner is visible to the player.
     const delay=rally===1?.06:pro?.14:.22;
     const guard=pro?clamp(ball.where*(rally%4===2?.46:-.46),-1.75,1.75):0;
-    const goal=me?guard:ball.age<delay?pavel.x:ball.where;
+    const goal=drill?pavel.x:me?guard:ball.age<delay?pavel.x:ball.where;
     const chase=pro?max(2.6,4.1-.24*max(0,rally-3)):max(2,3.34-.18*max(0,rally-3));
     move(pavel,goal,me?2.45:chase,dt);
     // A queued swing can reach contact part-way through this substep.
@@ -721,11 +858,18 @@ window.iskraGarden={court,open(opts={}){
     ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;
     ball.z+=ball.vz*dt-gravity*dt*dt/2;ball.vz-=gravity*dt;
     if((prev-10)*(ball.y-10)<=0&&ball.z<.925+.06*(ball.x/5)**2)return finish(me,'Мяч попал в сетку');
+    if(drill&&ball.z<=0){
+      // Rewind the fractional step to the instant of first contact.
+      const over=2*ball.z/(ball.vz-sqrt(max(0,ball.vz**2+2*gravity*ball.z)));
+      ball.x-=over*ball.vx;ball.y-=over*ball.vy;ball.z=0;
+      return gradeServe(ball.x,ball.y);
+    }
     if(ball.z<=0){
       if(++ball.bounces===2)return finish(!me,'Второй отскок');
       ball.z=0;ball.vz*=-.71;
       tone(216,.11,.08,94);flash('#abebff');
     }
+    if(drill)return;
     if(abs(ball.x)>5||ball.y<0||ball.y>20){
       if(!ball.bounces)return finish(me,'Сначала мяч должен коснуться корта');
       const rear=ball.y<0||ball.y>20;
@@ -992,7 +1136,7 @@ window.iskraGarden={court,open(opts={}){
       pose(hero,poseIskra,serve);pose(pavel,posePavel,false);
       // The camera is fixed at the baseline in reduced motion. Otherwise
       // follow the rally a little without moving either sideline off-screen.
-      const wanted=reduced?0:(1-portrait)*(hero.x*.18+(live?ball.x*.053:0));
+      const wanted=reduced||drill?0:(1-portrait)*(hero.x*.18+(live?ball.x*.053:0));
       axis+=(wanted-axis)*(1-Math.exp(-4.2*dt));camera.position.x=axis;
       camera.updateMatrixWorld();
       pointerScale=point.set(axis+1,0,10-hero.y).project(camera).x*mid;
@@ -1050,7 +1194,10 @@ window.iskraGarden={court,open(opts={}){
       });
       release.forEach(o=>o.dispose());
     }
-    return {fit,render,dispose,aim:x=>(x-mid)/pointerScale+axis};
+    function project(x,y){
+      point.set(x,.025,10-y).project(camera);return [(1+point.x)*mid,(1-point.y)*H*.5];
+    }
+    return {fit,render,dispose,project,aim:x=>(x-mid)/pointerScale+axis};
   }
   function scoreLine(label,y,size,color='#ffdf6e'){
     c.save();c.shadowColor='#081831';c.shadowBlur=6;c.shadowOffsetY=2;
@@ -1061,20 +1208,21 @@ window.iskraGarden={court,open(opts={}){
     const live=phase==='play',coming=live&&ball.to===hero;
     const shot=coming&&strike();
     const moveTip=opts.world?'WASD — движение':'← → — движение';
-    const label=phase==='serve'? (touch?'После подачи веди Искру к метке':'Пробел — подать   ·   '+moveTip+'   ·   ↑ — свеча'):
+    const label=drill?(phase==='point'?message:phase==='play'?'Следи за отскоком':''):phase==='serve'? (touch?(W<390?'После подачи — к метке':'После подачи веди Искру к метке'):W<620?'Пробел — подать':'Пробел — подать   ·   '+moveTip+'   ·   ↑ — свеча'):
       phase==='point'?message:coming&&ball.time>-late?
         (shot.retreat?'Назад к задней линии':!shot.near?(touch?'Веди к метке':shot.dx>0?'К метке →':'← К метке'):
          shot.armed?'Удар готов':touch?'Удерживай палец':shot.timed?'Пробел — удар':'Дождись белой метки'):
         (touch?'Веди Искру пальцем':moveTip+'   ·   ↑ — свеча');
     if(hint.textContent!==label)hint.textContent=label;
     const canHit=shot&&shot.near&&shot.timed&&!shot.armed;
-    const subtitle=phase==='serve'?(pro?'Профи · до 5 очков':'Падел до 5 очков'):phase==='point'||phase==='over'?status:
+    const subtitle=drill&&phase==='serve'?(drill.depth?'Выбери глубину подачи':drill.turn===0?'Золото +3   ·   Бирюза +1':'Лучший результат  '+drill.best+' / 15'):phase==='serve'?(pro?'Профи · до 5 очков':'Падел до 5 очков'):phase==='point'||phase==='over'?status:
       until>clock&&!(canHit&&message==='Ещё шанс!')?message:canHit?'Бей!':'';
     if(model){
       if(call.textContent!==subtitle)call.textContent=subtitle;
-      model.render(live,coming,dt,shot);
+      model.render(live,coming,dt,shot);if(drill)positionTarget();
       return;
     }
+    if(drill)positionTarget();
     c.drawImage(backdrop,0,0,W,H);
     if(!reduced){
       for(let i=0;i<158;i++){
@@ -1121,7 +1269,7 @@ window.iskraGarden={court,open(opts={}){
     if(subtitle)scoreLine(subtitle,H<490?49:max(14,H*.024)+46,min(size,24),phase==='serve'?'#fff':undefined);
   }
   function active(){
-    return shade.hidden&&!closed&&!document.hidden&&(!reduced||phase==='play'||phase==='point');
+    return shade.hidden&&!closed&&!document.hidden&&(!reduced||drill&&phase==='serve'||phase==='play'||phase==='point');
   }
   function schedule(){
     if(raf===null&&active())raf=requestAnimationFrame(frame);
@@ -1136,7 +1284,9 @@ window.iskraGarden={court,open(opts={}){
     const was=phase;
     let left=dt*(reduced?.75:1);
     while(left>1e-9&&shade.hidden){const t=min(left,1/120);step(t);left-=t}
-    if(!reduced||was!=='point'||phase!==was)draw(dt);
+    // Only the two aim indicators move. Leave the court in the framebuffer.
+    if(drill&&was==='serve'&&phase==='serve')aimServe(dt*(reduced?.75:1));
+    else if(!reduced||was!=='point'||phase!==was)draw(dt);
     if(was==='point'&&phase==='serve')hit.focus({preventScroll:true});
     if(!active())last=0;
     schedule();
@@ -1154,6 +1304,15 @@ window.iskraGarden={court,open(opts={}){
     stop();sleep();
     const result=kind==='result',teach=kind==='help';
     shade.hidden=false;call.hidden=el('header').inert=el('footer').inert=true;
+    if(drill){
+      const {total,perfect,best}=drill;
+      el('h2').textContent=result?(total===15?'Пять из пяти!':total>best?'Новый рекорд!':'Серия завершена'):teach?'Пять подач':'Пауза';
+      el('p').textContent=result?total+' из 15 очков. В центр — '+perfect+' из 5.\nРекорд — '+max(best,total)+' из 15.':
+        'Сначала выбери направление, потом глубину. '+(touch?'Нажимай кнопку справа':'Нажимай пробел')+', когда белая метка в золотой зоне.\n\nПервый отскок в центре даёт 3 очка, в бирюзовом круге — 1. Всего пять подач.\nРекорд — '+best+' из 15.';
+      again.textContent=result?'Ещё серия':'Продолжить';
+      expert.hidden=false;expert.textContent='К матчу';
+      again.focus({preventScroll:true});return;
+    }
     el('h2').textContent=result?(a>b?'Искра победила!':'Павел победил'):teach?'Падел в зимнем саду':'Пауза';
     el('p').textContent=result?a+' : '+b+'   ·   '+(pro?(a>b?'Победа над профи!':'Попробуй сменить угол удара.'):a>b?'В режиме «Профи» Павел прикрывает линию. Попробуй ударить по диагонали.':'Попробуй направлять мяч в свободный угол.'):
       (touch?'Веди Искру к золотой метке. Удерживай палец до удара. Мяч слева от Искры полетит в левый угол, справа — в правый.':
@@ -1170,7 +1329,7 @@ window.iskraGarden={court,open(opts={}){
     if(phase==='over')ready();
     shade.hidden=true;call.hidden=el('header').inert=el('footer').inert=false;
     hit.focus({preventScroll:true});last=0;
-    if(reduced&&phase==='serve')draw();
+    if((reduced||drill)&&phase==='serve')draw();
     schedule();
   }
   function toggle(){if(shade.hidden)show('pause');else if(phase!=='over')resume()}
@@ -1199,7 +1358,7 @@ window.iskraGarden={court,open(opts={}){
     depthAim=depthStart+(startY-e.clientY)*23/H;
   }
   function press(e){
-    if(!shade.hidden||finger!=null||phase!=='play'||e.button!==0)return;
+    if(drill||!shade.hidden||finger!=null||phase!=='play'||e.button!==0)return;
     depthStart=hero.y;startY=e.clientY;
     canvas.setPointerCapture(e.pointerId);finger=e.pointerId;track(e);
   }
@@ -1217,7 +1376,7 @@ window.iskraGarden={court,open(opts={}){
     if(closed||!model)return;
     if(phase!=='over'){
       show('pause');
-      el('p').textContent='Искра  '+a+' : '+b+'  Павел\n\n3D недоступно. Игра продолжится в 2D с того же места.';
+      el('p').textContent=(drill?'Подача '+(drill.turn+1)+' из 5':'Искра  '+a+' : '+b+'  Павел')+'\n\n3D недоступно. Игра продолжится в 2D с того же места.';
     }
     // Keep the rally and score, switching only the projection and input surface.
     unbind(canvas);model.dispose();model=null;
@@ -1229,7 +1388,7 @@ window.iskraGarden={court,open(opts={}){
   bind(canvas);
   if(model)canvas.addEventListener('webglcontextlost',lost);
   function suspend(){
-    if(shade.hidden&&phase==='play')show('pause');
+    if(shade.hidden&&(phase==='play'||drill&&phase==='serve'))show('pause');
     else stop();
   }
   function hidden(){
@@ -1260,8 +1419,21 @@ window.iskraGarden={court,open(opts={}){
   pause.onclick=toggle;help.onclick=()=>show('help');
   root.oncancel=e=>{e.preventDefault();toggle()};
   hit.onclick=()=>playShot(false);lob.onclick=()=>playShot(true);
-  again.onclick=()=>{if(phase==='over'){pro=false;a=b=0}resume()};
-  expert.onclick=()=>{pro=true;a=b=0;if(phase==='serve')ready();resume()};
+  // Browsers omit click on the second finger while the first steers.
+  for(const button of [pause,lob,hit]){
+    const trigger=button.onclick;
+    let handled=null;
+    button.onpointerdown=e=>{
+      handled=null;
+      if(finger!=null&&!e.isPrimary&&e.button===0&&shade.hidden&&phase==='play'){
+        e.preventDefault();handled=e.pointerId;trigger();
+      }
+    };
+    button.onclick=e=>{if(e.pointerId!==handled)trigger()};
+  }
+  practice.onclick=()=>{if(root.dataset.practice==='yes')beginSeries(true)};
+  again.onclick=()=>{if(drill&&phase==='over')return beginSeries(true);if(phase==='over'){pro=false;a=b=0}resume()};
+  expert.onclick=()=>{if(drill)return beginSeries(false);pro=true;a=b=0;if(phase==='serve')ready();resume()};
   window.addEventListener('keydown',down,true);window.addEventListener('keyup',up,true);
   window.addEventListener('resize',resizeGame);document.addEventListener('visibilitychange',hidden);
   window.addEventListener('blur',suspend);
