@@ -9,6 +9,18 @@
     {name:'Змейка',color:'#69dfff',goal:1800,gates:[48, 97, 170],points:[[-29,15],[-29,-8],[-29,-25],[-23,-37],[-10,-40],[0,-32],[4,-17],[20,-10],[29,2],[29,21],[23,35],[10,39],[-2,33],[-14,34],[-25,30]]},
     {name:'Шпильки',color:'#ff8065',goal:2700,gates:[54, 100, 188],points:[[-39,18],[-39,-8],[-39,-25],[-34,-35],[-23,-39],[-11,-35],[-5,-22],[5,-16],[16,-22],[28,-20],[37,-11],[39,4],[33,14],[18,19],[7,32],[-4,37],[-19,33],[-34,31]]}
   ];
+  // The pit and the selected circuit share a WebGL canvas. Honour the
+  // office's Eco preset on both sides of the hand-off and after rotation.
+  function eco(){
+    try{return localStorage.getItem('iskra.visual.1')==='0'}catch{return false}
+  }
+  function scale(w,h,limit,pixels){
+    if(eco()){
+      limit=.88;
+      pixels=min(pixels,navigator.maxTouchPoints?650000:1380000);
+    }
+    return min(devicePixelRatio,limit,Math.sqrt(pixels/(w*h)));
+  }
   function circuit(level){
     const layout=layouts[level],nodes=layout.points,path=[];
     let length=0,last;
@@ -1213,7 +1225,7 @@
     return {
       draw,
       size(w,h){
-        const ratio=min(devicePixelRatio,1.6,Math.sqrt(1360000/(w*h)));
+        const ratio=scale(w,h,1.6,1360000);
         if(renderer.getPixelRatio()!==ratio||canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio))
           renderer.setDrawingBufferSize(w,h,ratio);
         camera.aspect=w/h;
@@ -1911,11 +1923,13 @@
     let status='garage',countdown=0,records={},pending=0;
     const saveKey='iskra.drift.v1';
     try{const saved=JSON.parse(localStorage.getItem(saveKey));if(saved&&typeof saved==='object')records=saved}catch{}
-    const keys=new Set(),pointers=new Map();
+    // Remember a press until physics has sampled it, even if it was
+    // released between frames. Key codes and numeric pointer IDs are distinct.
+    const keys=new Set(),pointers=new Map(),taps=new Map();
     function listen(target,name,fn){target.addEventListener(name,fn,{capture:true,signal})}
     function sound(){return typeof opts.sound==='function'?opts.sound():opts.sound}
     function reset(){
-      keys.clear();pointers.clear();buttons.forEach(b=>b.classList.remove('down'));audio?.update(null);
+      keys.clear();pointers.clear();taps.clear();buttons.forEach(b=>b.classList.remove('down'));audio?.update(null);
     }
     function mode(s){
       status=dialog.dataset.mode=s;
@@ -2057,6 +2071,7 @@
     function pressed(key){
       for(const code of keys)if(input[code]===key)return true;
       for(const action of pointers.values())if(action===key)return true;
+      if(taps.size)for(const action of taps.values())if(action===key)return true;
       return false;
     }
     function boost(){
@@ -2081,15 +2096,17 @@
         if(Math.ceil(countdown)!==before)el('.dHint b').textContent='Старт через '+Math.ceil(countdown);
         return; // identical stationary scene; only the countdown label changes
       }
-      const steer=Number(pressed('right'))-Number(pressed('left'));
-      const handbrake=pressed('drift'),slow=pressed('slow'),hits=car.hits;
+      const stopping=pressed('drift')||pressed('slow'),hits=car.hits;
       pending+=clamp(elapsed-countdown,0,.135);countdown=0;
       while(pending>=1/90&&car.s<car.finish){
+        const steer=Number(pressed('right'))-Number(pressed('left'));
+        const handbrake=pressed('drift'),slow=pressed('slow');
         drive(car,1/90,steer,handbrake,slow);pending-=1/90;
+        if(taps.size)taps.clear();
         record.take(car,handbrake||slow);
       }
       if(hits!==car.hits&&sound())audio?.gate(car.streak);
-      audio?.update(sound()?car:null);show();view.draw(car,false,handbrake||slow);
+      audio?.update(sound()?car:null);show();view.draw(car,false,stopping);
       if(car.s>=car.finish)finish();
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);
@@ -2108,11 +2125,19 @@
         if(status!=='race'||e.button!==0)return;
         if(b===nitro){boost();return}
         e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.input);
+        if(!countdown)taps.set(e.pointerId,b.dataset.input);
       };
-      b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>pointers.delete(e.pointerId);
+      b.onpointerup=e=>pointers.delete(e.pointerId);
+      b.onlostpointercapture=b.onpointercancel=e=>{
+        // Normal pointerup also causes lostpointercapture. Keep completed taps.
+        if(pointers.delete(e.pointerId))taps.delete(e.pointerId);
+      };
     }
     listen(window,'blur',e=>{if(e.target===window)pause()});
-    listen(matchMedia('(orientation: landscape)'),'change',()=>pointers.clear());
+    listen(matchMedia('(orientation: landscape)'),'change',()=>{
+      pointers.clear();
+      for(const id of taps.keys())if(typeof id==='number')taps.delete(id);
+    });
     listen(document,'visibilitychange',()=>{if(document.hidden)pause()});
     function escape(){
       if(status==='film')closeFilm();else if(status==='race')pause();else if(status==='paused')resume();else if(status==='finish')garage(level);else exit();
@@ -2131,7 +2156,10 @@
       if(status==='race'){
         e.preventDefault();
         if(e.key==='Shift'&&!e.repeat)boost();
-        if(input[e.code])keys.add(e.code);
+        if(input[e.code]){
+          keys.add(e.code);
+          if(!countdown&&!e.repeat)taps.set(e.code,input[e.code]);
+        }
       }
     });
     listen(window,'keyup',e=>{e.stopImmediatePropagation();keys.delete(e.code)});
@@ -2184,9 +2212,10 @@
     light(2,3.8,4,0xecf6ff,14,9);
     light(-4,3.67,2.34,0x7ca8ff,21,10);
     light(0,3,-11,accent,35,12);
-    // Bake all three decks at 48 texels per metre. Tile only the resin
+    // 48 texels per metre (32 in Eco). Tile only the resin
     // grain, so tyre tracks and light pools stay fixed in world space.
-    const paint=map(1536,1536,(c,w,h)=>{
+    const sideLength=eco()?1024:1536;
+    const paint=map(sideLength,sideLength,(c,w,h)=>{
       let seed=127;
       const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
       c.fillStyle='#343e50';c.fillRect(0,0,w,h);
@@ -2289,12 +2318,15 @@
     });
     paint.map.anisotropy=4;
     const floorMat=new T.MeshStandardMaterial({map:paint.map,metalness:.18,roughness:.55});
-    panel(blocks,0,0,0,32,32,0,floorMat,true);
-    slab(0,4.56,0,32,.21,32,0x434d5e);
+    // Draw the shell last among opaque surfaces. Parked cars, beams
+    // and signs already occlude much of it by then.
+    panel(blocks,0,0,0,32,32,0,floorMat,true).renderOrder=1;
+    slab(0,4.56,0,32,.21,32,0x434d5e).renderOrder=1;
+    const concrete=solid(0x586579);
     for(const side of [-1,1]){
-      slab(side*16,2.3,0,.24,4.6,32,0x586579);
+      slab(side*16,2.3,0,.24,4.6,32,concrete);
       const span=side<0?[0]:[-8.7,8.7];
-      for(const x of span)slab(x,2.3,side*16,x?14.6:32,4.6,.24,0x586579);
+      for(const x of span)slab(x,2.3,side*16,x?14.6:32,4.6,.24,concrete);
       for(const [y,h,material] of [[.66,1.32,0x323d53],[1.35,.17,accent],[2.43,.67,0x253147]]){
         slab(side*15.862,y,0,.05,h,32,material);
         for(const x of span)slab(x,y,side*15.862,x?14.6:32,h,.05,material);
@@ -2332,7 +2364,10 @@
     }
     // The rolling gate at the far end opens onto this deck's closed course.
     slab(0,1.78,-15.65,7.88,3.56,.38,ink);
-    for(let i=0;i<17;i++)slab(0,.1+.193*i,-15.41,7.58,.176,.11,0x465269);
+    for(const side of [-1,1]){
+      slab(side*3.724,1.67,-15.35,.078,3.34,.16,steel);
+      slab(side*3.643,1.67,-15.32,.085,3.34,.105,black);
+    }
     for(const k of [-1,1]){
       slab(3.88*k,1.74,-15.37,.19,3.48,.21,amber);
       slab(4.34*k,1.15,-15.48,.43,2.3,.4,black);
@@ -2342,24 +2377,98 @@
       tube(k*3.76,.79,-14.5,.145,.12,black);wall(k*3.76,-14.5,.34,.34);
     }
     slab(0,3.45,-15.36,8.1,.13,.21,amber);
-    slab(0,2.66,-15.33,3.58,.876,.07,ink);
-    label(0,2.66,-15.292,3.55,.846,marker(map,track.name.toUpperCase(),4.2));
-    const layout=map(768,512,(c,w,h)=>{
-      c.fillStyle='#171d2a';c.fillRect(0,0,w,h);c.font='470 39px Unbounded,Onest,Arial';c.fillStyle='#f8f6f0';
-      c.fillText('Трасса «'+track.name+'»',44,68);
-      c.fillStyle=track.color;c.fillRect(44,94,w-88,4);c.translate(w/2,285);
-      c.beginPath();for(const p of track.path)c.lineTo(p.z*7.9,p.x*4.83);
-      c.strokeStyle='#58677f';c.lineWidth=39;c.stroke();c.strokeStyle='#c4d7ec';c.lineWidth=6;c.stroke();
-      const p=track.at(0);c.fillRect(p.z*7.9-10,p.x*4.83-24,20,48);
+    // One atlas for the shutter and both pit boards. Draw the slats,
+    // fasteners and light strips in the same pass as the route graphics.
+    const front=map(1024,768,c=>{
+      const accent=track.color,night='#101b2b',ice='#eef7ff';
+      function rect(color,x,y,w,h){c.fillStyle=color;c.fillRect(x,y,w,h)}
+      const steel=c.createLinearGradient(0,0,1024,0);
+      for(const [t,color] of [[0,'#141c26'],[.05,accent],[.13,'#546274'],[.37,'#27364a'],
+        [.73,'#3a4b60'],[.89,'#657285'],[.95,accent],[1,'#162032']])steel.addColorStop(t,color);
+      rect(steel,0,0,1024,448);
+      rect('#0f172a83',0,0,1024,448);
+      for(let i=0;i<16;i++){
+        const y=i*28;
+        rect('#0b121ec7',0,y,1024,3);
+        rect('#e4f1ff41',0,y+3,1024,2);
+        rect('#bbd4e712',0,y+9,1024,6);
+        rect('#07122442',0,y+24,1024,4);
+        for(const x of [35,154,868,987]){
+          rect('#101829c9',x,y+11,5,6);
+          rect('#b5c6d5',x,y+11,4,3);
+        }
+      }
+      // Reflected task lighting above the door.
+      const wash=c.createLinearGradient(0,0,0,448);
+      wash.addColorStop(0,night);wash.addColorStop(.11,'#c7e6ff28');
+      wash.addColorStop(.55,'#22385700');wash.addColorStop(1,'#080f1ce6');
+      rect(wash,0,0,1024,448);
+      for(const x of [192,676]){
+        rect('#071629a9',x-8,23,172,16);rect(ice,x,23,156,7);
+      }
+      // Flank the name with mirrored chevrons and a chequered flag.
+      rect('#05081379',163,93,698,138);
+      rect(night,152,76,720,136);rect(accent,152,76,720,5);
+      rect('#637287',152,207,720,5);
+      c.textAlign='center';
+      c.save();c.translate(512,173);c.transform(1,0,-.12,1,0,0);
+      c.font='900 83px Onest,Arial';c.fillStyle=ice;
+      c.fillText(track.name.toUpperCase(),0,0,472);c.restore();
+      for(const side of [-1,1]){
+        c.save();c.translate(512,0);c.scale(side,1);
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2===0)
+          rect(i%2?accent:ice,265+18*i,108+18*j,18,18);
+        for(const x of [372,405,438]){
+          c.beginPath();c.moveTo(x+25,244);c.lineTo(x,281);c.lineTo(x+25,318);
+          c.lineWidth=12;c.strokeStyle=accent;c.stroke();
+        }
+        for(const y of [246,258])rect('#050a13aa',198,y,69,7);
+        c.restore();
+      }
+      rect(night,0,394,1024,54);
+      c.save();c.transform(1,0,-.64,1,0,0);
+      for(let i=3;i<23;i++)rect(accent,i*64,397,32,26);
+      c.restore();
+      for(const x of [73,828])rect('#fff7cc',x,372,123,7);
+
+      // Actual circuit, turquoise gates and start, all in track coordinates.
+      c.save();c.translate(0,448);
+      rect(night,0,0,1024,320);
+      for(const x of [0,512]){
+        rect(accent,x,0,512,8);rect('#36495d',x+24,64,464,2);
+      }
+      c.font='bold 28px Onest,Arial';c.fillStyle=ice;
+      c.fillText('Трасса «'+track.name+'»',256,47,450);
+      c.fillText('ПАРКОВКА',768,47);
+      c.fillStyle=accent;c.font='bold 224px Onest,Arial';c.fillText('−'+deck,768,263,422);
+      c.translate(256,194);
+      const route=new Path2D();
+      for(const p of track.path)route.lineTo(p.z*5.27,p.x*2.67);
+      c.strokeStyle='#465e77';c.lineWidth=21;c.stroke(route);
+      c.strokeStyle=ice;c.lineWidth=3;c.stroke(route);
+      c.fillStyle='#60fff3';c.strokeStyle=night;
+      for(const s of track.gates){
+        const p=track.at(s);
+        c.beginPath();c.arc(p.z*5.27,p.x*2.67,11,0,2*PI);c.fill();c.stroke();
+      }
+      // A distinct shape keeps the start readable even on the blue track.
+      const start=track.at(0);
+      c.translate(start.z*5.27,start.x*2.67);
+      c.rotate(atan2(sin(start.a)*2.67,-cos(start.a)*5.27));
+      c.beginPath();c.moveTo(21,0);c.lineTo(-13,-15);c.lineTo(-13,15);c.closePath();
+      c.fillStyle=accent;c.fill();c.stroke();
+      c.restore();
     });
-    slab(-7.3,2.23,-15.83,4.39,2.88,.112,ink);
-    label(-7.3,2.23,-15.771,4.31,2.8,layout);
-    const stencil=map(768,512,c=>{
-      c.fillStyle='#f6f4f2';c.font='560 468px Onest,Arial';c.textAlign='center';
-      c.fillText('−'+deck,384,420);
-    },true);
-    slab(7.32,2.26,-15.83,4.16,2.79,.112,ink);
-    label(7.32,2.26,-15.771,4.1,2.73,stencil);
+    function board(x,y,z,w,h,u,v,width,height){
+      const uv=label(x,y,z,w,h,front).geometry.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setXY(i,(u+1+(width-2)*uv.getX(i))/1024,
+        1-(v+1+(height-2)*(1-uv.getY(i)))/768);
+    }
+    board(0,1.68,-15.36,7.5,3.36,0,0,1024,448);
+    for(const side of [-1,1]){
+      slab(side*7.3,2.23,-15.83,4.39,2.88,.112,ink);
+      board(side*7.3,2.23,-15.771,4.31,2.8,side<0?0:512,448,512,320);
+    }
     wall(0,-15.51,9.35,.56);
     // Side bays, wheel stops and backed-in cars. Leave some empty to explore.
     for(const side of [-1,1]){
@@ -2522,13 +2631,20 @@
       });
       for(const [material,parts] of groups){
         if(parts.length<2)continue;
+        // Preserve indexed vertices for repeated rails, pipes and quads.
+        // The geometry merger only needs expansion in a mixed group.
+        const indexed=parts.every(p=>p.geometry.index);
         const pieces=parts.map(p=>{
-          const g=p.geometry.index?p.geometry.toNonIndexed():p.geometry;
-          return g.applyMatrix4(p.matrixWorld);
+          const g=p.geometry;
+          return (!indexed&&g.index?g.toNonIndexed():g).applyMatrix4(p.matrixWorld);
         });
-        mesh(scene,T.mergeGeometries(pieces),material,0,0,0);
-        parts.forEach(p=>{p.removeFromParent();p.geometry.dispose()});
-        pieces.forEach(p=>p.dispose());
+        const merged=mesh(scene,T.mergeGeometries(pieces),material,0,0,0);
+        if(material===concrete)merged.renderOrder=1;
+        parts.forEach((p,i)=>{
+          p.removeFromParent();
+          if(pieces[i]!==p.geometry)pieces[i].dispose();
+          p.geometry.dispose();
+        });
       }
     }
     bake(blocks);
@@ -2571,5 +2687,5 @@
     scene.add(car.root);
     return car;
   }
-  window.iskraDrift={open,parking,roadCar};
+  window.iskraDrift={open,parking,roadCar,scale};
 })();

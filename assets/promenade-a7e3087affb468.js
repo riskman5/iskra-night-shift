@@ -503,7 +503,8 @@ window.iskraPromenade=async function(opts){
     if(mode==='game'||mode==='end')return;
     const w=panel.clientWidth,h=panel.clientHeight;
     if(!w||!h)return;
-    const ratio=min(devicePixelRatio,1.7,Math.sqrt(2350000/(w*h)));
+    const ratio=garage?window.iskraDrift.scale(w,h,1.7,2350000):
+      min(devicePixelRatio,1.7,Math.sqrt(2350000/(w*h)));
     if(renderer.getPixelRatio()!==ratio||canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))
       renderer.setDrawingBufferSize(w,h,ratio);
     camera.aspect=w/h;
@@ -778,6 +779,8 @@ window.iskraPromenade=async function(opts){
     if(!panel.open||mode==='game')return;
     e.stopImmediatePropagation();
     if(e.code==='Escape'){e.preventDefault();if(!e.repeat)dismiss();return}
+    // The route menu and Nikita move focus to the first choice on entry.
+    if(e.repeat&&['Enter','NumpadEnter','Space'].includes(e.code)){e.preventDefault();return}
     if(mode==='walk'&&e.code==='KeyF'&&!bird.hidden&&!e.ctrlKey&&!e.metaKey){
       e.preventDefault();if(!e.repeat)portrait();return;
     }
