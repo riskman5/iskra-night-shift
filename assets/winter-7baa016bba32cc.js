@@ -25,8 +25,8 @@ window.iskraWinter=function({T,scene,padelOnly=false}){
   }
   const basic=(args={})=>new T.MeshBasicMaterial(args);
   const lit=new T.MeshLambertMaterial(),emissive=basic(),pane=basic({transparent:true,opacity:.22,depthWrite:false,side:T.DoubleSide});
-  const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,10,7),bulb=new T.SphereGeometry(1,6,4),
-        shaft=new T.CylinderGeometry(1,1,1,9),leaf=new T.SphereGeometry(1,6,5);
+  const box=new T.BoxGeometry(),ball=new T.SphereGeometry(1,10,7),bulb=padelOnly?new T.SphereGeometry(1,4,3):new T.SphereGeometry(1,6,4),
+        shaft=new T.CylinderGeometry(1,1,1,padelOnly?6:9),leaf=new T.SphereGeometry(1,6,5);
   const batches=new Map(),tmp=new T.Object3D();
   function add(geo,mat,c,x,y,z,w,h,d,ry=0,rx=0,rz=0){
     let batch=batches.get(geo);
@@ -76,7 +76,10 @@ window.iskraWinter=function({T,scene,padelOnly=false}){
   // The paths, ambient occlusion, pools from lanterns and traces in the snow
   // share a single texture projected onto the ground in garden coordinates.
   let ink;
-  const ground=texture(2048,2048,(g,w,h)=>{
+  // A direct match has no walking close-ups of the paving. Keep the
+  // court at full resolution and scale only the surrounding snow atlas.
+  const groundSize=padelOnly?1280:2048;
+  const ground=texture(groundSize,groundSize,(g,w,h)=>{
     ink=g;g.fillStyle='#a5bcdb';g.fillRect(0,0,w,h);g.translate(w/2,h/2);g.scale(w/48,h/48);
   });
   function pool(x,z,w,d,c){
@@ -898,7 +901,7 @@ window.iskraWinter=function({T,scene,padelOnly=false}){
     }
     steam.instanceMatrix.needsUpdate=true;
   }
-  for(let i=0;i<81000;i++){
+  for(let i=0,n=padelOnly?32000:81000;i<n;i++){
     const x=rand()*48-24,z=rand()*48-24;
     ink.fillStyle=i%2?'#f7fdff32':'#1b376318';
     ink.fillRect(x,z,.028+rand()*.046,.036+rand()*.045);

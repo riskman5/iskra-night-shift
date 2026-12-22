@@ -525,10 +525,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   const on=(obj,name,fn)=>obj.addEventListener(name,fn,{capture:true,signal:events.signal});
   let board=sim.create(),aim=0,power=70,curl=0,path=[],target,marker;
   let mode,paused,side=1,last=0,age=0,time=0,raf,drag,sweep=0,impact;
-  let w,h,scale,closed=false,audio,sweeping=false,brushId=null,needsDraw=true;
+  let w,h,scale,closed=false,audio,sweeping=false,brushKey=false,brushId=null,needsDraw=true;
   brush.textContent=touch?'Зажми, чтобы тереть лёд':'Удерживай пробел · Щётка';
-  function brushIce(active){
-    sweeping=active&&mode==='throw'&&!side&&!board.at(-1).hit;
+  // Releasing the keyboard must not end a sweep held by a finger, or vice versa.
+  function brushIce(){
+    sweeping=(brushKey||brushId!==null)&&mode==='throw'&&!side&&!board.at(-1).hit;
     root.toggleAttribute('data-sweep',sweeping);
   }
   function audible(){return (typeof sound==='function'?sound():sound)!==false}
@@ -545,7 +546,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   }
   function hit(x,z,speed){
     if(board.at(-1).hit){
-      brushIce(false);
+      brushIce();
       el('.cBrush').hidden=true;
     }
     if(speed<.15)return;
@@ -563,11 +564,11 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   function setMode(next){
     const resume=mode==='pause';
     mode=root.dataset.phase=next;root.dataset.side=side?'pavel':'iskra';
-    drag=brushId=null;needsDraw=true;
+    drag=brushId=null;brushKey=false;needsDraw=true;
     const overlay=['intro','pause','over'].includes(mode);
     el('aside').hidden=!overlay;el('footer').hidden=overlay;pause.hidden=overlay;
     controls.hidden=tips.hidden=mode!=='aim';
-    brushIce(false);
+    brushIce();
     el('.cBrush').hidden=mode!=='throw'||!!side||!!board.at(-1)?.hit;
     if(overlay){
       const intro=mode==='intro',over=mode==='over';
@@ -697,7 +698,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   on(window,'keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     e.stopImmediatePropagation();
-    const k=e.code;
+    const k=e.code==='NumpadEnter'?'Enter':e.code;
     if(k==='Tab')return;
     if(k==='Escape'){e.preventDefault();if(!e.repeat)close();return}
     if(k==='KeyP'){e.preventDefault();if(!e.repeat)toggle();return}
@@ -707,7 +708,9 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
     if(e.target===force&&k.startsWith('Arrow'))return;
     if(k==='Space'&&mode==='throw'){
-      e.preventDefault();if(!e.repeat)brushIce(true);return;
+      e.preventDefault();
+      if(!e.repeat){brushKey=true;brushIce()}
+      return;
     }
     if(mode!=='aim'){
       if(k==='Space'||k==='Enter'){e.preventDefault();if(!e.repeat)play()}
@@ -722,18 +725,22 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     }
     if(k==='Space'||k==='Enter'){
       e.preventDefault();
-      if(!e.repeat){shoot();if(k==='Space')brushIce(true)}
+      if(!e.repeat){
+        shoot();
+        if(k==='Space'){brushKey=true;brushIce()}
+      }
     }
   });
   on(window,'keyup',e=>{
-    e.stopImmediatePropagation();if(e.code==='Space')brushIce(false);
+    e.stopImmediatePropagation();
+    if(e.code==='Space'){brushKey=false;brushIce()}
   });
   brush.onpointerdown=e=>{
     if(brushId!==null||e.button!==0)return;
-    brushId=e.pointerId;brush.setPointerCapture(brushId);brushIce(true);
+    brushId=e.pointerId;brush.setPointerCapture(brushId);brushIce();
   };
   brush.onlostpointercapture=brush.onpointercancel=brush.onpointerup=e=>{
-    if(brushId===e.pointerId){brushId=null;brushIce(false)}
+    if(brushId===e.pointerId){brushId=null;brushIce()}
   };
   on(root,'pointerdown',e=>{
     if(e.target!==canvas||mode!=='aim'||drag||e.button!==0)return;

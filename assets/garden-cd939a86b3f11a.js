@@ -31,26 +31,46 @@ function turf(g,P,stroke,grain){
   sky.addColorStop(0,'#13346a');sky.addColorStop(.44,'#147ab0');sky.addColorStop(1,'#14316c');
   band(-5,0,5,20,sky);g.clip();
   for(const y of [0,17])band(-5,y,5,y+3,'#141f5670');
-  for(let i=0;i<20;i+=2)band(-5,i,5,i+1,'#c8ebff10');
+  // Alternating passes of the brush, with finer streaks in each pass.
+  for(let i=0;i<20;i+=2){
+    band(-5,i,5,i+1,'#c8ebff14');
+    band(-5,i+.96,5,i+1,'#bceaff11');
+    band(-5,i+1,5,i+1.035,'#00183c26');
+  }
   for(const side of [-1,1]){
     // Spill from the floodlights and the warm rail at the foot of the glass.
-    for(const y of [3.5,16.5])wash(4.47*side,y,3.4,4.5,'#7ce5fc9c');
+    for(const y of [3.5,16.5]){
+      wash(4.47*side,y,3.4,4.5,'#7ce5fc9c');
+      wash(3.7*side,y,2.3,2.9,'#7beaff55');
+    }
+    // Shadows from the posts fan out from the nearest lamps.
+    for(const y of [0,1.75,3.5,5.25,7,8.5,10,12,14,16,18,20]){
+      const bend=(y-(y<10?3.5:16.5))*.23;
+      const near=P(5*side,y),far=P(3.52*side,y+bend);
+      const shade=g.createLinearGradient(...near,...far);
+      shade.addColorStop(0,'#001335ac');shade.addColorStop(1,'#102c5900');
+      g.fillStyle=shade;g.beginPath();
+      for(const p of [P(5*side,y-.056),P(5*side,y+.056),P(3.52*side,y+bend+.19),P(3.52*side,y+bend-.19)])g.lineTo(...p);
+      g.fill();
+      wash(4.99*side,y,.37,.32,'#031337aa');
+    }
     for(const y of [1,5,9,13,17,19])wash(5*side,y,.56,.85,'#ffdf9c62');
     for(let j=0;j<8;j++)band((5-j*.042)*side,0,(4.958-j*.042)*side,20,'rgba(6,29,72,'+(.4-j*.05)+')');
+    wash(side*4.93,10,.71,1.36,'#020f33ca');
   }
   // Stencilled end marks, outside the service boxes.
   for(const y of [1,19]){
     const [x,z]=P(0,y),unit=P(1,y)[0]-x;
     g.save();g.translate(x,z);g.scale(unit/100,(z-P(0,y+1)[1])/100);
     if(y>10)g.rotate(Math.PI);
-    g.fillStyle='#cfefff86';g.font='italic 900 77px Arial,sans-serif';
+    g.fillStyle='#d0f1ffad';g.font='italic 900 77px Arial,sans-serif';
     g.textAlign='center';g.textBaseline='middle';g.fillText('ИСКРА',0,2,295);
     for(let i=0;i<2;i++){
       g.scale(-1,1);
       g.fillStyle='#afd9ff77';g.fillRect(213,-2,149,4);
       g.beginPath();
       for(const [dx,dz] of [[-33,0],[-8,-8],[0,-42],[8,-8],[33,0],[8,8],[0,42],[-8,8]])g.lineTo(179+dx,dz);
-      g.fillStyle='#ffdb789c';g.fill();
+      g.fillStyle='#ffda70bd';g.fill();
     }
     g.restore();
   }
@@ -62,6 +82,12 @@ function turf(g,P,stroke,grain){
   const shade=g.createLinearGradient(0,P(0,10)[1],0,P(0,9)[1]);
   shade.addColorStop(0,'#0318378b');shade.addColorStop(1,'#0b194b00');
   band(-5,9,5,10,shade);
+  // Mesh and the tape cast a soft shadow towards each service box.
+  for(const side of [-1,1]){
+    const end=10+side*.58;
+    band(-5,end-.032,5,end+.032,'#06163853');
+    for(let j=0;j<8;j++)band(-5,10+side*j*.072,5,10+side*(j+.3)*.072,'#06163820');
+  }
   // Repeat one patch of fibres instead of painting each tuft individually.
   const tile=document.createElement('canvas');tile.width=tile.height=128;
   const ink=tile.getContext('2d');
@@ -86,7 +112,7 @@ function court({T,scene}){
   const mesh=(geometry,material,x,y,z,parent=group)=>{
     const o=new T.Mesh(geometry,material);o.position.set(x,y,z);parent.add(o);return o;
   };
-  const court=mesh(new T.PlaneGeometry(10,20),new T.MeshStandardMaterial({map:surface,roughness:.89}),0,.007,0);
+  const court=mesh(new T.PlaneGeometry(10,20),new T.MeshLambertMaterial({map:surface}),0,.007,0);
   court.rotation.x=-Math.PI*.5;court.receiveShadow=true;court.name='Падел · Покрытие';
   const powder=mat(0x233663,.31,.36),steel=mat(0x637796,.29,.45),gold=mat(0xfab148,.33,.23);
   const led=new T.MeshBasicMaterial({color:0xffe6aa}),snow=mat(0xe4efff,.95,0);
@@ -106,7 +132,12 @@ function court({T,scene}){
     tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.updateMatrix();
     set.get(m).push(tmp.matrix.clone());
   }
-  bar(0,-.049,0,10.17,.11,20.18,powder);
+  // Rim only. A solid plinth just 1 mm below the turf breaks through
+  // its texture at the far baseline on shallow depth buffers.
+  for(const side of [-1,1]){
+    bar(5.0425*side,-.049,0,.085,.11,20.18,powder);
+    bar(0,-.049,10.045*side,10,.11,.09,powder);
+  }
   for(const d of [-1,1]){
     const end=d>0?rear:group,z=d*10.048;
     for(let j=0;j<5;j++)bar(-4+j*2,1.53,z,1.976,2.88,.02,pane,end);
@@ -723,6 +754,7 @@ window.iskraGarden={court,open(opts={}){
     const kit=window.iskraInteriorKit,parts=new T.Group();
     parts.name='Падел · Матч';scene.add(parts);
     const rear=court.rear,wallVisible=rear.visible;
+    const fibres=goat.userData.beard?.material;
     rear.visible=false;
     const oldShadow=actor.shadow.visible,oldVisible=actor.body.visible;
     actor.body.visible=goat.visible=true;
@@ -751,14 +783,11 @@ window.iskraGarden={court,open(opts={}){
     function racket(name,color){
       const r=new T.Group();parts.add(r);r.name=name;
       const stripe=flat({color});
-      function tube(y,rad,length,m){
-        const o=add(new T.CylinderGeometry(rad,rad,length,12),m,r);o.position.y=y;return o;
-      }
-      tube(.068,.028,.282,grip);
-      for(const y of [-.055,.141])tube(y,.031,.023,stripe);
-      for(const side of [-1,1]){
-        const strut=tube(.249,.024,.193,tape);strut.position.x=side*.049;strut.rotation.z=-side*.56;
-      }
+      // Fixed parts sharing a finish move as one with the bat.
+      const tube=(rad,length)=>new T.CylinderGeometry(rad,rad,length,12);
+      add(tube(.028,.282).translate(0,.068,0),grip,r);
+      const braces=[-1,1].map(side=>tube(.024,.193).rotateZ(-side*.56).translate(side*.049,.249,0));
+      add(T.mergeGeometries(braces),tape,r);
       const pattern=courtMap(T,256,256,(g,w,h)=>{
         g.save();g.translate(128,128);
         g.beginPath();g.arc(0,0,124,0,tau);g.clip();
@@ -777,13 +806,13 @@ window.iskraGarden={court,open(opts={}){
         g.restore();
       });
       const face=new T.MeshStandardMaterial({map:pattern,alphaTest:.55,roughness:.43,side:2});
-      for(const s of [-1,1]){
-        const skin=add(plane,face,r);skin.scale.set(.387,.449,1);skin.position.set(0,.485,s*.024);
-      }
-      const rim=add(new T.CylinderGeometry(.189,.189,.051,40,1,true),stripe,r);
-      rim.rotation.x=PI/2;rim.scale.z=1.154;rim.position.y=.485;
-      const lip=add(new T.TorusGeometry(.185,.012,6,40),stripe,r);
-      lip.scale.y=1.16;lip.position.set(0,.485,.023);
+      const skins=[-1,1].map(s=>new T.PlaneGeometry(.387,.449).translate(0,.485,s*.024));
+      add(T.mergeGeometries(skins),face,r);
+      const rim=new T.CylinderGeometry(.189,.189,.051,40,1,true)
+        .scale(1,1,1.154).rotateX(PI/2).translate(0,.485,0);
+      const lip=new T.TorusGeometry(.185,.012,6,40).scale(1,1.16,1).translate(0,.485,.023);
+      const bands=[-.055,.141].map(y=>tube(.031,.023).translate(0,y,0));
+      add(T.mergeGeometries([rim,lip,...bands]),stripe,r);
       return r;
     }
     const ownBat=racket('Ракетка Искры','#ffda32'),otherBat=racket('Ракетка Павла','#ff8360');
@@ -837,13 +866,19 @@ window.iskraGarden={court,open(opts={}){
     let pointerScale=1,axis=0,portrait=0;
     function fit(){
       portrait=clamp((1.24-W/H)/.72,0,1);
-      const h=mix(7,11,portrait),z=mix(17,16.3,portrait);
-      const slope=Math.atan2(h,z-10);
-      const half=max(Math.tan(mix(.427,.55,portrait)),5.43*H/(hypot(h,z-8)*W));
+      // Frame both ends of the near baseline (z=10), not just the
+      // service area. The pitch needed to put it above the controls
+      // foreshortens its distance by cos(atan(offset * tan(fov/2))).
+      const h=max(7,8.6*H/W),z=mix(17,16.3,portrait);
+      const slope=Math.atan2(h,z-10),offset=bottom/H*2-1;
+      const span=5.35+.8*(1-portrait);
+      const width=span*H/(hypot(h,z-10)*W);
+      const half=max(Math.tan(mix(.427,.55,portrait)),width/sqrt(max(.01,1-(offset*width)**2)));
       camera.clearViewOffset();camera.aspect=W/H;camera.zoom=1;
-      camera.fov=Math.atan(half)*360/PI;camera.near=.035;camera.far=170;
+      camera.fov=Math.atan(half)*360/PI;camera.near=3;camera.far=170;
+      axis=0;
       camera.position.set(0,h,z);
-      camera.rotation.set(Math.atan((bottom/H-.5)*2*half)-slope,0,0,'YXZ');
+      camera.rotation.set(Math.atan(offset*half)-slope,0,0,'YXZ');
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       pointerScale=point.set(1,0,7.6).project(camera).x*mid;
       if(renderer.getPixelRatio()!==pixel||canvas.width!==Math.floor(W*pixel)||canvas.height!==Math.floor(H*pixel))
@@ -997,7 +1032,12 @@ window.iskraGarden={court,open(opts={}){
         glint.scale.setScalar(f.impact?.19+.48*age:.23+.91*age);
         glint.material.color.set(f.color);glint.material.opacity=1-age;
       }
-      renderer.render(scene,camera);
+      // From the baseline the individual strands are subpixel. The coat,
+      // facial features and rig remain visible. Restore the walking model.
+      const strands=fibres?.visible;
+      if(fibres)fibres.visible=false;
+      try{renderer.render(scene,camera)}
+      finally{if(fibres)fibres.visible=strands}
     }
     function dispose(){
       scene.remove(parts);rear.visible=wallVisible;
@@ -1136,9 +1176,10 @@ window.iskraGarden={court,open(opts={}){
   function toggle(){if(shade.hidden)show('pause');else if(phase!=='over')resume()}
   function down(e){
     if(e.ctrlKey||e.altKey||e.metaKey||e.key==='Tab')return;
-    if(!['KeyP','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','Space','Enter','Escape'].includes(e.code))return;
+    const enter=e.code==='Enter'||e.code==='NumpadEnter';
+    if(!enter&&!['KeyP','KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','Space','Escape'].includes(e.code))return;
     e.stopImmediatePropagation();
-    if((e.code==='Enter'||e.code==='Space')&&e.target.closest('button')&&e.target!==hit){
+    if((enter||e.code==='Space')&&e.target.closest('button')&&e.target!==hit){
       if(e.repeat)e.preventDefault();
       return;
     }
@@ -1149,7 +1190,7 @@ window.iskraGarden={court,open(opts={}){
     if(e.code==='Escape'||e.code==='KeyP'){
       if(phase==='over')close();else toggle();
     }else if(e.code==='ArrowUp')playShot(true);
-    else if(e.code==='Space'||e.code==='Enter')playShot(false);
+    else if(e.code==='Space'||enter)playShot(false);
   }
   function up(e){keys.delete(e.code)}
   function track(e){
