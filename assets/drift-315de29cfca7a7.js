@@ -117,7 +117,13 @@
     car.boost=max(0,car.boost-dt);
     car.s+=car.speed*cos(car.heading)*dt;
     if(car.s>=car.nextGate)crossGate(car);
-    car.rival+=min(car.time*9.5,15.8+track.level*.96)*dt;
+    // Compare at the instant the player crosses, even in a photo finish.
+    const fraction=car.s>=car.finish?(car.finish-s)/(car.s-s):1;
+    if(car.trial){
+      if(car.s>=car.finish){car.time-=dt*(1-fraction);car.s=car.finish}
+      return;
+    }
+    car.rival=min(car.finish+11,car.rival+min(car.time*9.5,15.8+track.level*.96)*dt*fraction);
     if(abs(car.rival-car.s)>12)car.passSide=car.lane>1.3?-1:1;
   }
   // Record positions, never inputs or video. Replaying a slide cannot drive
@@ -136,7 +142,7 @@
       const gate=c.hits>hits;
       hits=c.hits;
       const quality=gate?500+c.streak*50:
-        drifting?100+chain*5+speed*abs(slip)+(!c.school?max(0,8-abs(s-rival)):0):speed;
+        drifting?100+chain*5+speed*abs(slip)+(!c.school&&!c.trial?max(0,8-abs(s-rival)):0):speed;
       if(quality>highlight){
         highlight=quality;peak=time-(drifting&&!gate?min(chain*.44,.82):0);
         arch=gate?c.streak:0;
@@ -160,6 +166,63 @@
         }};
     }
     return {take,clip};
+  }
+  // Personal bests are independent of the story and the two-lap score table.
+  // Sample the existing film at ~15 Hz, in ms, mm and milliradians.
+  const lapKey=track=>'iskra.drift.ghost.v1.'+track.level;
+  const sessionLaps=new Map();
+  const seconds=(ms,digits=3)=>(ms/1000).toFixed(digits).replace('.',',')+' с';
+  const lapTime=path=>path[path.length-1][0];
+  function readLap(track){
+    const key=lapKey(track),local=sessionLaps.get(key);
+    try{
+      const raw=localStorage.getItem(key);
+      if(!raw||raw.length>80000)return local;
+      const path=JSON.parse(raw);
+      if(!Array.isArray(path)||path.length<2||path.length>1500||
+          path[0][0]!==0||path[0][1]!==0||lapTime(path)>90000||
+          path[path.length-1][1]!==round(track.length*1000))return local;
+      for(let i=0;i<path.length;i++){
+        const f=path[i],prev=path[i-1];
+        if(!Array.isArray(f)||f.length!==5||!f.every(Number.isSafeInteger)||
+            abs(f[2])>5800||abs(f[3])>680||abs(f[4])>670||
+            (prev&&(f[0]<=prev[0]||f[1]<=prev[1])))return local;
+      }
+      return local&&lapTime(local)<lapTime(path)?local:path;
+    }catch{return local}
+  }
+  function saveLap(car){
+    const key=lapKey(car.track),path=[];
+    for(const f of car.traces){
+      const t=round(f.time*1000),mm=round(f.s*1000),last=path[path.length-1];
+      if(last&&t-last[0]<55){
+        if(f.s<car.finish)continue;
+        // A fractional finish can round to the previous time OR position.
+        if(t===last[0]||mm===last[1])path.pop();
+      }
+      path.push([t,mm,round(f.lane*1000),round(f.heading*1000),round(f.slip*1000)]);
+    }
+    try{localStorage.setItem(key,JSON.stringify(path));sessionLaps.delete(key);return true}
+    catch{sessionLaps.set(key,path);return false}
+  }
+  // Interpolate by time for the car, by distance for the live split.
+  function sampleLap(path,value,axis){
+    let lo=0,hi=path.length-1;
+    while(hi-lo>1){
+      const m=(hi+lo)>>1;
+      if(path[m][axis]>value)hi=m;else lo=m;
+    }
+    const a=path[lo],b=path[hi],k=clamp((value-a[axis])/(b[axis]-a[axis]),0,1);
+    if(axis===1)return mix(a[0],b[0],k);
+    return {s:mix(a[1],b[1],k)/1000,lane:mix(a[2],b[2],k)/1000,
+      heading:mix(a[3],b[3],k)/1000,slip:mix(a[4],b[4],k)/1000};
+  }
+  function shadowAt(car){
+    if(!car.best||car.time*1000>=lapTime(car.best))return;
+    const f=sampleLap(car.best,car.time*1000,0);
+    // Fade as the cars overlap so the player always sees the road.
+    f.fade=clamp((hypot((f.s-car.s)*.6,f.lane-car.lane)-.55)/1.45,0,1);
+    return f;
   }
   function surface(w,h){
     const c=document.createElement('canvas');c.width=w;c.height=h;return c;
@@ -237,14 +300,16 @@
             #endif
             vec4 p=m*vec4(position,1.);
             point=p.xyz;side=mat3(m)*normal;local=position;
-            base=matId==1.?paintColor*tint:paintColor;
             code=matId;
             #ifdef USE_INSTANCING
+              base=matId==1.?paintColor*tint:paintColor;
               float number=mod(floor(93.*m[3].x+37.*m[3].z),32.);
+              stamp=(vec2(mod(number,4.),7.-floor(number*.25))+uv)*vec2(.25,.125);
             #else
-              float number=coat.b>coat.r?17.:7.;
+              // The two race cars use solid white vertex tint and separate number plates.
+              base=matId==1.?tint:vec3(1.);
+              stamp=vec2(0.);
             #endif
-            stamp=(vec2(mod(number,4.),7.-floor(number*.25))+uv)*vec2(.25,.125);
             gl_Position=projectionMatrix*viewMatrix*p;
           }`,
         fragmentShader:`
@@ -388,16 +453,17 @@
         const g=new T.BufferGeometry();
         g.setAttribute('position',new T.Float32BufferAttribute(coords,3));
         g.setAttribute('matId',new T.Float32BufferAttribute(id,1));
-        g.setAttribute('paintColor',new T.Float32BufferAttribute(new Float32Array(coords.length).fill(1),3));
-        g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(id.length*2),2));
         g.setIndex(faces);g.computeVertexNormals();
         return new T.Mesh(g,mat);
       }
       return {patch,cushion,build};
     }
+    // At Eco resolution even in the garage the circular rims are only
+    // tens of pixels wide. Keep the spokes, tyre grooves and body seams.
+    const rimSteps=eco()?28:48,archSteps=rimSteps===28?24:34;
     function alloy(mat,other){
       const {patch,build}=panels();
-      function ring(code,rows,n=48){
+      function ring(code,rows,n=rimSteps){
         patch(code,n,rows.length-1,(u,v,i,j)=>{
           const [x,r]=rows[j],a=2*PI*u;
           return [x,r*cos(a),r*sin(a)];
@@ -490,7 +556,7 @@
         const stations=[-2.28,-2.25,-2.19,-2.12,-2.02];
         for(const z of axles){
           stations.push(z-.55,z-.519,z-.49);
-          for(let j=0;j<=34;j++)stations.push(z-.472*cos(PI*j/34));
+          for(let j=0;j<=archSteps;j++)stations.push(z-.472*cos(PI*j/archSteps));
           stations.push(z+.49,z+.519,z+.55);
           if(z<0)for(let k=-8;k<=8;k++)stations.push(k*.094);
         }
@@ -740,7 +806,43 @@
     if(fur)runner.traverse(part=>{
       if(part.visible && part.material===fur)fibres.push(part);
     });
-    let filterTraffic;
+    // The blue GT is idle in solo trials. Borrow only its solid geometry
+    // during the draw, leaving all garage materials and decals untouched.
+    let filterTraffic,hologram;
+    const parts=[];
+    function projectShadow(fade){
+      if(!hologram){
+        ghost.root.traverse(obj=>{
+          if(obj.isMesh)parts.push({obj,material:obj.material,visible:obj.visible});
+        });
+        hologram=new T.ShaderMaterial({
+          transparent:true,depthWrite:false,uniforms:{fade:{value:0}},
+          vertexShader:`
+            varying float edge,height;
+            void main(){
+              vec4 p=modelViewMatrix*vec4(position,1.);
+              edge=1.-abs(dot(normalize(normalMatrix*normal),normalize(p.xyz)));
+              height=(modelMatrix*vec4(position,1.)).y;
+              gl_Position=projectionMatrix*p;
+            }`,
+          fragmentShader:`
+            uniform float fade;
+            varying float edge,height;
+            void main(){
+              float rim=smoothstep(.35,1.,edge);
+              float band=.5+.5*cos(34.*height);
+              vec3 cyan=mix(vec3(.018,.33,.68),vec3(.4,1.,1.),rim);
+              gl_FragColor=vec4(cyan,fade*(.19+.39*rim+.09*band));
+              #include <colorspace_fragment>
+            }`
+        });
+      }
+      hologram.uniforms.fade.value=fade;
+      for(const {obj,material} of parts){
+        if(material.uniforms?.coat)obj.material=hologram;
+        else obj.visible=false;
+      }
+    }
     function release(changingTrack=false){
       if(!scene)return;
       passenger.removeFromParent();
@@ -809,6 +911,15 @@
         stroke(0,'#0c10216d',14.3);
         for(const k of [-1,1]){
           stroke(7.29*k,'#080e218a',1.45);
+          // Worn, alternating kerb blocks and their recessed joint. Bake
+          // them into the track atlas, including the tighter hairpins.
+          stroke(6.04*k,'#111726cb',.68);
+          stroke(6.04*k,track.color+'9e',.56);
+          c.setLineDash([1.18,1.18]);
+          stroke(6.04*k,'#f4f6f7c2',.56);
+          c.setLineDash([]);
+          stroke(6.25*k,'#10162d50',.12);
+          stroke(5.81*k,'#ffffff80',.08);
           stroke(6.43*k,track.color,.16);
           for(let i=0;i<7;i++){
             stroke(s=>k*(.8+sin(s*.14+i*.79)*1.46+i*.24),'#060c1c50',.095+.18*rand());
@@ -872,6 +983,19 @@
           c.restore();
         }
         const start=track.at(0);c.translate(start.x,start.z);c.rotate(start.a);
+        // Staggered grid boxes with broken tyre rub and a narrow timing strip.
+        for(const side of [-1,1]){
+          c.save();c.translate(side*2.24,side===1?-2.6:-.55);
+          c.strokeStyle='#e7edfaac';c.lineWidth=.12;
+          c.beginPath();c.moveTo(-1.43,-1.52);c.lineTo(-1.43,-2.58);
+          c.lineTo(1.43,-2.58);c.lineTo(1.43,-1.52);c.stroke();
+          c.fillStyle=track.color+'dd';c.fillRect(-.63,-2.31,1.26,.18);
+          for(const x of [-1,1])for(let i=0;i<12;i++){
+            c.fillStyle='#06091440';c.fillRect(x+rand()*.28-.14,-rand()*5-1,.06,2+rand()*3);
+          }
+          c.restore();
+        }
+        c.fillStyle='#eff8ffd4';c.fillRect(-6.6,-.18,13.2,.09);c.fillRect(-6.6,1.9,13.2,.09);
         for(let j=0;j<3;j++)for(let i=-11;i<11;i++){
           c.fillStyle=(j+i)%2?'#f7f5eb':'#121a27';c.fillRect(i*.6,j*.6,.601,.601);
         }
@@ -1171,10 +1295,16 @@
       exhaust.visible=car.boost>0;
       const thrust=clamp(min(car.boost*4,(burst-car.boost)*7),0,1);
       if(exhaust.visible)exhaust.scale.z=calm?1:thrust*(1.12+.09*sin(car.time*36));
-      const gap=abs(rival-s);
-      const ghostLane=mix(2.33,clamp(lane+car.passSide*3.35,-5.7,5.7),clamp((12-gap)/6,0,1));
-      ghost.root.visible=!menu&&!car.school&&rival<car.finish+11&&abs(s-rival)<55;
-      if(ghost.root.visible)placeCar(ghost,rival,ghostLane,road.curve(rival)*4,road.curve(rival)*6,0);
+      const shadow=shadowAt(car);
+      if(car.trial){
+        ghost.root.visible=!!shadow&&shadow.fade>0&&shadow.s>s-5&&shadow.s-s<55;
+        if(ghost.root.visible)placeCar(ghost,shadow.s,shadow.lane,shadow.heading+shadow.slip,shadow.slip,shadow.slip);
+      }else{
+        const gap=abs(rival-s);
+        const ghostLane=mix(2.33,clamp(lane+car.passSide*3.35,-5.7,5.7),clamp((12-gap)/6,0,1));
+        ghost.root.visible=!menu&&!car.school&&rival<car.finish+11&&gap<55;
+        if(ghost.root.visible)placeCar(ghost,rival,ghostLane,road.curve(rival)*4,road.curve(rival)*6,0);
+      }
       kit.poseWalker(runner,calm?0:car.time,0,skin);
       // Sit low behind the wheel, with Iskra looking into the next corner.
       runner.userData.torso.rotation.x=-.44;
@@ -1216,9 +1346,12 @@
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       filterTraffic(frustum);
       for(const part of fibres)part.visible=false;
+      const showing=shadow&&ghost.root.visible;
       try{
+        if(showing)projectShadow(shadow.fade);
         renderer.render(scene,camera);
       }finally{
+        if(showing)for(const {obj,material,visible} of parts){obj.material=material;obj.visible=visible}
         for(const part of fibres)part.visible=true;
       }
     }
@@ -1230,7 +1363,7 @@
           renderer.setDrawingBufferSize(w,h,ratio);
         camera.aspect=w/h;
       },
-      dispose(){release();if(!garage){plates.dispose();runner.removeFromParent();renderer.dispose()}}
+      dispose(){hologram?.dispose();release();if(!garage){plates.dispose();runner.removeFromParent();renderer.dispose()}}
     };
   }
   // Project the same centreline and lane offsets when WebGL is unavailable.
@@ -1512,8 +1645,13 @@
         }
         c.restore();
       }
-      const gap=car.rival-car.s;
-      if(!car.school&&!menu&&gap>0&&gap<=min(50,range)&&section(car.rival).dx>0){
+      const gap=car.rival-car.s,shadow=shadowAt(car);
+      if(shadow&&shadow.fade&&shadow.s>=car.s&&shadow.s-car.s<=min(50,range)&&section(shadow.s).dx>0){
+        c.globalAlpha=shadow.fade*.58;
+        vehicle(shadow.s,shadow.lane,shadow.slip+shadow.heading*.4,true);
+        c.globalAlpha=1;
+      }
+      if(!car.trial&&!car.school&&!menu&&car.rival<car.finish+11&&gap>0&&gap<=min(50,range)&&section(car.rival).dx>0){
         const lane=mix(2.33,clamp(car.lane+car.passSide*3.35,-5.7,5.7),clamp((12-gap)/6,0,1));
         vehicle(car.rival,lane,0,true);
       }
@@ -1777,6 +1915,28 @@
   #drift .dModal .dActions button{padding:6px;min-height:44px}
   #drift .dFilm{padding-block:8px}
 }
+#drift #driftTrial{display:flex;flex-direction:column;gap:2px;color:#90ecff}
+#drift #driftTrial small{font-size:12px;font-variant-numeric:tabular-nums}
+#drift .dLap span[data-ahead]{color:#79ffdf}
+#drift .dLap span[data-behind]{color:#ffb59e}
+@media(max-width:800px){
+  #drift .dGarage .dActions{gap:6px}
+  #drift .dGarage .dActions button{padding:6px 3px;font-size:14px}
+}
+@media(max-width:640px) and (min-aspect-ratio:82/100){
+  #drift .dGarage{gap:7px}
+  #drift .dGarage .dActions{display:grid;grid-template-columns:1fr 1fr}
+  #drift .dGarage .primary{grid-column:1/-1}
+  #drift .dSpeak{bottom:94px;width:calc(100% - 240px)}
+  #drift .dLap{font-size:12px}
+}
+@media(max-width:640px) and (min-aspect-ratio:82/100) and (min-height:480px){
+  #drift .dSpeak{left:43%;right:var(--end);bottom:calc(var(--bot) + 120px);width:auto}
+}
+@media(max-aspect-ratio:82/100) and (max-width:420px){
+  #drift .dGarage .dActions button{font-size:clamp(13px,3.8vw,15px);padding-inline:0}
+  #drift .dGarage .primary{white-space:normal;text-wrap:balance}
+}
 </style>
   <canvas class="dWorld" aria-label="Закрытая подземная парковка"></canvas>
   <div class="dMenu">
@@ -1786,7 +1946,7 @@
     <div class="dGarage">
       <div><span class="dTrack"></span><span class="dRecord"></span><div class="dLevels" aria-label="Этаж парковки">
       <button data-level="0">−2</button><button data-level="1">−3</button><button data-level="2">−4</button></div></div>
-      <div class="dActions"><button id="driftLearn">Тренировка</button><button id="driftRace" class="primary">Гонка с Никитой</button></div>
+      <div class="dActions"><button id="driftLearn">Тренировка</button><button id="driftTrial">На время<small></small></button><button id="driftRace" class="primary">Гонка с Никитой</button></div>
     </div>
     <button class="dClose" aria-label="Выйти с парковки">×</button>
   </div>
@@ -1859,7 +2019,7 @@
       view.draw(sample,false,sample.braking);
       seek.value=String(clock-take.from);
       seek.setAttribute('aria-valuetext',(clock-take.from).toFixed(1).replace('.',',')+' с');
-      el('.dFilmTitle small').textContent=round(sample.speed*3.6)+' км/ч   ·   '+racePoints(floor(sample.score));
+      el('.dFilmTitle small').textContent=round(sample.speed*3.6)+' км/ч   ·   '+(car.trial?seconds(sample.time*1000):racePoints(floor(sample.score)));
       if(playing&&sound())audio?.update({...sample,speed:sample.speed*tempo});
     }
     function runFilm(on){
@@ -1874,10 +2034,10 @@
       take=record.clip(car);clock=calm?take.peak:take.from;
       seek.max=(take.to-take.from).toFixed(5);
       const hero=take.at(take.peak);
-      side=!car.school&&abs(hero.rival-hero.s)<11?-hero.passSide:-(take.angle||1);
+      side=!car.trial&&!car.school&&abs(hero.rival-hero.s)<11?-hero.passSide:-(take.angle||1);
       angle.hidden=dialog.dataset.renderer!=='3d';
       cam=take.arch?2:1;tempo=.5;rate.textContent='0,5×';save.textContent='Снимок';
-      el('.dFilmTitle span').textContent=car.track.name+'  ·  '+(take.arch?'Арка +'+gateValue(take.arch):take.angle?'Лучший занос':'Разгон');
+      el('.dFilmTitle span').textContent=car.track.name+'  ·  '+(take.arch?(car.trial?'Арка в заносе':'Арка +'+gateValue(take.arch)):take.angle?'Лучший занос':'Разгон');
       mode('film');runFilm(!calm);project();roll.focus({preventScroll:true});
     }
     function closeFilm(){
@@ -1975,6 +2135,8 @@
       car=race(track,false);record=take=null;
       for(const b of group('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level));
       el('.dTrack').textContent=track.name;
+      const best=readLap(track);
+      el('#driftTrial small').textContent=best?seconds(lapTime(best)):'1 круг';
       el('.dRecord').textContent=records[level]?'Рекорд '+racePoints(records[level]):'Цель '+track.goal+' очков';
       el('.dSpeak span').textContent=[
         'Газ автоматический. Рули и держи '+(touch?'«Занос»':'пробел')+' под аркой. За серию дам больше очков!',
@@ -1988,12 +2150,16 @@
       if(!portrait)portrait=introduce();
       el('#driftRace').focus({preventScroll:true});
     }
-    function start(school){
+    function start(school,trial=false){
       if(sound()&&!audio&&window.AudioContext)try{audio=motor()}catch{}
       car=race(car.track,school);
+      if(trial){
+        car.trial=true;car.finish=car.track.length;
+        car.best=readLap(car.track);
+      }
       record=raceFilm();record.take(car);take=null;
       mode('race');countdown=calm?0:1.4;pending=0;last=performance.now();
-      el('.dScore span').textContent=school?'За занос':'Цель '+car.track.goal;
+      el('.dScore span').textContent=trial?'На время':school?'За занос':'Цель '+car.track.goal;
       show();view.draw(car,false);audio?.update(sound()?car:null);
     }
     function pause(){
@@ -2003,7 +2169,10 @@
       el('.dModal .dEyebrow').textContent='Этаж −'+(level+2)+' · '+car.track.name;
       el('.dModal h2').textContent='Пауза';
       el('.dModal p').textContent=(touch?'Рули стрелками и держи «Занос» в повороте. На прямой нажми «Нитро».':'Руль — A и D или стрелки. Пробел — занос. S или ↓ — тормоз. Shift — нитро.')+' Занос заряжает нитро.';
-      el('.dModal p').textContent+=' Пройди арки в заносе подряд. Первая даст 50 очков, вторая — 100, дальше — по 150.';
+      el('.dModal p').textContent+=car.trial?
+        (car.best?' Голубая тень повторяет твой рекорд. Минус означает, что ты впереди.':
+          ' Задай время круга. В следующем заезде появится тень твоей машины.'):
+        ' Пройди арки в заносе подряд. Первая даст 50 очков, вторая — 100, дальше — по 150.';
       go.textContent='Продолжить';go.focus();
     }
     function resume(){
@@ -2012,6 +2181,20 @@
     }
     function finish(){
       mode('finish');
+      if(car.trial){
+        const ms=round(car.time*1000),best=readLap(car.track);
+        const delta=best?ms-lapTime(best):0;
+        const faster=!best||delta<0;
+        const saved=faster&&saveLap(car);
+        el('.dModal .dEyebrow').textContent=car.track.name+'  ·  На время';
+        el('.dModal h2').textContent=seconds(ms);
+        const result=!best?'Первый круг!':delta<0?'Новый рекорд! Быстрее на '+seconds(-delta)+'.':
+          delta===0?'Рекорд повторён!':'До рекорда не хватило '+seconds(delta)+'.';
+        el('.dModal p').textContent=result+(faster&&!saved?' Рекорд доступен до перезагрузки.':
+          faster?' В следующем заезде обгони свою голубую тень.':' Лучший круг — '+seconds(lapTime(best))+'.');
+        go.textContent='Ещё круг';go.focus();
+        return;
+      }
       const score=floor(car.score),won=car.rival<car.finish&&score>=car.track.goal;
       if(!car.school&&won)window.iskraMilestone?.('drift');
       const best=score>(records[level]||0);
@@ -2046,17 +2229,31 @@
       if(nitro.style.getPropertyValue('--charge')!==power)nitro.style.setProperty('--charge',power);
       text(charge,car.boost?'Разгон':car.charge<1?(drifting?'↑ ':'')+floor(car.charge*100)+'%':touch?'Готово':'Shift');
       text(dial,String(round(speed*3.6)));
-      text(points,String(floor(score)));
-      text(lap,school?'Тренировка':'Круг '+min(2,1+floor(s/track.length))+' из 2');
-      text(gap,school?track.name:abs(s-rival)<.5?'Бок о бок':(s>rival?'Впереди ':'До Никиты ')+round(abs(s-rival))+' м');
+      let delta=0;
+      if(car.trial){
+        const ms=car.time*1000;
+        if(car.best){
+          const diff=ms-sampleLap(car.best,s*1000,1);
+          // Suppress interpolation noise on identical runs. Finish uses full ms.
+          if(abs(diff)>=15)delta=round(diff/10)*10;
+        }
+        text(points,seconds(ms,2));
+        text(lap,car.best?'Лучший '+seconds(lapTime(car.best),2):'Первый круг');
+        text(gap,car.best?(delta<0?'−':delta>0?'+':'±')+seconds(abs(delta),2):Math.ceil(track.length-s)+' м до финиша');
+      }else{
+        text(points,String(floor(score)));
+        text(lap,school?'Тренировка':'Круг '+min(2,1+floor(s/track.length))+' из 2');
+        text(gap,school?track.name:rival>=car.finish?'Никита на финише':abs(s-rival)<.5?'Бок о бок':(s>rival?'Впереди ':'До Никиты ')+round(abs(s-rival))+' м');
+      }
+      flag(gap,'data-ahead',delta<0);flag(gap,'data-behind',delta>0);
       text(hint,countdown>0?'Старт через '+Math.ceil(countdown):bend?(curve>0?'Направо  →':'←  Налево'):speed<5?'Старт!':'Прямо');
-      text(sub,countdown>0?(school?'Один круг':'Обгони Никиту и набери '+track.goal+' очков'):
+      text(sub,countdown>0?(car.trial?(car.best?'Обгони свою тень':'Задай время круга'):school?'Один круг':'Обгони Никиту и набери '+track.goal+' очков'):
         gate?(touch?'Занос':'Пробел')+' под аркой · '+Math.ceil(distance)+' м':
         bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):!disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Отпусти ручник');
       flag(sub,'data-gate',gate);
       flag(sub,'hidden',countdown<=0&&!gate&&!bend&&(car.boost>0||disabled&&!school));
       flag(gain,'data-gate',feedback&&car.streak>0&&!impact);
-      text(gain,impact>0?'Борт!':feedback?(car.streak?'Арка +'+gateValue(car.streak)+(car.streak>1?'  ·  Серия '+car.streak:''):'Мимо · нужен занос'):
+      text(gain,impact>0?'Борт!':car.trial?(feedback&&car.streak?'Арка в заносе':drifting?'Занос':''):feedback?(car.streak?'Арка +'+gateValue(car.streak)+(car.streak>1?'  ·  Серия '+car.streak:''):'Мимо · нужен занос'):
         drifting?'Занос ×'+(1+min(2,chain*.66)).toFixed(1).replace('.',','):'');
       if(mapped!==track)traceRoute(track);
       map.clearRect(0,0,300,300);map.drawImage(route,0,0);map.save();map.translate(150,150);map.scale(3.1,3.1);
@@ -2064,7 +2261,10 @@
         const p=track.at(d);
         map.beginPath();map.arc(p.x,p.z,3.85,0,PI*2);map.fillStyle=color;map.fill();map.lineWidth=1.2;map.strokeStyle='#10182c';map.stroke();
       }
-      if(!school)marker(rival,'#60bfff');
+      if(car.trial){
+        const shadow=shadowAt(car);
+        if(shadow)marker(shadow.s,'#64edff');
+      }else if(!school&&rival<car.finish)marker(rival,'#60bfff');
       marker(s,'#ffde47');map.restore();
     }
     const input={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'drift',KeyS:'slow',ArrowDown:'slow'};
@@ -2110,7 +2310,8 @@
       if(car.s>=car.finish)finish();
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);
-    go.onclick=()=>status==='paused'?resume():start(false);
+    el('#driftTrial').onclick=()=>start(false,true);
+    go.onclick=()=>status==='paused'?resume():start(false,!!car.trial);
     el('.dBack').onclick=()=>garage(level);
     el('.dClose').onclick=el('.dExit').onclick=exit;
     el('.dPause').onclick=pause;
