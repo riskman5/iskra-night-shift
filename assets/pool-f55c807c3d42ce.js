@@ -7,6 +7,9 @@ window.iskraPool=(()=>{
     const {sin,cos,PI,max,min,hypot,exp,atan2,abs}=Math,tau=PI*2;
     const clamp=(n,lo,hi)=>min(max(n,lo),hi),delta=a=>atan2(sin(a),cos(a));
     const touch=!!navigator.maxTouchPoints||matchMedia('(pointer:coarse)').matches;
+    let quality;
+    try{quality=localStorage.getItem('iskra.visual.1')}catch{}
+    const eco=quality==='0',cinema=quality==='2';
     const panel=document.createElement('dialog');
     panel.id='pool';panel.setAttribute('aria-label','Бассейн');
     panel.innerHTML=`
@@ -43,17 +46,41 @@ window.iskraPool=(()=>{
 #pool .swimResult small{display:block;font-weight:600;color:#ffe36b;margin:-12px 0 18px;font-size:1em}
 #pool .swimResult button{position:relative;padding:.6em 1em;margin:0 4px}
 #pool .swimResult .primary{background:#ffdb46;border-radius:.72em;color:#151c30;text-shadow:none;font-weight:710}
+#pool .swimPace,#pool .swimSplit{left:var(--x);top:calc(var(--y) + 34px);font-size:.94em;color:#a1fff0;
+ font-weight:660;letter-spacing:-.015em;text-shadow:0 1px 3px #042033,0 1px 7px #032041}
+#pool .swimPace,#pool .swimAgain{color:#a1fff0;display:flex;gap:8px}
+#pool .swimPace:before,#pool .swimAgain:before{content:'';width:10px;height:10px;border:2px solid currentColor;
+ transform:rotate(45deg);display:inline-block}
+#pool .swimPace[aria-pressed=true]:before{background:currentColor;box-shadow:0 0 9px #5fffd3}
+#pool .swimResult .swimAgain{margin:0 auto 5px;justify-content:center;align-items:center}
+#pool .swimSplit{position:absolute;top:calc(var(--y) + 31px);color:white;font-variant-numeric:tabular-nums}
+#pool .swimMarker{position:absolute;left:-5px;top:-5px;width:10px;height:10px;box-sizing:border-box;
+ background:#a1fff0;border:1px solid #084252;box-shadow:0 0 0 2px #08233899,0 0 9px #45ffe2}
+#pool .swimSplit[hidden]+.swimMarker{display:none}
+#pool .swimResult .swimDelta{display:block;margin:-7px 0 5px;color:#a1fff0;font-weight:660}
+@media(max-height:420px){
+ #pool .swimResult{padding:8vh 8px var(--b)}
+ #pool .swimResult strong{font-size:26px;margin-bottom:16px}
+ #pool .swimResult small{margin:-8px 0 11px}
+}
 </style>
 <canvas></canvas><nav><span class="swimScore"></span>
 <button class="swimPause" aria-label="Пауза" title="Пауза (P)" aria-keyshortcuts="P"></button>
 <button class="swimExit" aria-label="Выйти из бассейна">×</button>
 <div class="swimTip">WASD · движение　 Shift · быстрее　 Мышь · обзор</div>
 <div class="swimStick"><i></i></div><button class="swimPin"></button><button class="swimAct"></button>
-<div class="swimResult" hidden><strong></strong><small hidden></small><button class="primary">Ещё заплыв</button><button>Выйти</button></div>
+<button class="swimPace" hidden aria-keyshortcuts="R" aria-pressed="false"></button>
+<span class="swimSplit" hidden></span><i class="swimMarker" aria-hidden="true" hidden></i>
+<div class="swimResult" hidden><strong></strong><small hidden></small>
+<span class="swimDelta" hidden></span>
+<button class="swimAgain" hidden aria-keyshortcuts="R">Обогнать тень</button>
+<button class="primary">Ещё заплыв</button><button>Выйти</button></div>
 </nav>`;
     const el=s=>panel.querySelector(s),canvas=el('canvas'),score=el('.swimScore'),tip=el('.swimTip'),
       stick=el('.swimStick'),pin=el('.swimPin'),act=el('.swimAct'),result=el('.swimResult');
     const pauseButton=el('.swimPause'),proceed=el('.primary'),record=el('.swimResult small');
+    const paceButton=el('.swimPace'),rematch=el('.swimAgain'),split=el('.swimSplit'),verdict=el('.swimDelta');
+    const marker=el('.swimMarker');
     const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     document.body.append(panel);panel.showModal();panel.focus({preventScroll:true});
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,1,.04,110),mirror=new T.PerspectiveCamera();
@@ -107,8 +134,8 @@ window.iskraPool=(()=>{
 
     // Only the sky is painted. The same city is visible in the glass and the water.
     const traffic=window.iskraDistrict(T,scene,2);
-    const skyline=map(1024,512,(c,w,h)=>{
-      c.scale(.5,.5);w*=2;h*=2;
+    const skyline=map(eco?512:1024,eco?256:512,(c,w,h)=>{
+      c.scale(w/2048,h/1024);w=2048;h=1024;
       const sky=c.createLinearGradient(0,0,0,h);
       for(const [t,col] of [[0,'#10173b'],[.32,'#35488a'],[.51,'#9985bd'],[.62,'#ffb48e'],[1,'#24395b']])sky.addColorStop(t,col);
       c.fillStyle=sky;c.fillRect(0,0,w,h);
@@ -231,7 +258,8 @@ window.iskraPool=(()=>{
       bar(frame,x,y-.41,0,.25,.16,34.15);
       bar(light,x,y-.496,0,.155,.037,33.95);
     }
-    const poolName=map(1024,152,(c,w,h)=>{
+    const poolName=map(eco?640:1024,eco?95:152,(c,w,h)=>{
+      c.scale(w/1024,h/152);w=1024;h=152;
       c.fillStyle='#142740';c.fillRect(0,0,w,h);
       c.fillStyle='#ffdd53';c.font='800 95px Arial';c.textAlign='center';c.textBaseline='middle';
       c.fillText('Т-БАНК',w*.27,h*.53);
@@ -329,6 +357,37 @@ window.iskraPool=(()=>{
       }
     }
     piece(T.mergeGeometries(signs),new T.MeshBasicMaterial({map:numbers}),0,0,0);
+    // One glazed strip on the starting deck, lined up with the five blocks
+    // opposite. The grout and the inlaid numbers share a single image.
+    const lanes=map(eco?1280:1920,eco?64:96,(c,w,h)=>{
+      c.scale(w/1600,h/80);
+      const enamel=c.createLinearGradient(0,0,0,80);
+      for(const [t,color] of [[0,'#415b78'],[.15,'#153954'],[.64,'#1b4766'],[1,'#082641']])enamel.addColorStop(t,color);
+      c.fillStyle=enamel;c.fillRect(0,0,1600,80);
+      c.textAlign='center';c.textBaseline='middle';c.font='bold 54px Arial';
+      for(let i=0;i<5;i++){
+        const x=i*320+160;
+        c.fillStyle=i===2?'#ffda55':'#dff8ff';
+        c.fillText('0'+(i+1),x,43);
+        for(const side of [-1,1]){
+          for(const offset of [60,89,118]){
+            c.save();c.translate(x+side*offset,40);c.scale(side,1);
+            c.globalAlpha=1-(offset-60)/85;
+            c.beginPath();c.moveTo(-15,0);c.lineTo(4,-21);c.lineTo(17,-21);
+            c.lineTo(-2,0);c.lineTo(17,21);c.lineTo(4,21);c.fill();c.restore();
+          }
+        }
+      }
+      for(let j=0;j<5;j++)for(let i=0;i<100;i++){
+        const x=i*16,y=j*16;
+        c.fillStyle='#031731ad';c.fillRect(x,y,16,1);c.fillRect(x,y,1,16);
+        c.fillStyle=(i*47+j*23)%7<2?'#ccfaff1c':'#81cee00b';c.fillRect(x+1,y+1,15,15);
+        c.fillStyle='#dcefff4d';c.fillRect(x+1,y+1,15,1);
+      }
+      c.fillStyle='#fff1c6';c.fillRect(0,0,1600,2);c.fillRect(0,78,1600,2);
+    });
+    lanes.anisotropy=4;
+    piece(new T.PlaneGeometry(12.5,.625),new T.MeshBasicMaterial({map:lanes}),0,.102,13.438,-PI/2);
     bake();
     // A tileable light field. Project parallel rays through a rippled
     // surface into a density map. Red/green hold the slopes, blue the caustic.
@@ -454,7 +513,9 @@ window.iskraPool=(()=>{
           #include <colorspace_fragment>
         }`
     });
-    const water=piece(new T.PlaneGeometry(12.5,25,touch?76:114,touch?148:218),surface,0,0,0,-PI/2);
+    const columns=eco?64:touch?76:cinema?114:96,rows=eco?128:touch?148:cinema?218:192;
+    const water=piece(new T.PlaneGeometry(12.5,25,columns,rows),surface,0,0,0,-PI/2);
+    water.renderOrder=1;
 
     // Mirror the eye and target around y=0. The near clip plane is the
     // surface itself, excluding everything submerged from the reflection.
@@ -525,13 +586,23 @@ window.iskraPool=(()=>{
     const shadow=piece(new T.PlaneGeometry(.94,1.34),new T.MeshBasicMaterial({map:shadeTex,
       transparent:true,depthWrite:false}),0,.109,0,-PI*.5);
     const feet=hero.userData.legs.map(()=>{const foot=shadow.clone();scene.add(foot);return foot});
-    const gateShape=new T.TorusGeometry(1.12,.071,12,56,PI);
-    const gateInner=new T.TorusGeometry(1.035,.014,7,48,PI);
+    const gateShape=new T.TorusGeometry(1.12,.071,eco?9:12,eco?44:56,PI);
+    const gateInner=new T.TorusGeometry(1.035,.014,eco?5:7,eco?40:48,PI);
     // Wrap around the tube. The reflective bands stay attached while
     // the gate bobs and show up in the planar reflection as well.
     function tube(active){
       const tex=map(256,32,(c,w,h)=>{
         c.fillStyle=active?'#ffca18':'#4899ca';c.fillRect(0,0,w,h);
+        // High-contrast chevrons point to the crown of the active arch.
+        for(const side of [-1,1]){
+          c.save();c.translate(128,0);c.scale(side,1);
+          c.fillStyle=active?'#18355b':'#084a79';
+          for(const x of [14,23,32])for(let y=-8;y<32;y+=16){
+            c.beginPath();c.moveTo(x,y+8);c.lineTo(x+5,y);c.lineTo(x+10,y);
+            c.lineTo(x+5,y+8);c.lineTo(x+10,y+16);c.lineTo(x+5,y+16);c.fill();
+          }
+          c.restore();
+        }
         for(let x of [0,28,77,174,223,251]){
           c.fillStyle='#153550';c.fillRect(x-1,0,7,h);
           c.fillStyle=active?'#fff8d8':'#a8e2ff';c.fillRect(x,0,5,h);
@@ -601,12 +672,13 @@ window.iskraPool=(()=>{
     function fit(){
       const w=panel.clientWidth,h=panel.clientHeight;
       if(!w||!h)return;
-      const ratio=min(1.7,devicePixelRatio,Math.sqrt(1760000/(w*h)));
+      const ratio=min(eco?1:1.7,devicePixelRatio,Math.sqrt((eco?780000:1760000)/(w*h)));
       if(w===width&&h===height&&ratio===renderer.getPixelRatio())return;
       width=w;height=h;reflectedAt=-1;
       renderer.setDrawingBufferSize(w,h,ratio);camera.aspect=w/h;
       // Waves already blur fine highlights. Spend pixels on the main view.
-      const k=min(.8,Math.sqrt(212000/(w*h)));
+      const pixels=eco?108000:cinema?212000:154000;
+      const k=min(eco ? .6 : cinema ? .8 : .7,Math.sqrt(pixels/(w*h)));
       reflection.setSize(Math.round(w*k),Math.round(h*k));
       if(!result.hidden)draw();
     }
@@ -631,6 +703,96 @@ window.iskraPool=(()=>{
     }
     leave=close;
     const seconds=t=>(t/10).toFixed(1).replace('.',',')+' с';
+    // Record only the timed part. Store a centimetre position and immersion
+    // every tenth of a second, independent of the display's refresh rate.
+    const trackKey='iskra.pool.shadow.1';
+    function readTrack(){
+      try{
+        const t=JSON.parse(localStorage.getItem(trackKey));
+        if(!Array.isArray(t?.splits)||t.splits.length!==3||!Array.isArray(t.path))return null;
+        if(!t.splits.every((v,i)=>Number.isInteger(v)&&v>(t.splits[i-1]||0)&&v<=220))return null;
+        if(t.path.length!==3*(t.splits[2]+1)||!t.path.every((v,i)=>Number.isInteger(v)&&
+          (i%3===2?v>=0&&v<=100:abs(v)<=(i%3?1600:904))))return null;
+        return t;
+      }catch{return null}
+    }
+    let fastest=readTrack(),rival=null,run=null,ghost=null;
+    function sample(f,x,z,depth){
+      run.path.push(Math.round((x+(player.x-x)*f)*100),Math.round((z+(player.z-z)*f)*100),
+        Math.round((depth+(swim-depth)*f)*100));
+    }
+    function compare(gap){
+      return gap===0?'Вровень с тенью':(gap<0?'Впереди на ':'Позади на ')+seconds(abs(gap));
+    }
+    function crossed(){
+      if(current===1){
+        run={path:[],splits:[]};sample(1,player.x,player.z,swim);
+        if(rival)split.textContent='Тень · '+seconds(rival.splits[2]);
+        return;
+      }
+      const stamp=Math.round(timer*10);
+      run.splits.push(stamp);
+      if(rival){
+        const gap=compare(stamp-rival.splits[current-2]);
+        split.textContent=gap;verdict.textContent=gap;
+      }
+      if(current!==4)return;
+      run.path.length=3*stamp;
+      sample(1,player.x,player.z,swim);
+      const other=readTrack();
+      if(other&&(!fastest||other.splits[2]<fastest.splits[2]))fastest=other;
+      if(!fastest||stamp<fastest.splits[2]){
+        fastest=run;
+        try{localStorage.setItem(trackKey,JSON.stringify(run))}catch{}
+      }
+    }
+    // Reuse the mirror's articulated silhouette. No second skinned model,
+    // fur, reflection pass or per-frame geometry allocation for the rival.
+    const inverse=new T.Matrix4(),poseMatrix=new T.Matrix4();
+    function ghostPose(){
+      if(!rival||state!=='race'||timer*10>rival.splits[2])return;
+      const p=rival.path,i=min(p.length/3-2,Math.floor(timer*10)),k=i*3,f=timer*10-i;
+      const x=(p[k]+(p[k+3]-p[k])*f)*.01,z=(p[k+1]+(p[k+4]-p[k+1])*f)*.01;
+      const depth=(p[k+2]+(p[k+5]-p[k+2])*f)*.01;
+      const distance=hypot(x-player.x,z-player.z);
+      if(distance<.35)return;
+      if(!ghost){
+        const m=new T.MeshBasicMaterial({color:0x64ffed,transparent:true,depthWrite:false});
+        ghost=new T.InstancedMesh(echo.geometry,m,reflectedParts.length);
+        ghost.name='Тень рекорда';ghost.frustumCulled=false;scene.add(ghost);
+        reflectedParts.forEach(({joint},j)=>ghost.setColorAt(j,new T.Color(
+          joint===rig.head?0xeaffff:joint===rig.torso?0x89cbea:0x4195b4)));
+      }
+      const before=max(0,k-3);
+      const direction=atan2(p[k+3]-p[before],p[before+1]-p[k+4]);
+      ghost.visible=true;ghost.material.opacity=.67*min(1,(distance-.35)*2.4);
+      ghost.position.set(x,.107-.704*depth,z);ghost.rotation.y=PI-direction;
+      ghost.scale.copy(hero.scale);hero.updateMatrixWorld();
+      inverse.copy(hero.matrixWorld).invert();
+      for(let j=0;j<reflectedParts.length;j++){
+        const part=reflectedParts[j];
+        ghost.setMatrixAt(j,poseMatrix.multiplyMatrices(inverse,part.joint.matrixWorld).multiply(part.local));
+      }
+      ghost.instanceMatrix.needsUpdate=true;
+    }
+    function markGhost(){
+      if(!ghost?.visible){if(!marker.hidden)marker.hidden=true;return}
+      mark.copy(ghost.position);mark.y+=1.73;mark.project(camera);
+      const x=(mark.x+1)*width*.5,y=(1-mark.y)*height*.5;
+      marker.hidden=mark.z>1||x<10||x>width-10||y<134||y>height-15;
+      if(!marker.hidden)marker.style.transform='translate('+Math.round(x)+'px,'+Math.round(y)+'px) rotate(45deg)';
+    }
+    function paceControls(){
+      paceButton.hidden=!fastest||current!==0||!result.hidden;
+      rematch.hidden=!fastest||result.hidden||paused;
+      split.hidden=!rival||state!=='race'||!result.hidden;
+      verdict.hidden=!rival||state!=='win';
+      if(!fastest)return;
+      const prefix=touch?'':'R · ';
+      paceButton.setAttribute('aria-pressed',String(!!rival));
+      paceButton.textContent=prefix+(rival?'Тень включена':'С тенью')+' · '+seconds(fastest.splits[2]);
+      rematch.textContent=prefix+'Обогнать тень · '+seconds(fastest.splits[2]);
+    }
     function showRecord(tenths){
       try{
         const key='iskra.pool.best.1',best=Number(localStorage.getItem(key));
@@ -644,6 +806,7 @@ window.iskraPool=(()=>{
       panel.dataset.state=paused?'pause':state;
       const over=state==='win'||state==='loss',blocked=paused||over;
       result.hidden=!blocked;tip.hidden=touch||blocked;stick.hidden=!touch||blocked;
+      paceControls();
       act.hidden=pin.hidden=pauseButton.hidden=blocked;
       record.hidden=true;
       if(blocked){
@@ -674,7 +837,8 @@ window.iskraPool=(()=>{
         root.material=i===current?live:standby;inner.visible=i===current;
       });
     }
-    function restart(){
+    function restart(chase=false){
+      rival=chase?fastest:null;run=null;
       player.x=0;player.z=13.9;swim=heading=yaw=stride=current=timer=0;pitch=.15;
       nearWater=dash=false;pace=trail=ripple=0;
       wake.forEach(v=>v.z=-10);splashes.fill(null);
@@ -688,6 +852,11 @@ window.iskraPool=(()=>{
       if(!result.hidden)return;
       if(!pin.hidden)dash=!dash;else aim();
     }
+    paceButton.onclick=()=>{
+      if(paceButton.hidden)return;
+      rival=rival?null:fastest;paceControls();panel.focus({preventScroll:true});
+    };
+    rematch.onclick=()=>{if(!rematch.hidden)restart(true)};
     el('.swimExit').onclick=()=>close();el('.swimResult button:last-child').onclick=()=>close();
     pauseButton.onclick=pause;
     proceed.onclick=()=>{
@@ -695,6 +864,15 @@ window.iskraPool=(()=>{
       if(paused)resume();else restart();
     };
     pin.onclick=aim;act.onclick=action;
+    // A second finger produces no native click while the stick is held.
+    // Confirm only on release inside the original control.
+    on(panel,'pointerup',e=>{
+      if(e.isPrimary||e.pointerType!=='touch'||e.button!==0)return;
+      const button=e.target.closest('button');
+      if(button?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+        e.preventDefault();button.click();
+      }
+    });
     panel.oncancel=e=>{e.preventDefault();close()};
     on(canvas,'webglcontextlost',e=>{e.preventDefault();close()});
     function suspend(){
@@ -708,12 +886,17 @@ window.iskraPool=(()=>{
       e.stopImmediatePropagation();
       if(e.code==='Escape'){e.preventDefault();close();return}
       if(e.repeat){e.preventDefault();return}
+      if(e.code==='NumpadEnter'&&panel.contains(document.activeElement)&&document.activeElement.tagName==='BUTTON')return;
       if(['Enter','Space'].includes(e.code)&&document.activeElement?.tagName==='BUTTON'&&panel.contains(document.activeElement))return;
       e.preventDefault();
       if(e.code==='KeyP'){if(paused)resume();else pause();return}
+      if(e.code==='KeyR'){
+        if(!paceButton.hidden)paceButton.click();else if(!rematch.hidden)rematch.click();
+        return;
+      }
       if(!result.hidden){if(e.code==='KeyE')proceed.click();return}
       keys.add(e.code);
-      if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter')aim();
+      if(e.code==='Space'||e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')aim();
       if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))target=null;
     });
     on(window,'keyup',e=>keys.delete(e.code));
@@ -777,7 +960,7 @@ window.iskraPool=(()=>{
       }
       const boost=!!press('ShiftLeft','ShiftRight')||dash;
       const speed=(3.35-swim*.76)*(boost?1.49:1)*dt/max(1,hypot(dx,dz));
-      const x=player.x,z=player.z;
+      const x=player.x,z=player.z,immersion=swim;
       if(canMove(x+dx*speed,z))player.x+=dx*speed;
       if(canMove(player.x,z+dz*speed))player.z+=dz*speed;
       const moved=hypot(player.x-x,player.z-z);
@@ -805,11 +988,14 @@ window.iskraPool=(()=>{
       bubbles(dt);
       if(state==='race'){
         timer+=dt;
+        const next=run.path.length/30;
+        if(dt>0&&next<=timer)sample(clamp(1-(timer-next)/dt,0,1),x,z,immersion);
         if(timer>=22)phase('loss');
       }
       const gate=gates[current];
       if(gate&&result.hidden&&inside&&abs(player.x-gate.x)<1.05&&abs(player.z-gate.z)<.29){
         current++;target=null;effect('arrival');spray(gate.x,gate.z,23,1.74);
+        crossed();
         phase(current===gates.length?'win':'race');
       }
       return depth;
@@ -863,14 +1049,16 @@ window.iskraPool=(()=>{
         if(pin.textContent!==label)pin.textContent=label;
         const w=pin.offsetWidth*.5+7;
         pin.style.left=clamp((mark.x+1)*width*.5,w,width-w)+'px';
-        pin.style.top=max(105,(1-mark.y)*height*.5)+'px';
+        pin.style.top=max(!paceButton.hidden?144:!split.hidden?121:105,(1-mark.y)*height*.5)+'px';
       }
       const caption=pin.hidden?(current?'К кольцу':'К старту'):dash?'Медленнее':'Быстрее';
       if(act.textContent!==caption)act.textContent=caption;
       act.hidden=!touch&&!pin.hidden;
     }
     function draw(){
+      if(ghost)ghost.visible=false;
       view();reflect();
+      ghostPose();markGhost();
       // Wet fur lies flat. Only skip the individual fibres once immersed.
       const strands=fur?.visible;
       if(fur&&swim>.88)fur.visible=false;

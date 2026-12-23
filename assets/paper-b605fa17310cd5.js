@@ -12,11 +12,20 @@ window.iskraPaper=(()=>{
     ['#eafff7','#83ebd7','#3b9095'],
     ['#fcf4ff','#debafa','#946cb9']
   ];
-  let saved=null;
-  try{
-    const a=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(a)&&a.length===3&&a.every(i=>[0,1,2].includes(i)))saved=a;
-  }catch{}
+  let saved=null,lastRead;
+  function read(){
+    // A failed write still decorates this visit. Only replace the in-memory
+    // pattern when the underlying entry changes, including removal.
+    try{
+      const raw=localStorage.getItem(key);
+      if(raw!==lastRead){
+        lastRead=raw;saved=null;
+        const a=JSON.parse(raw);
+        if(Array.isArray(a)&&a.length===3&&a.every(i=>[0,1,2].includes(i)))saved=a;
+      }
+    }catch{}
+    return saved;
+  }
 
   // One folded sector. Cut through both halves, then repeat around the pin.
   function draw(canvas,[tip,hole,hue]){
@@ -75,7 +84,7 @@ window.iskraPaper=(()=>{
   }
 
   function open(parent,finish,sound){
-    const pattern=saved?[...saved]:[0,0,0];
+    const original=read(),base=original||[0,0,0],pattern=[...base];
     const dlg=document.createElement('dialog');
     dlg.id='snowStudio';dlg.setAttribute('aria-labelledby','snowTitle');
     dlg.innerHTML=`
@@ -85,7 +94,7 @@ window.iskraPaper=(()=>{
         <h2 id="snowTitle">Снежинка</h2>
         <div class="snowCuts"></div>
         <footer><button id="snowHang" aria-label="Повесить">Повесить</button>
-          <button id="snowUndo">${saved?'Снять':'Отмена'}</button></footer>
+          <button id="snowUndo">${original?'Снять':'Отмена'}</button></footer>
       </section>
       <button id="snowExit" aria-label="Закрыть без изменений">×</button>`;
     const find=sel=>dlg.querySelector(sel),preview=find('canvas');
@@ -107,20 +116,29 @@ window.iskraPaper=(()=>{
     }
     function close(value){
       if(!dlg.open)return;
+      const current=read();
       let note='';
+      // If a second editor hung a new design, keep its untouched details.
+      // A stale remove must never discard it, nor undo a remote removal.
+      if(current!==original){
+        note=current?'Снежинка изменена в другой вкладке':'Снежинку сняли в другой вкладке';
+        value=value&&current?value.map((v,i)=>v===base[i]?current[i]:v):undefined;
+      }
       if(value!==undefined){
         saved=value;
         note=value?'Снежинка над столом':'Снежинка снята';
         try{
-          if(value)localStorage.setItem(key,JSON.stringify(value));
+          const raw=value?JSON.stringify(value):null;
+          if(value)localStorage.setItem(key,raw);
           else localStorage.removeItem(key);
+          lastRead=raw;
         }catch{note+=' · до перезагрузки'}
         sound('slide');
       }
       dlg.close();dlg.remove();finish(note);
     }
     find('#snowExit').onclick=()=>close();
-    find('#snowUndo').onclick=()=>close(saved?null:undefined);
+    find('#snowUndo').onclick=()=>close(original?null:undefined);
     find('#snowHang').onclick=()=>close(pattern);
     dlg.oncancel=e=>{e.preventDefault();close()};
     const buttons=[...dlg.querySelectorAll('button')];
@@ -135,5 +153,5 @@ window.iskraPaper=(()=>{
     };
     render();parent.append(dlg);dlg.showModal();rows[0].focus({preventScroll:true});
   }
-  return {draw,open,get saved(){return saved}};
+  return {draw,open,get saved(){return read()}};
 })();

@@ -2411,10 +2411,11 @@
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);
     el('#driftTrial').onclick=()=>start(false,true);
-    // With one thumb still steering, the second touch produces no click.
-    // Confirm on release over the same button, so sliding off cancels Exit.
-    listen(modal,'pointerup',e=>{
-      if(status!=='paused'||e.isPrimary||e.button!==0)return;
+    // A steering thumb can stay down across the finish, replay and garage.
+    // Secondary touches don't produce a click. Require release on the same
+    // button so dragging off cancels Exit. Driving controls handle their own taps.
+    listen(dialog,'pointerup',e=>{
+      if(status==='race'||e.isPrimary||e.button!==0||e.pointerType!=='touch')return;
       const button=e.target.closest('button');
       if(button?.contains(document.elementFromPoint(e.clientX,e.clientY))){
         e.preventDefault();button.click();
