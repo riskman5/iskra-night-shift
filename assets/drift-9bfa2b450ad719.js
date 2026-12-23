@@ -2257,7 +2257,8 @@
       text(sub,countdown>0?(car.trial?(car.best?'Обгони свою тень':'Задай время круга'):school?'Один круг':'Обгони Никиту и набери '+track.goal+' очков'):
         gate?(touch?'Занос':'Пробел')+' под аркой · '+Math.ceil(distance)+' м':
         bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):braking?'Отпусти тормоз':
-        !disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Отпусти ручник');
+        pressed('drift')?'Отпусти ручник':impact>0?'Вернись на трассу':
+        !disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Занос заряжает нитро');
       flag(sub,'data-gate',gate);
       flag(sub,'hidden',countdown<=0&&!gate&&!bend&&(car.boost>0||disabled&&!school));
       flag(gain,'data-gate',feedback&&car.streak>0&&!impact);

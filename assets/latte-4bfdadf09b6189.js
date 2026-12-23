@@ -62,9 +62,16 @@ window.iskraLatte=function(root,tone){
 #night25 .latte .laPour svg{height:1.14em;width:1em;fill:currentColor}
 #night25 .latte[data-hit] .laPour{color:#8af9e3}
 #night25 .latte .laNext[hidden]+.laRetry{color:var(--gold)}
+@media(aspect-ratio > 9/10) and (max-width:460px){
+ #night25 .latte{grid-template-columns:44% 56%}
+ #night25 .latte .laCup{grid-template-columns:100%}
+ #night25 .latte canvas{max-width:100%}
+ #night25 .latte .laRow{gap:0}
+ #night25 .latte h2{font-size:clamp(18px,10vw - 14px,29px)}
+}
 @media(max-aspect-ratio:9/10){
  #night25 .latte{grid-template-columns:100%;grid-template-rows:44px 1fr auto auto}
- #night25 .latte .laCup{grid-column:1;grid-row:2}
+ #night25 .latte .laCup{grid-column:1;grid-row:2;grid-template-columns:100%}
  #night25 .latte canvas{width:min(96vw,calc(100dvh - 249px),640px)}
  #night25 .latte .laCopy{grid-row:3;text-align:center}
  #night25 .latte h2{font-size:clamp(26px,4.6dvh,50px)}
