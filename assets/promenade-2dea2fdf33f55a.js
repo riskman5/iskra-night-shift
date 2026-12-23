@@ -491,8 +491,9 @@ window.iskraPromenade=async function(opts){
     if(panel.open&&!garage&&mode==='walk'&&sound()&&!document.hidden)window.iskraBridge.unlock();
   }
   listen(window,'keydown',wake);listen(panel,'pointerdown',wake);listen(panel,'pointerup',wake);
+  let walkTap=null;
   function clearGesture(){
-    drag=null;stickId=null;axis.x=axis.z=0;
+    walkTap=null;drag=null;stickId=null;axis.x=axis.z=0;
     stick.firstChild.style.transform='';
   }
   listen(matchMedia('(orientation: landscape)'),'change',clearGesture);
@@ -773,6 +774,29 @@ window.iskraPromenade=async function(opts){
   }
   nav.onclick=()=>menu.hidden?choices():setMode('walk');exit.onclick=dismiss;
   action.onclick=()=>mode==='liftReady'?enterLift():use(near||target);pin.onclick=()=>use(near||target);
+  // A second thumb gets no native click while steering or looking around.
+  // Only commit on release, and never activate a new prompt walked into.
+  listen(panel,'touchstart',e=>{
+    walkTap=null;
+    if(mode!=='walk'||e.touches.length!==2||(stickId==null&&!drag))return;
+    const button=e.target.closest('button');
+    if(![action,pin,nav,bird].includes(button))return;
+    if(drag)drag.multitouch=true;
+    walkTap={button,id:e.changedTouches[0].identifier,near,target};
+  });
+  listen(panel,'touchcancel',()=>{walkTap=null});
+  listen(panel,'touchend',e=>{
+    if(!walkTap)return;
+    const t=e.changedTouches[0],start=walkTap;
+    if(t.identifier!==start.id)return;
+    walkTap=null;
+    if(!e.cancelable)return;
+    e.preventDefault();
+    const {button}=start;
+    if(mode!=='walk'||button.hidden)return;
+    if((button===action||button===pin)&&(near!==start.near||target!==start.target))return;
+    if(button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
+  });
   find('.pPrimary').onclick=()=>go(layout.spots[0]);find('.pBack').onclick=()=>setMode('walk');
   panel.oncancel=e=>{e.preventDefault();dismiss()};
   listen(window,'keydown',e=>{
@@ -831,7 +855,7 @@ window.iskraPromenade=async function(opts){
   };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(drag?.id!==e.pointerId)return;
-    const click=e.type==='pointerup'&&hypot(e.clientX-drag.x,e.clientY-drag.y)<8;
+    const click=!drag.multitouch&&e.type==='pointerup'&&hypot(e.clientX-drag.x,e.clientY-drag.y)<8;
     drag=null;
     if(!click)return;
     const x=e.clientX,y=e.clientY;
