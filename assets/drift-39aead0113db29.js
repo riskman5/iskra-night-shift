@@ -2090,6 +2090,7 @@
     }
     function runFilm(on){
       playing=on;last=performance.now();
+      animate(on);
       if(on&&clock>=take.to)clock=take.from;
       roll.querySelector('path').setAttribute('d',on?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3l15 9-15 9z');
       roll.setAttribute('aria-label',on?'Пауза повтора':clock>=take.to?'Ещё раз':'Воспроизвести');
@@ -2182,6 +2183,7 @@
     }
     function mode(s){
       status=dialog.dataset.mode=s;
+      animate(s==='race');
       replay.hidden=s!=='finish';film.hidden=s!=='film';
       menu.hidden=s!=='garage';hud.hidden=s!=='race';modal.hidden=!['paused','finish'].includes(s);
       if(menu.hidden&&portrait){portrait();portrait=null}
@@ -2310,7 +2312,7 @@
     }
     function exit(){
       if(status==='closed')return;
-      status='closed';controller.abort();watch.disconnect();cancelAnimationFrame(frame);
+      status='closed';controller.abort();watch.disconnect();animate(false);
       portrait?.();audio?.dispose();view.dispose();returnCanvas();dialog.close();dialog.remove();opts.close?.();
     }
     // Use the input event time against the lights, independently of the
@@ -2321,8 +2323,9 @@
       return at>0&&at<=now?at:now;
     }
     function gripStart(e){
-      const now=startTime(e);
-      if(greenAt&&heldSince===null&&now<greenAt)heldSince=now;
+      // A slow frame can leave the red lights on past the nominal deadline.
+      // Accept a grip until startLights actually turns them green or off.
+      if(greenAt&&!greenShown&&heldSince===null)heldSince=startTime(e);
     }
     function releaseStart(e){
       if(heldSince===null||pressed('drift',false))return;
@@ -2423,6 +2426,11 @@
       // Keyup and Shift can both arrive before the next HUD refresh.
       if(status!=='race'||!canBoost(pressed('slow')))return;
       car.charge=0;car.boost=burst;show();
+    }
+    // Only driving and playing a replay need a continuous frame loop.
+    function animate(active){
+      if(frame!=null)cancelAnimationFrame(frame);
+      frame=active?requestAnimationFrame(loop):null;
     }
     function loop(now){
       frame=requestAnimationFrame(loop);
@@ -2547,7 +2555,7 @@
       }catch(err){console.warn('Запасной вид парковки',err);flat()}
     }else flat();
     const watch=new ResizeObserver(()=>resize());watch.observe(dialog);
-    garage(level);frame=requestAnimationFrame(loop);
+    garage(level);
   }
   function parking({T,scene,level,fleet}){
     const deck=level+2,track=circuit(level),accent=parseInt(track.color.slice(1),16);

@@ -9,8 +9,10 @@ window.iskraTrays=function(drawDish,sound,done){
     {start:'220013',goal:['01','23','02'],orders:['Суп, потом пасту','Салат и десерт','К супу сырники']}
   ];
   const slotKey='iskra.trays.v1',bestKey='iskra.trays.best.v1';
-  const read=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
+  // A missing entry is writable. A failed read may conceal a newer game.
+  const read=key=>{try{return localStorage.getItem(key)}catch{return undefined}};
   function write(key,value){
+    if(key===slotKey&&!roundReadable)return;
     try{
       const raw=JSON.stringify(value);
       localStorage.setItem(key,raw);
@@ -23,11 +25,12 @@ window.iskraTrays=function(drawDish,sound,done){
   const validSave=saved=>saved&&valid(saved.round)&&saved.round<rounds.length&&valid(saved.previous)&&
     saved.previous>=[0,1,3][saved.round]&&valid(saved.moves)&&typeof saved.slots==='string'&&
     saved.slots.length===6&&sorted(saved.slots)===sorted(rounds[saved.round].start);
-  let state=fresh(),selected=-1,lastRead;
+  let state=fresh(),selected=-1,lastRead=null,roundReadable=false,best=null;
   function restore(){
+    const raw=read(slotKey);
+    roundReadable=raw!==undefined;
+    if(!roundReadable||raw===lastRead)return false;
     try{
-      const raw=localStorage.getItem(slotKey);
-      if(raw===lastRead)return false;
       const saved=raw===null?fresh():JSON.parse(raw);
       if(!validSave(saved))return false;
       lastRead=raw;state=saved;
@@ -137,6 +140,8 @@ window.iskraTrays=function(drawDish,sound,done){
     if(next.hidden)hint.textContent='Обед продолжили в другой вкладке.';
     return true;
   }
+  const pickHint=()=>selected<0?'Поменяй местами два блюда с разных подносов.':
+    food[state.slots[selected]]+' · выбери блюдо на другом подносе';
   function pick(i){
     if(syncRound())return;
     const other=selected;
@@ -153,7 +158,10 @@ window.iskraTrays=function(drawDish,sound,done){
       }
       selected=-1;
     }
-    render();
+    // Only the active plate and hint change until two portions actually swap.
+    if(other!==-1)buttons[other].setAttribute('aria-pressed','false');
+    if(selected!==-1)buttons[selected].setAttribute('aria-pressed','true');
+    hint.textContent=pickHint();
   }
   function render(){
     const {round,previous,moves,slots}=state,level=rounds[round],total=previous+moves;
@@ -180,11 +188,13 @@ window.iskraTrays=function(drawDish,sound,done){
     el('.ltOver').textContent='Столовая  /  '+(round+1)+' из '+rounds.length;
     hint.classList.toggle('ltSolved',solved);
     hint.textContent=finished?(total===6?'Все за столом! Меньше обменов не бывает.':'Все за столом! Попробуй за 6 обменов.') :
-      solved?'Три заказа готовы!':selected<0?'Поменяй местами два блюда с разных подносов.':
-      food[slots[selected]]+' · выбери блюдо на другом подносе';
-    let best=read(bestKey);
-    if(!valid(best)||best<6)best=null;
-    if(finished&&total>=6&&(!best||total<best)){best=total;write(bestKey,best)}
+      solved?'Три заказа готовы!':pickHint();
+    const raw=read(bestKey);
+    if(raw!==undefined){
+      try{best=JSON.parse(raw)}catch{best=null}
+      if(!valid(best)||best<6)best=null;
+      if(finished&&total>=6&&(!best||total<best)){best=total;write(bestKey,best)}
+    }
     el('.ltFoot strong').textContent='Обменов · '+total;
     el('.ltFoot small').textContent=best?'Рекорд · '+best:'Цель · 6 за три раунда';
     next.hidden=!solved;reset.hidden=solved;
