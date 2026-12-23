@@ -79,8 +79,9 @@ window.iskraSports.open=function(opts){
   let renderer,actors,game,raf=0,mode='intro',last=0,audio,lost=false;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.04,240);
   function listen(el,name,fn){el.addEventListener(name,fn,{signal:events.signal})}
-  function score(a,b,caption=''){
+  function score(a,b,caption='',separator='  :  '){
     const c=scorePanel.children;
+    if(c[0].nextSibling.data!==separator)c[0].nextSibling.data=separator;
     for(const [i,s] of [a,b,caption].entries())if(c[i].textContent!==String(s))c[i].textContent=String(s);
   }
   function tone(hz,len=.1,type='sine',volume=.045){
@@ -145,7 +146,7 @@ window.iskraSports.open=function(opts){
     const challenge=game.challenge?.();
     if(challenge){
       $('#sportKicker').textContent=challenge.title;
-      start.textContent='Ещё атака';
+      start.textContent=challenge.again||'Ещё атака';
     }else{
       const wins=sports.cup(won?id:undefined);
       const total=Object.keys(window.iskraFloorFiles.sports).length;
@@ -191,12 +192,12 @@ window.iskraSports.open=function(opts){
         $('#sportText').textContent=game.help?.()||def.intro;
         $('#sportHelp').textContent=game.controls?.()||def.controls(touch);
         const challenge=game.challenge?.();
-        start.textContent=challenge?'Начать атаку':'Начать матч';
+        start.textContent=challenge?(challenge.start||'Начать атаку'):'Начать матч';
         $('#sportKicker').textContent=challenge?.title||def.place;
         $('#sportRecord').textContent='';
         if(challenge)try{
           const best=Number(localStorage.getItem(recordKey(challenge)));
-          if(best>0)$('#sportRecord').textContent='Лучшая серия · '+best;
+          if(best>0)$('#sportRecord').textContent=challenge.record?.(best)||'Лучшая серия · '+best;
         }catch{}
         draw();
       }
@@ -226,7 +227,7 @@ window.iskraSports.open=function(opts){
       e.stopPropagation();
       // Always release held movement/charge keys, even after Ctrl or Alt.
       if(e.type==='keydown'&&(e.altKey||e.ctrlKey||e.metaKey))return;
-      const code=e.code,down=e.type==='keydown';
+      const code=e.code==='NumpadEnter'?'Enter':e.code,down=e.type==='keydown';
       if(code==='Tab')return;
       if(code==='Escape'){e.preventDefault();if(down&&!e.repeat)exit();return}
       if(code==='KeyP'){

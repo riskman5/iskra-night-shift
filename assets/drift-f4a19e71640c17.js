@@ -2228,13 +2228,13 @@
       const curve=track.curve(s+speed*.28),side=curve>0?'→':'←';
       const bend=abs(curve)>.0165;
       const distance=car.nextGate-s,gate=distance>0&&distance<=24,feedback=car.gateUntil>car.time;
-      const disabled=car.charge<1||impact>0||countdown>0||car.boost>0;
+      const braking=pressed('slow'),disabled=!canBoost(braking);
       if(nitro.disabled!==disabled)nitro.disabled=disabled;
       flag(nitro,'data-active',car.boost>0);
       const power=String(round((car.boost?car.boost/burst:car.charge)*100)/100);
       if(nitro.style.getPropertyValue('--charge')!==power)nitro.style.setProperty('--charge',power);
       text(charge,car.boost?'Разгон':car.charge<1?(drifting?'↑ ':'')+floor(car.charge*100)+'%':
-        countdown>0?'Старт…':impact>0?'Борт!':touch?'Готово':'Shift');
+        countdown>0?'Старт…':impact>0?'Борт!':braking?'Тормоз':touch?'Готово':'Shift');
       text(dial,String(round(speed*3.6)));
       let delta=0;
       if(car.trial){
@@ -2256,7 +2256,8 @@
       text(hint,countdown>0?'Старт через '+Math.ceil(countdown):bend?(curve>0?'Направо  →':'←  Налево'):speed<5?'Старт!':'Прямо');
       text(sub,countdown>0?(car.trial?(car.best?'Обгони свою тень':'Задай время круга'):school?'Один круг':'Обгони Никиту и набери '+track.goal+' очков'):
         gate?(touch?'Занос':'Пробел')+' под аркой · '+Math.ceil(distance)+' м':
-        bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):!disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Отпусти ручник');
+        bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):braking?'Отпусти тормоз':
+        !disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Отпусти ручник');
       flag(sub,'data-gate',gate);
       flag(sub,'hidden',countdown<=0&&!gate&&!bend&&(car.boost>0||disabled&&!school));
       flag(gain,'data-gate',feedback&&car.streak>0&&!impact);
@@ -2281,8 +2282,12 @@
       if(taps.size)for(const action of taps.values())if(action===key)return true;
       return false;
     }
+    function canBoost(braking){
+      return car.charge>=1&&car.impact<=0&&countdown<=0&&car.boost<=0&&!braking;
+    }
     function boost(){
-      if(status!=='race'||nitro.disabled||pressed('slow'))return;
+      // Keyup and Shift can both arrive before the next HUD refresh.
+      if(status!=='race'||!canBoost(pressed('slow')))return;
       car.charge=0;car.boost=burst;show();
     }
     function loop(now){
