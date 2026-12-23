@@ -141,6 +141,15 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
   }
   hold(false);
   root.dataset.phase='call';
+  // Calling the lift from the walking stick hides the stick but does not
+  // release the first thumb. The other thumb then gets no native click.
+  dialog.onpointerup=e=>{
+    if(e.isPrimary||e.pointerType!=='touch'||e.button!==0)return;
+    const button=e.target.closest('button');
+    if(button?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+      e.preventDefault();button.click();
+    }
+  };
   id('eCity').textContent=(north?'Санкт-Петербург':'Москва')+'  ·  Лифт';
   notice.textContent='Лифт вызван';id('callActions').hidden=false;
   pause.onclick=()=>hold(!held);
@@ -246,8 +255,8 @@ function journey(root,view,from,to,skin,cancel,sound){
   }
   pause.onpointerdown=skip.onpointerdown=e=>{
     handled=null;
-    // Pausing removes the stick, but the first finger can still be down.
-    if((finger===null&&!paused)||e.isPrimary||e.button!==0)return;
+    // Pausing and switching from the deck panel both replace the stick.
+    if(e.isPrimary||e.pointerType!=='touch'||e.button!==0)return;
     e.preventDefault();handled=e.pointerId;activate(e.currentTarget);
   };
   pause.onclick=skip.onclick=e=>{

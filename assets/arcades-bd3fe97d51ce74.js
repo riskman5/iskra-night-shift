@@ -233,22 +233,35 @@ function open(floor,leave,sound,wire=false){
   }
   function circuit(){
     const save=circuitKey+'.round';
-    let level=0,moves=0,turns=[];
-    try{
-      const r=JSON.parse(localStorage.getItem(save));
-      if(r&&Number.isInteger(r.level)&&circuits[r.level]&&Number.isSafeInteger(r.moves)&&r.moves>=0&&
-         Array.isArray(r.turns)&&(r.turns.length===0||r.turns.length===circuits[r.level].path.length)&&
-         r.turns.every(v=>Number.isInteger(v)&&v>=0&&v<4)){
-        ({level,moves,turns}=r);
-      }
-    }catch{}
+    let level=0,moves=0,turns=[],lastRead;
+    // A turn belongs to the board on screen. Never replay it on another
+    // tab's newer puzzle or replace a round that tab has already finished.
+    function syncRound(){
+      try{
+        const raw=localStorage.getItem(save);
+        if(raw===lastRead)return false;
+        const changed=lastRead!==undefined;
+        lastRead=raw;
+        const r=JSON.parse(raw);
+        if(r&&Number.isInteger(r.level)&&circuits[r.level]&&Number.isSafeInteger(r.moves)&&r.moves>=0&&
+           Array.isArray(r.turns)&&(r.turns.length===0||r.turns.length===circuits[r.level].path.length)&&
+           r.turns.every(v=>Number.isInteger(v)&&v>=0&&v<4)){
+          ({level,moves,turns}=r);
+        }else if(!r){level=moves=0;turns=[]}
+        else return false;
+        return changed;
+      }catch{return false}
+    }
     function checkpoint(){
       try{
-        if(level===circuits.length)localStorage.removeItem(save);
-        else localStorage.setItem(save,JSON.stringify({level,moves,turns}));
+        const raw=level===circuits.length?null:JSON.stringify({level,moves,turns});
+        if(raw===null)localStorage.removeItem(save);
+        else localStorage.setItem(save,raw);
+        lastRead=raw;
       }catch{}
     }
     function build(){
+      const updated=syncRound();
       const {w,path,scramble}=circuits[level],end=path.at(-1),count=path.length;
       const step=[1,w,-1,-w],names=['вправо','вниз','влево','вверх'];
       // Directions run clockwise from the right edge, in quarter turns.
@@ -319,6 +332,7 @@ function open(floor,leave,sound,wire=false){
       }
       function rotate(i){
         if(solved)return;
+        if(syncRound()){build();notice();return}
         hint=-1;turns[i]=(turns[i]+1)%4;moves++;
         focus(i);paint();checkpoint();
       }
@@ -347,8 +361,11 @@ function open(floor,leave,sound,wire=false){
         else if(tiles[j]&&(n%2||Math.floor(i/w)===Math.floor(j/w)))focus(j);
         return true;
       };
-      focus(0);paint();checkpoint();
+      focus(0);paint();
+      if(solved)checkpoint();
+      else if(updated)notice();
     }
+    function notice(){text.textContent='Прогресс изменился в другой вкладке. Схема обновлена.'}
     build();
   }
   function split(){

@@ -29,7 +29,7 @@ window.iskraBaths=(()=>{
     if(abs(lane-p.z)>.85)return {x:p.x,z:lane};
     return {x:0,z:lane};
   }
-  function open(T,scene,camera,reduce,touch){
+  function open(T,scene,camera,reduce,touch,eco=false){
     const hall=new T.Group();scene.add(hall);
     const reflection=new T.WebGLRenderTarget(640,360),eye=new T.PerspectiveCamera();
     const focus=new T.Vector3(),clock={value:0},waves=Array.from({length:6},()=>new T.Vector3(0,0,-10));
@@ -273,8 +273,9 @@ window.iskraBaths=(()=>{
     const steel=new T.ShaderMaterial({
       vertexShader:`varying vec3 P,N;
         void main(){
-          P=(modelMatrix*vec4(position,1.)).xyz;
-          N=mat3(modelMatrix)*normal;
+          mat4 world=modelMatrix*instanceMatrix;
+          P=(world*vec4(position,1.)).xyz;
+          N=mat3(world)*normal;
           gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
         }`,
       fragmentShader:film+`
@@ -295,14 +296,27 @@ window.iskraBaths=(()=>{
       o.position.set(x,y,z);o.rotation.set(rx,ry,rz,'YXZ');hall.add(o);return o;
     }
     const rail=new T.CylinderGeometry(.036,.036,1,16),bend=new T.TorusGeometry(.35,.036,12,24,PI);
+    // Keep culling per ladder. All repeated parts share static transforms
+    // between the direct view and its reflection.
+    const part=new T.Object3D();
+    function pieces(parent,geometry,material,count){
+      const mesh=new T.InstancedMesh(geometry,material,count);
+      mesh.count=0;parent.add(mesh);
+      return (x,y,z,rx,ry,rz,h=1,order='YXZ')=>{
+        part.position.set(x,y,z);part.rotation.set(rx,ry,rz,order);
+        part.scale.set(1,h,1);part.updateMatrix();
+        mesh.setMatrixAt(mesh.count++,part.matrix);
+      };
+    }
     function ladder(x,y,z,up,angle){
+      const curve=pieces(hall,bend,steel,2),bar=pieces(hall,rail,steel,6);
       const a=sin(angle),c=cos(angle);
       for(const side of [-.314,.314]){
         const u=x+c*side,v=z-a*side;
-        prop(bend,steel,u,y+up*.64,v,0,angle+PI/2,up>0?0:PI);
-        for(const t of [-1,1])prop(rail,steel,u+a*t*.35,y+up*.27,v+c*t*.35).scale.y=.74;
+        curve(u,y+up*.64,v,0,angle+PI/2,up>0?0:PI);
+        for(const t of [-1,1])bar(u+a*t*.35,y+up*.27,v+c*t*.35,0,0,0,.74);
       }
-      for(const h of [.14,.413])prop(rail,steel,x+.35*a,y+up*h,z+.35*c,0,angle,PI/2).scale.y=.65;
+      for(const h of [.14,.413])bar(x+.35*a,y+up*h,z+.35*c,0,angle,PI/2,.65);
     }
     ladder(-2.68,0,-21.6,1,PI/2);
     ladder(2.68,0,-37.8,1,-PI/2);
@@ -310,25 +324,18 @@ window.iskraBaths=(()=>{
     ladder(12.69,0,-27.1,1,-PI/2);
     const ring=new T.Group();hall.add(ring);
     const tube=new T.TorusGeometry(.353,.097,16,14,PI/4);
-    for(let i=0;i<8;i++){
-      const part=new T.Mesh(tube,i%2?white:red);
-      part.rotation.z=i*PI/4;ring.add(part);
-    }
     ring.rotation.x=-PI/2;
     const seam=new T.TorusGeometry(.352,.105,16,8,.021);
-    for(let i=0;i<8;i++){
-      const part=new T.Mesh(seam,i%2?white:red);
-      part.rotation.z=i*PI/4;ring.add(part);
+    for(const geometry of [tube,seam]){
+      const orange=pieces(ring,geometry,red,4),band=pieces(ring,geometry,white,4);
+      for(let i=0;i<8;i++)(i%2?band:orange)(0,0,0,0,0,i*PI/4);
     }
     const rope=new T.Mesh(new T.TorusGeometry(.472,.009,6,40),white);
     ring.add(rope);
-    const tie=new T.TorusGeometry(.115,.012,6,14);
+    const tie=pieces(ring,new T.TorusGeometry(.115,.012,6,14),white,4);
     for(let i=0;i<4;i++){
       const a=i*PI/2+PI/8;
-      const loop=new T.Mesh(tie,white);
-      loop.position.set(.353*cos(a),.353*sin(a),0);
-      loop.rotation.set(PI/2,0,a,'ZXY');
-      ring.add(loop);
+      tie(.353*cos(a),.353*sin(a),0,PI/2,0,a,1,'ZXY');
     }
     const shafts=[];
     // The projected beam brightens towards the window. Moving wisps catch its light.
@@ -495,7 +502,10 @@ window.iskraBaths=(()=>{
       renderer.render(scene,eye);renderer.setRenderTarget(null);water.visible=true;
     }
     function fit(w,h){
-      const k=min(.84,(touch?675:1080)/max(w,h));
+      // Ripples blur the reflection. In Eco spend pixels on the main
+      // view and keep the off-screen mirror smaller, even in portrait.
+      const limit=eco?(touch?512:768):(touch?675:1080);
+      const k=min(eco ? .6 : .84,limit/max(w,h));
       reflection.setSize(Math.round(w*k),Math.round(h*k));
     }
     let wave=0;
@@ -509,7 +519,13 @@ window.iskraBaths=(()=>{
       ring.rotation.set(-PI/2+.065*sin(t*.98),.17*sin(t*.4),.075*sin(t*.9));
       for(const s of shafts)
         s.rotation.y=Math.atan2(camera.position.x-s.position.x,camera.position.z-s.position.z);
-      for(const veil of layers)veil.rotation.y=camera.rotation.y;
+      // The vapour shader is fully transparent past 28 m. Both cameras
+      // share x/z, so the same conservative cutoff works in the mirror.
+      for(const veil of layers){
+        const x=veil.position.x-camera.position.x,z=veil.position.z-camera.position.z;
+        veil.visible=x*x+z*z<(28+5.15)**2;
+        if(veil.visible)veil.rotation.y=camera.rotation.y;
+      }
       dust(t);
       if(depthZone(camera.position)||abs(camera.position.x)<8)reflect(renderer);
     }

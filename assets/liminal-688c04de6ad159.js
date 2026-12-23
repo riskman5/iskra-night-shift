@@ -565,8 +565,37 @@ window.iskraLiminal=(()=>{
       const r=g.createLinearGradient(0,0,256,46);
       for(const [p,c] of [[0,'#11161a'],[.22,'#313b45'],[.76,'#0f141b'],[1,'#181e25']])r.addColorStop(p,c);
       g.fillStyle=r;g.fillRect(0,0,256,128);
-      g.fillStyle='#a2bac51f';g.fillRect(0,7,256,2);g.fillRect(0,14,256,1);
+      // Reflections of the pendant rails and rows of screens in smoked glass.
+      g.save();g.transform(1,.042,-.23,1,0,-6);
+      for(let i=0;i<3;i++){
+        g.fillStyle='#c6ecff10';g.fillRect(0,11+i*14,280,7);
+        g.fillStyle='#d9edff3b';g.fillRect(0,13+i*14,280,2);
+      }
+      for(let x=8;x<300;x+=43){
+        g.fillStyle='#9bc3d116';g.fillRect(x,48,39,56);g.fillRect(x+1,48,2,56);
+      }
+      g.restore();
+      for(let i=0;i<4;i++){
+        g.fillStyle='#0a0f16a0';g.fillRect(68*i-6,74+i%2*8,58,32);g.fillRect(68*i+19,103,6,22);
+      }
+      g.fillStyle='#91f1f5';g.fillRect(239,120,8,2);
     });
+    // One shared keyboard face instead of five strips of box geometry per desk.
+    const keycaps=print('keys',288,96,g=>{
+      g.fillStyle='#232937';g.fillRect(0,0,288,96);
+      const rows=[[1,1,1,1,1,1,1,1,1,1,1,1,1,2],[1.5,1,1,1,1,1,1,1,1,1,1,1,1,1.5],
+        [1.8,1,1,1,1,1,1,1,1,1,1,1,2.2],[2.3,1,1,1,1,1,1,1,1,1,1,2.7],[1.5,1,1.5,6,1.5,1,1,1.5]];
+      rows.forEach((row,j)=>{
+        let x=4;
+        row.forEach((u,i)=>{
+          const y=4+j*18,w=u*18.7-2,accent=!i&&!j||j===2&&u>2;
+          g.fillStyle=accent?'#ffcd49':'#4c5666';g.fillRect(x,y,w,15);
+          g.fillStyle=accent?'#fff8bc':'#929daa';g.fillRect(x,y,w,2);
+          g.fillStyle='#f1f3ff';g.fillRect(x+4,y+5,u>=5?w-8:4,2);
+          x+=w+2;
+        });
+      });
+    },64);
     const skyline=print('panorama',200,100,(g,w,h)=>{
       const sky=g.createLinearGradient(0,0,0,h);
       sky.addColorStop(0,'#1c184f');sky.addColorStop(.72,'#ff9760');sky.addColorStop(1,'#4a2967');
@@ -706,7 +735,7 @@ window.iskraLiminal=(()=>{
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
             if(close){
-              for(let k=0;k<5;k++)box(x+.045,.798,z+.136+k*.032,.445,.004,.022,0x515967);
+              keycaps(x+.045,.797,z+.201,.463,.162,1,0xffffff,0,-PI/2);
               if(style>.7){
                 rod(x-.46,.83,z+.054,.043,.138,.043,0xfffbeb);
                 rod(x-.46,.903,z+.054,.047,.016,.047,coal);
@@ -1041,7 +1070,48 @@ window.iskraLiminal=(()=>{
     });
     const foot=new T.Mesh(flat,new T.MeshBasicMaterial({map:materials.contact,transparent:true,depthWrite:false}));
     foot.rotation.x=-PI/2;foot.scale.set(.95,1.38,1);scene.add(foot);
+    // The same badge moves from the aisle to the scarf. No allocations
+    // for visitors who have not started the search.
+    let pass,passShadow;
+    function badgeMesh(){
+      if(pass)return pass;
+      const texture=materials.pass=art(T,128,192,g=>{
+        g.fillStyle='#202839';g.fillRect(53,0,22,35);
+        g.fillStyle='#ffdb36';g.fillRect(60,0,8,32);
+        g.beginPath();g.roundRect(3,27,122,162,12);g.clip();
+        const gold=g.createLinearGradient(5,30,110,169);
+        gold.addColorStop(0,'#fff3a7');gold.addColorStop(.36,'#ffdc3a');gold.addColorStop(1,'#ffb517');
+        g.fillStyle=gold;g.fillRect(0,26,128,166);
+        g.fillStyle='#1b2433';g.fillRect(45,33,38,7);g.fillRect(0,147,128,45);
+        g.textAlign='center';g.font='bold 22px Arial';g.fillText('T-Space',64,65);
+        g.font='bold 90px Arial';g.fillText('17',64,139);
+        g.fillStyle='white';g.font='bold 26px Arial';g.fillText('ИСКРА',64,178);
+      });
+      pass=new T.Mesh(flat,new T.MeshBasicMaterial({map:texture,alphaTest:.5,side:T.DoubleSide}));
+      pass.name='Пропуск Искры';pass.layers.set(1);return pass;
+    }
+    function wearPass(){
+      const card=badgeMesh();
+      if(passShadow)passShadow.visible=false;
+      hero.userData.torso.add(card);
+      card.visible=true;card.scale.set(.37,.555,1);
+      card.rotation.set(-1.37,PI,-.09,'YXZ');card.position.set(0,.455,-.025);
+    }
+    function lostPass(target,yaw,t){
+      const card=badgeMesh();
+      if(!passShadow){
+        passShadow=foot.clone();passShadow.scale.set(.6,.59,1);
+        passShadow.layers.set(1);scene.add(passShadow);
+      }
+      passShadow.position.set(target.x,.009,target.z);passShadow.visible=true;
+      if(card.parent!==scene){
+        scene.add(card);card.scale.set(.44,.66,1);
+      }
+      card.visible=true;card.rotation.set(0,-yaw,-.12);
+      card.position.set(target.x,.88+.055*sin(t*3),target.z);
+    }
     function restore(){
+      if(pass)scene.add(pass);
       hero.removeFromParent();
       for(const geo of fringes)geo.setIndex(null);
       for(const [part,mask] of parts)part.layers.mask=mask;
@@ -1097,7 +1167,8 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,build,thread,dispose,door,midnight,follow,city};
+    return {scene,camera,build,thread,dispose,door,midnight,follow,city,wearPass,lostPass,
+      hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
     const enabled=()=>typeof sound==='function'?sound():sound;
@@ -1187,7 +1258,7 @@ window.iskraLiminal=(()=>{
     try{eco=localStorage.getItem('iskra.visual.1')==='0'}catch{}
     const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     const view=environment(T,map,seed),{scene,camera}=view;
-    const baths=gallery.open(T,scene,camera,reduce,touch),haze=new T.Color(0x9daab6);
+    const baths=gallery.open(T,scene,camera,reduce,touch,eco),haze=new T.Color(0x9daab6);
     const root=document.createElement('dialog'),canvas=renderer.domElement;
     root.id='liminal';root.setAttribute('aria-label','Пустой этаж');root.dataset.phase='walk';
     root.innerHTML=`<style>
@@ -1220,6 +1291,16 @@ window.iskraLiminal=(()=>{
 #liminal .lAbort{white-space:nowrap;margin-left:auto}
 #liminal nav{margin-left:auto;display:flex;gap:1.55em}
 #liminal .lPath[aria-pressed=true]{color:#ffe49d}
+#liminal .lSearch{color:#ffde65;display:flex;align-items:center;gap:.5em;font-weight:640}
+#liminal .lSearch:before{content:"17";display:grid;place-items:center;width:1.6em;height:2em;
+  background:#ffda46;color:#192336;border-radius:.2em;font:bold .8em Arial;text-shadow:none}
+#liminal .lMeter{font-variant-numeric:tabular-nums;line-height:1.35}
+#liminal .lMeter b{display:block;font-size:1.12em;color:#fff0c6}
+#liminal .lMeter i{display:block;height:4px;width:135px;margin-top:6px;
+  background:repeating-linear-gradient(to right,transparent 0 12px,#142035ac 12px 15px),
+    linear-gradient(to right,#75ebff,#ffdf40 var(--near),#ffffff4d var(--near))}
+#liminal .lMeter:not([hidden]) ~ p{display:none}
+#liminal .lMeter:not([hidden]) ~ .lAbort{align-self:flex-start}
 #liminal .lGuide{position:absolute;top:calc(var(--top) + 52px);left:50%;transform:translateX(-50%);
   text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #liminal .lArrow{display:inline-block;width:25px;height:25px;background:#ffdd98;clip-path:polygon(50% 0,95% 90%,50% 68%,5% 90%)}
@@ -1236,11 +1317,13 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 </style>
-<header><p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
+<header><div class="lMeter" hidden><b></b><span></span><i></i></div>
+<p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
 <button class="lAbort">Прервать</button></header>
 <div class="lGuide" hidden><span class="lArrow"></span><p></p></div>
 <div class="lStick" hidden><b></b></div>
-<footer><p></p><nav><button class="lTurn" hidden>К пути</button>
+<footer><p></p><nav><button class="lSearch" hidden aria-keyshortcuts="R"></button>
+<button class="lTurn" hidden>К пути</button>
 <button class="lPath" aria-pressed="false">Показать путь</button></nav></footer>
 <button class="lExit" hidden>Выйти</button>`;
     const q=s=>root.querySelector(s),abort=q('.lAbort'),tip=q('header p'),help=q('footer p'),leave=q('.lExit');
@@ -1287,6 +1370,7 @@ window.iskraLiminal=(()=>{
     }
     function toggle(){
       if(escaped||where===map.exit)return;
+      if(lost)cancelSearch();
       show=!show;update();
       if(!show)aligning=false;
     }
@@ -1340,6 +1424,58 @@ window.iskraLiminal=(()=>{
       if(/^(?:[0-7]|15)$/.test(stored))lights=Number(stored);
     }catch{}
     const litMask=()=>lights===15?0:lights;
+    // The cross aisle and each bay's centre line are always clear, even
+    // where a glass partition closes one of the side entrances.
+    const passKey='iskra.liminal.pass.1',search=q('.lSearch'),meter=q('.lMeter');
+    const range=q('.lMeter b'),bearing=q('.lMeter span');
+    const suffix=touch?'':' · R';
+    let earned=false,lost=null,signal=-1,atTurn=false;
+    try{earned=localStorage.getItem(passKey)==='17'}catch{}
+    if(earned)view.wearPass();
+    function offer(){
+      search.textContent=(lost?'Отменить':earned?'Искать снова':'Найти пропуск')+suffix;
+    }
+    offer();
+    const entrance=()=>abs(p.x)<2.7&&abs(p.z)<2.7;
+    const inReach=()=>lost&&hypot(p.x-lost.x,p.z-lost.z)<1.65;
+    function cancelSearch(){
+      lost=null;meter.hidden=true;
+      if(earned)view.wearPass();else view.hidePass();
+      offer();
+    }
+    function findPass(){
+      const first=!earned;
+      earned=true;cancelSearch();
+      let message=first?'Пропуск найден! Теперь он на Искре.':'Пропуск снова на Искре!';
+      try{localStorage.setItem(passKey,'17')}catch{message+=' До выхода с этажа.'}
+      tip.textContent=message;tip.hidden=false;hintUntil=age+6;
+      leave.hidden=true;audio.chime(2);
+    }
+    function startSearch(){
+      if(chapter||escaped||show)return;
+      if(lost){cancelSearch();return}
+      if(!entrance())return;
+      const side=Math.random()<.5?-1:1;
+      lost={x:side*size*(3+floor(Math.random()*3)),z:-size*(1+floor(Math.random()*2))};
+      signal=-1;meter.hidden=false;tip.hidden=true;hintUntil=age;
+      offer();scan();audio.chime(0);
+    }
+    function scan(){
+      const dx=lost.x-p.x,dz=lost.z-p.z,d=hypot(dx,dz),n=round(d*10);
+      const turn=abs(dx)<.44&&abs(p.z)<1.2;
+      if(n!==signal||turn!==atTurn){
+        atTurn=turn;
+        range.textContent='Пропуск · '+(n/10).toFixed(1).replace('.',',')+' м';
+        meter.style.setProperty('--near',clamp(300/(3+d),5,100)+'%');
+        const hint=d<1.65?'Забери бейдж':turn?'Здесь проход вглубь':
+          signal<0||entrance()?(lost.x<0?'Слева от лифта':'Справа от лифта'):
+          (n<signal?'Теплее':'Холоднее');
+        if(bearing.textContent!==hint)bearing.textContent=hint;
+        if((signal>60&&n<=60)||(signal>=17&&n<17))audio.chime(1);
+        signal=n;
+      }
+      view.lostPass(lost,yaw,reduce?0:age);
+    }
     const collected=()=>Number(!!(lights&1))+Number(!!(lights&2))+Number(!!(lights&4));
     function station(){
       if(abs(p.x)>12||abs(p.z)>4.2)return;
@@ -1390,6 +1526,10 @@ window.iskraLiminal=(()=>{
     }
     function exit(){
       if(escaped||chapter)return;
+      if(lost){
+        if(inReach())findPass();
+        return;
+      }
       if(atClock())return readClock();
       if(atScreen())return playCity();
       const star=station();
@@ -1454,14 +1594,19 @@ window.iskraLiminal=(()=>{
       }
       place();
       view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt);
+      if(lost&&!lobby(where))cancelSearch();
+      if(lost)scan();
+      const hideSearch=show||!lost&&!entrance();
+      if(search.hidden!==hideSearch)search.hidden=hideSearch;
       const landing=gallery.landing(p);
-      const monitor=atClock(),city=!monitor&&atScreen(),star=!monitor&&!city&&station();
-      leave.hidden=!landing&&!monitor&&!star&&!city&&where!==map.exit;
+      const found=inReach(),monitor=!lost&&atClock(),city=!lost&&!monitor&&atScreen();
+      const star=!lost&&!monitor&&!city&&station();
+      leave.hidden=!found&&!landing&&!monitor&&!star&&!city&&where!==map.exit;
       if(!leave.hidden){
-        const target=city?screen:star;
+        const target=found?lost:city?screen:star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+        const action=found?'Забрать пропуск':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
@@ -1494,7 +1639,7 @@ window.iskraLiminal=(()=>{
     function fit(){
       mirrorAt=-1;
       const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;
-      renderer.setPixelRatio(min(devicePixelRatio,eco?1.25:1.65,Math.sqrt((eco?850000:1760000)/(w*h))));
+      renderer.setPixelRatio(min(devicePixelRatio,eco?1:1.65,Math.sqrt((eco?850000:1760000)/(w*h))));
       renderer.setSize(w,h,false);baths.fit(w,h);camera.aspect=w/h;
       camera.fov=clamp(74+19*(1-camera.aspect),65,87);
       camera.updateProjectionMatrix();
@@ -1509,13 +1654,14 @@ window.iskraLiminal=(()=>{
     on(window,'keydown',e=>{
       if(chapter||e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
       e.stopImmediatePropagation();audio.unlock();
-      if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
+      if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target.tagName==='BUTTON')return;
       e.preventDefault();
       if(e.repeat||escaped)return;
       if(e.code==='Escape')close();
       else if(e.code==='KeyF')toggle();
+      else if(e.code==='KeyR')startSearch();
       else if(e.code==='Space')orient();
-      else if(e.code==='KeyE'||e.code==='Enter')exit();
+      else if(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')exit();
       else held.add(e.code);
     });
     on(window,'keyup',e=>{if(chapter)return;e.stopImmediatePropagation();held.delete(e.code)});
@@ -1524,6 +1670,24 @@ window.iskraLiminal=(()=>{
     on(window,'resize',()=>{if(!chapter)fit()});
     on(root,'cancel',e=>{e.preventDefault();close()});
     on(root,'pointerdown',audio.unlock);
+    on(search,'click',startSearch);
+    // Touch can lose its native click during or immediately after a stick
+    // drag. Never apply a held tap to a different prompt after moving.
+    let tap;
+    on(root,'touchstart',e=>{
+      const button=e.target.closest('button');
+      if(button&&!chapter)tap={button,id:e.changedTouches[0].identifier,label:button.textContent};
+    });
+    on(root,'touchcancel',()=>{tap=null});
+    on(root,'touchend',e=>{
+      if(!tap||chapter||!e.cancelable)return;
+      const touch=Array.from(e.changedTouches).find(t=>t.identifier===tap.id);
+      if(!touch)return;
+      const {button,label}=tap;tap=null;e.preventDefault();
+      if(button.textContent===label&&button.contains(document.elementFromPoint(touch.clientX,touch.clientY))){
+        button.click();
+      }
+    });
     on(abort,'click',close);on(path,'click',toggle);on(turn,'click',orient);on(leave,'click',exit);
     on(canvas,'pointerdown',e=>{
       if(chapter||look||escaped)return;

@@ -778,11 +778,15 @@ window.iskraPromenade=async function(opts){
   // Only commit on release, and never activate a new prompt walked into.
   listen(panel,'touchstart',e=>{
     walkTap=null;
-    if(mode!=='walk'||e.touches.length!==2||(stickId==null&&!drag))return;
+    if(e.touches.length!==2)return;
     const button=e.target.closest('button');
-    if(![action,pin,nav,bird].includes(button))return;
+    if(!button)return;
+    // The original thumb may still be down after setMode hides the stick.
+    if(mode==='walk'){
+      if(stickId==null&&!drag||![action,pin,nav,bird].includes(button))return;
+    }else if(mode!=='menu'&&mode!=='talk')return;
     if(drag)drag.multitouch=true;
-    walkTap={button,id:e.changedTouches[0].identifier,near,target};
+    walkTap={button,id:e.changedTouches[0].identifier,mode,near,target};
   });
   listen(panel,'touchcancel',()=>{walkTap=null});
   listen(panel,'touchend',e=>{
@@ -793,7 +797,7 @@ window.iskraPromenade=async function(opts){
     if(!e.cancelable)return;
     e.preventDefault();
     const {button}=start;
-    if(mode!=='walk'||button.hidden)return;
+    if(mode!==start.mode||button.hidden)return;
     if((button===action||button===pin)&&(near!==start.near||target!==start.target))return;
     if(button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
   });
