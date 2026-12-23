@@ -3,7 +3,7 @@ window.iskraSports.volleyball={
   title:'Волейбол',
   place:'Пляж · 2 на 2',
   intro:'Вы с Машей против Павла и Лены. Побеждает команда, которая первой наберёт пять очков.',
-  controls:touch=>touch?'Выбери сторону. В жёлтой зоне жми «Принять» или «На Машу». После приёма можно попросить пас «За спину». При блоке Павла жми «Страховка».':'← → выбирают сторону. В жёлтой зоне жми пробел. F — пас на Машу, R после приёма — забегание, Q — сброс. После блока Павла пробел даёт страховку.',
+  controls:touch=>touch?'Выбери сторону и жми в жёлтой зоне. Подай «В стык» между соперниками, чтобы Маша перехватила мяч. На приёме можно сыграть «На Машу».':'← → выбирают сторону. Пробел в жёлтой зоне — удар. R на подаче — в стык для перехвата Маши. F на приёме — пас Маше, R после приёма — забегание, Q — сброс.',
   create({T,scene,camera,canvas,ui,style,options,touch,reduce,eco,score,finish,tone,person,goat}){
     const {PI,sin,cos,min,max,abs,hypot}=Math,tau=PI*2;
     const clamp=(n,lo=0,hi=1)=>max(lo,min(hi,n)),mix=(a,b,t)=>a+(b-a)*t;
@@ -200,6 +200,29 @@ window.iskraSports.volleyball={
         }
         g.restore();
       }
+      // A faded beach stamp. Draw into the existing sand so rake marks
+      // and footprints show through it rather than floating over the court.
+      g.save();g.translate(0,3.9);g.scale(1,1.23);
+      g.globalCompositeOperation='multiply';
+      g.strokeStyle='#b47846a8';g.lineWidth=.062;
+      g.beginPath();g.arc(0,0,1.43,0,tau);g.stroke();
+      g.lineWidth=.028;g.beginPath();g.arc(0,0,1.33,0,tau);g.stroke();
+      g.lineCap='round';g.lineWidth=.073;
+      g.beginPath();g.arc(0,-.085,.53,PI,tau);g.stroke();
+      for(let n=0;n<=8;n++){
+        const a=PI+n*PI/8,r=n%2?.94:1.08;
+        g.beginPath();g.moveTo(.73*cos(a),-.085+.73*sin(a));g.lineTo(r*cos(a),-.085+r*sin(a));g.stroke();
+      }
+      for(let n=0;n<3;n++){
+        const w=1.08-.16*n,y=.17+n*.245;
+        g.beginPath();g.moveTo(-w,y);
+        for(let j=0;j<3;j++){
+          const x=2*w*j/3-w;
+          g.bezierCurveTo(x+.2*w,y-.21,x+.47*w,y+.21,x+2*w/3,y);
+        }
+        g.stroke();
+      }
+      g.restore();
       // Tape sunk into the sand with a lit seam and corner fasteners.
       g.lineWidth=.17;g.strokeStyle='#77492c61';g.strokeRect(-4.025,-7.952,8,16);
       g.lineWidth=.092;g.strokeStyle='#193969';g.strokeRect(-4,-8,8,16);
@@ -310,7 +333,9 @@ window.iskraSports.volleyball={
           const u=i/14,w=.34*sin(PI*(u+.04))**.61;
           for(const s of [-1,1]){
             const a=blade(u,0),b=blade(u+.08,0),c=blade(u+.17,w*s),d=blade(u+.108,w*s);
-            face(leaf,a,b,c);face(leaf,a,c,d);
+            const light=(s<0?.7:.9)+.25*u+.08*sin(n*13+i);
+            const green=tint.setHex(leaf).multiplyScalar(light).getHex();
+            face(green,a,b,c);face(green,a,c,d);
             ground.beginPath();project(a);project(b);project(c);project(d);ground.fill();
           }
         }
@@ -324,6 +349,13 @@ window.iskraSports.volleyball={
         const color=i%2?c:foam,apex=[x,2.47,z];
         const left=rim(i,1.93),right=rim(i+1,1.93),mid=rim(i+.5,1.89);
         face(color,apex,left,mid);face(color,apex,mid,right);
+        // Contrasting canvas binding just above each scalloped hem.
+        const band=(a,t)=>[x+1.52*t*cos(a*PI/6),2.481-t*(.54+.04*sin((a-i)*PI)),z+1.52*t*sin(a*PI/6)];
+        for(const a of [i,i+.5]){
+          const b=band(a,.84),d=band(a,.9),e=band(a+.5,.84),f=band(a+.5,.9);
+          const ink=i%2?c:foam;
+          face(ink,b,d,f);face(ink,b,f,e);
+        }
         // Curved canvas valance, cream piping and a shaded fold under each rib.
         const lower=i%2?(c===red?0xba3346:0x087885):0xf2dabb;
         let a=left,b=rim(i,1.85),d=rim(i,1.82);
@@ -402,7 +434,18 @@ window.iskraSports.volleyball={
     }
     const set=new T.BufferGeometry();
     set.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    set.setAttribute('color',new T.Float32BufferAttribute(colors,3));set.computeVertexNormals();
+    // Static scenery uses linear colours. Normalized bytes are enough
+    // for both tint and the short, flat normals, even on the larger court.
+    set.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    set.computeVertexNormals();
+    const {color,normal}=set.attributes;
+    const rgb=new Uint8Array(color.array.length),directions=new Int8Array(normal.array.length);
+    for(let i=0;i<rgb.length;i++){
+      rgb[i]=Math.round(color.array[i]*255);
+      directions[i]=Math.round(normal.array[i]*127);
+    }
+    color.array=rgb;normal.array=directions;
+    color.normalized=normal.normalized=true;
     mesh(set,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
     const netMap=texture(1024,128,(g,w,h)=>{
       g.fillStyle='#061d34a9';
@@ -472,13 +515,18 @@ window.iskraSports.volleyball={
     const path=new T.InstancedMesh(new T.SphereGeometry(1,6,5),basic({color:mango,transparent:true,opacity:.9}),11);
     path.frustumCulled=false;scene.add(path);
     const marker=new T.Object3D(),guide=vector();
+    function interceptionTarget(at){
+      if(chosen===cover)return at.set(cover*2.28,1.09,-5.62);
+      return at.set(chosen*killWidth,.16,killDepth);
+    }
     function trajectory(){
-      const fast=phase==='quick',running=phase==='slide',preview=phase==='spike'||fast||running;
+      const fast=phase==='quick'||phase==='poach',running=phase==='slide',preview=phase==='spike'||fast||running;
       path.visible=preview||!reduce&&phase!=='point'&&phase!=='serve'&&phase!=='letServe';
       if(!path.visible)return;
       const tip=phase==='spike'&&(playerHit?soft:cover===chosen);
-      const lane=lanes[chosen],flight=running?lane.flight:fast?quickFlight:tip?1.12:.94;
-      if(running)guide.set(lane.x,.16,lane.z);
+      const lane=lanes[chosen],flight=phase==='poach'?(chosen===cover?1.14:.86):running?lane.flight:fast?quickFlight:tip?1.12:.94;
+      if(phase==='poach')interceptionTarget(guide);
+      else if(running)guide.set(lane.x,.16,lane.z);
       else guide.set((fast?quickWidth:tip?2.78:3.26)*chosen,.16,fast?quickDepth:tip?-2.25:-5.68);
       path.material.color.setHex(running&&!readBlock?0xfff6d5:fast||running?(chosen===cover?0xff5d54:0x3ee6ea):
         tip?0x3ee6ea:preview?0xffbe1e:0xfff6d5);
@@ -564,6 +612,7 @@ window.iskraSports.volleyball={
       <div class="vb-row">
         <div class="vb-aim"><button aria-label="Влево">←</button><button aria-label="Вправо">→</button></div>
         <div class="vb-info"><span></span><div class="vb-rail"><i class="vb-dot"></i></div></div>
+        <button class="vb-seam vb-alt" aria-label="В стык" hidden>${touch?'В стык':'R · В стык'}</button>
         <button class="vb-quick vb-alt" aria-label="На Машу" hidden>${touch?'На Машу':'F · На Машу'}</button>
         <button class="vb-tip vb-alt" aria-label="Сброс" hidden>${touch?'Сброс':'Q · Сброс'}</button>
         <button class="vb-backset vb-alt" aria-label="За спину" hidden>${touch?'За спину':'R · За спину'}</button>
@@ -572,8 +621,8 @@ window.iskraSports.volleyball={
       <div class="vb-msg" role="status" hidden></div></div>`;
     const el=s=>ui.querySelector('.vb-'+s),hit=el('hit'),info=el('info span'),rail=el('rail'),
       dot=el('dot'),buttons=el('aim').children,msg=el('msg'),row=el('row');
-    const tip=el('tip'),quick=el('quick'),coach=el('coach'),backset=el('backset');
-    const actions={serve:'Подать',dig:'Принять',block:'Блок',spike:'Ударить',quick:'Смеш Маши',slide:'Ударить',rescue:'Страховка'};
+    const seam=el('seam'),tip=el('tip'),quick=el('quick'),coach=el('coach'),backset=el('backset');
+    const actions={serve:'Подать',poach:'Перехват',dig:'Принять',block:'Блок',spike:'Ударить',quick:'Смеш Маши',slide:'Ударить',rescue:'Страховка'};
     let phase,t,duration,time,ours,theirs,perfect,blocks,serve,chosen,cover,shot,cleared;
     let message,earliest,playerHit,pointWon,side,cinematic;
     const origin=vector(),dest=vector(),drift=vector();
@@ -586,6 +635,10 @@ window.iskraSports.volleyball={
     const contactY=mix(2.78,.16,blockAt)+4.905*blockAt*(1-blockAt)*quickFlight**2;
     let lastStrike,dolly,focusLane,reverse,readBlock,slides,lastSlide;
     let rescuer,rescued,rescueWins;
+    // Serve between both receivers. The overpass is still live if Masha
+    // lets it through, so use the same arc before and after her reach.
+    let seamServe,poaches;
+    const overpass=vector(),overReach=.76,overTime=1.51,killDepth=-6.21,killWidth=3.3;
     // Five serves from Lena. Only the shot that actually wins the rally
     // counts, including after a rescue or a return from Pavel.
     const trio={id:'trio',title:'Три комбинации',start:'Начать серию',again:'Ещё серия',
@@ -632,6 +685,32 @@ window.iskraSports.volleyball={
     const shortLane=()=>cover===1?'вправо':'влево';
     const hero=goat(mango),mate=person('Маша',mango),back=person('Лена',reef),front=person('Павел',reef);
     const players=[hero,mate,back,front];
+    // From the end line the scarf is only a few pixels thick. Sample
+    // its existing rings and the outer coat over the textured torso.
+    // The office and the next match must get the full walker back.
+    const originalIndices=new Map();
+    const torso=hero.root.children[0].userData.torso;
+    for(const part of torso.children){
+      const g=part.geometry;
+      if(!g||originalIndices.has(g))continue;
+      const ix=[];
+      if(g.type==='TorusGeometry'){
+        const {radialSegments:r,tubularSegments:n}=g.parameters;
+        if(r%2||n%4)continue;
+        const stride=n+1;
+        for(let j=2;j<=r;j+=2)for(let i=0;i<n;i+=4){
+          const a=(j-2)*stride+i,b=j*stride+i;
+          ix.push(b,a,b+4,a,a+4,b+4);
+        }
+      }else if(part.renderOrder===4&&!g.index){
+        const step=eco?12:6;
+        for(let i=0;i+2<g.attributes.position.count;i+=step)ix.push(i,i+1,i+2);
+      }else continue;
+      originalIndices.set(g,g.index);g.setIndex(ix);
+    }
+    function dispose(){
+      for(const [geo,ix] of originalIndices)geo.setIndex(ix);
+    }
     for(const p of players)p.shadow=patch(shade,1.27,.85,0,.01,0);
     function move(p,x,z){
       p.tx=x;p.tz=z;
@@ -648,6 +727,15 @@ window.iskraSports.volleyball={
       move(front,phase==='block'||phase==='stuff'?1.99*side+.25:cover*.77,-.91);
       move(back,2.36*cover,-5.78);
       if(phase==='letServe')move(back,1.65,-8.38);
+      if(phase==='serve'||phase==='toss')move(front,-.93*cover,-3.15);
+      if(phase==='seam'){
+        move(hero,.9*chosen,5.59);move(mate,-.24,1.1);
+        move(front,-.93*cover,-4.34);move(back,.24*cover,-4.86);
+      }
+      if(phase==='poach'||phase==='kill'||phase==='over'){
+        move(hero,.93,5.59);move(mate,-.24,1.1);
+        move(back,cover*2.28,-6.23);move(front,-cover*1.2,-1.09);
+      }
       if(phase==='spike'||phase==='pass'||phase==='tipBlock'||phase==='shot'){
         // Lena protects the back corner, Pavel the opposite front corner.
         move(front,-cover*1.86,-.87);
@@ -705,7 +793,7 @@ window.iskraSports.volleyball={
       coach.textContent='Маша · Заходи слева!';
       message='Забегание';team();tone(590,.11);
     }
-    bind(backset,callBackset);
+    bind(backset,callBackset);bind(seam,()=>act('serve'));
     const pick=()=>Math.random()<.5?-1:1;
     const percent=()=>phase==='serve'?.5-.5*cos(t*3.82):clamp(t/duration);
     function hint(){
@@ -716,7 +804,7 @@ window.iskraSports.volleyball={
       if(phase==='spike')return open+' · смеш';
       if(phase==='quick')return open+' свободно';
       if(phase==='slide')return !readBlock?'Жди блок':cover<0?'Блок слева':'Блок справа';
-      if(phase==='serve')return open+' свободно';
+      if(phase==='poach'||phase==='serve')return open+' свободно';
       return '';
     }
     // Every airborne interval is an exact ballistic arc, including contact
@@ -728,7 +816,8 @@ window.iskraSports.volleyball={
       playerHit=false;earliest=0;
       row.hidden=phase==='point';msg.hidden=!row.hidden;
       hit.disabled=!actions[name];hit.textContent=actions[name]||'· · ·';
-      row.classList.toggle('vb-air',hit.disabled);row.classList.toggle('vb-attack',name==='spike'||name==='dig');
+      row.classList.toggle('vb-air',hit.disabled);row.classList.toggle('vb-attack',name==='spike'||name==='dig'||name==='serve');
+      seam.hidden=name!=='serve';
       tip.hidden=name!=='spike';tip.disabled=tip.hidden;
       quick.hidden=name!=='dig';quick.disabled=quick.hidden;
       backset.hidden=name!=='pass';
@@ -737,7 +826,9 @@ window.iskraSports.volleyball={
       if(name==='pass')reverse=false;
       if(name==='quick'||name==='slide')focusLane=name==='slide'?-1:cover;
       if(name==='dig')setting=false;
-      coach.textContent=name==='rescue'?(rescuer===hero?'Искра, подстрахуй Машу!':'Маша · Я подстрахую!'):
+      coach.textContent=name==='serve'?'Маша · Подай в стык, я у сетки!':
+        name==='poach'?'Маша · Куда бить?':
+        name==='rescue'?(rescuer===hero?'Искра, подстрахуй Машу!':'Маша · Я подстрахую!'):
         name==='quick'?(lastStrike?'Павел прикрыл прошлый угол':'Маша у сетки · обойди блок Павла'):
         name==='dig'?(training?nextPlay():'На Машу · атака вторым касанием'):
         name==='pass'?(training&&plays.has(1)&&!plays.has(2)?'Маша · Дождись паса на сброс':'Маша · Забежишь под пас слева?'):
@@ -758,7 +849,7 @@ window.iskraSports.volleyball={
       if(training)progress(ours+theirs+1);
       else score(ours,theirs,max(ours,theirs)===4?'Матчбол':'До 5 очков');
       cover=pick();side=pick();chosen=-cover;
-      cinematic=dolly=focusLane=0;soft=rescued=false;
+      cinematic=dolly=focusLane=0;soft=rescued=seamServe=false;
       if(serve){
         ball.position.set(-.68,1.35,7.83);
         enter('serve',1,-.68,1.35,7.83);
@@ -771,7 +862,7 @@ window.iskraSports.volleyball={
       }
     }
     function reset(){
-      ours=theirs=perfect=blocks=tips=combos=lastStrike=slides=lastSlide=rescueWins=time=0;soft=reverse=readBlock=false;
+      poaches=ours=theirs=perfect=blocks=tips=combos=lastStrike=slides=lastSlide=rescueWins=time=0;soft=reverse=readBlock=false;
       pits.reset();prints.reset();
       plays.clear();checklist.hidden=!training;
       for(const mark of checklist.children)mark.classList.remove('done');
@@ -782,12 +873,13 @@ window.iskraSports.volleyball={
       if(alternate&&alternate!==phase)return;
       if(playerHit||!actions[phase])return;
       const p=percent();
-      if(p<.54&&phase!=='serve'){
+      if(p<.54&&(phase!=='serve'||alternate==='serve')){
         earliest=t+.25;tone(176,.08);return;
       }
       shot=clamp(1-abs(p-.82)*2.65);
       if(phase==='serve'){
-        enter('toss',.52,-.68,1.57,7.83,'Подача Искры');
+        seamServe=alternate==='serve';
+        enter('toss',.52,-.68,1.57,7.83,seamServe?'Подача в стык':'Подача Искры');
         tone(395,.08);return;
       }
       soft=alternate==='spike';setting=alternate==='dig';
@@ -840,9 +932,32 @@ window.iskraSports.volleyball={
       switch(phase){
         case 'toss':
           contact();quality();
+          if(seamServe){
+            enter('seam',1.35,.24*cover,1.09,-4.25,'Между игроками');
+            break;
+          }
           cleared=chosen!==cover&&shot>.93&&ours+theirs>0;
           enter('serveFlight',1.42,2.36*chosen,cleared?.16:1.21,-5.15,cleared?'Мимо защиты':'Мяч в игре');
           break;
+        case 'seam':
+          contact();
+          overpass.set(-.24*cover*(1-overReach)/overReach,.16,2.45);
+          arc(intercept,ball.position,overpass,overTime,overReach);
+          cover=pick();
+          enter('poach',overTime*overReach,intercept.x,intercept.y,intercept.z);
+          break;
+        case 'poach':
+          if(!playerHit)return enter('over',overTime*(1-overReach),overpass.x,.16,overpass.z,'Поздно');
+          contact();quality();
+          cleared=chosen!==cover;
+          interceptionTarget(guide);
+          enter('kill',cleared?.86:1.14,guide.x,guide.y,guide.z,cleared?'Перехват!':'Лена успела');
+          break;
+        case 'kill':
+          if(!cleared){contact();return returnBall()}
+          poaches++;ground(true,'Перехват Маши!  +10 к рейтингу');
+          break;
+        case 'over':ground(false,'Мяч за спиной Маши');break;
         case 'letServe':
           contact();returnBall();
           break;
@@ -960,8 +1075,8 @@ window.iskraSports.volleyball={
           }
           if(max(ours,theirs)<5){serve=pointWon;arrange();return}
           finish({won:ours>theirs,title:ours>theirs?'Победа на пляже!':'Павел и Лена победили',
-            detail:'Искра и Маша  '+ours+' : '+theirs+'  Павел и Лена. Точных касаний — '+perfect+', блоков — '+blocks+', удачных сбросов — '+tips+'.'+(combos?' Смешей Маши — '+combos+'.':'')+(slides?' Забеганий — '+slides+'.':'')+(rescueWins?' Побед со страховкой — '+rescueWins+'.':''),
-            value:100*ours+10*perfect+5*blocks+5*tips+10*combos+15*slides+20*rescueWins,unit:'очк.'});
+            detail:'Искра и Маша  '+ours+' : '+theirs+'  Павел и Лена. Точных касаний — '+perfect+', блоков — '+blocks+', удачных сбросов — '+tips+'.'+(combos?' Смешей Маши — '+combos+'.':'')+(slides?' Забеганий — '+slides+'.':'')+(poaches?' Перехватов Маши — '+poaches+'.':'')+(rescueWins?' Побед со страховкой — '+rescueWins+'.':''),
+            value:100*ours+10*poaches+10*perfect+5*blocks+5*tips+10*combos+15*slides+20*rescueWins,unit:'очк.'});
           break;
       }
     }
@@ -993,6 +1108,7 @@ window.iskraSports.volleyball={
         const open=phase==='point'?clamp(-p.x*facing*2,-1.23,1.23):clamp((ball.position.x-p.x)*facing*.16,-.57,.57);
         let facingAngle=d>.45&&p!==hero?clamp(dx*facing*.39,-.61,.61):open;
         if(phase==='pass'&&p===mate)facingAngle=-1.72;
+        if(phase==='poach'&&p===mate)facingAngle=-chosen*.32*clamp(t/duration);
         if(phase==='slide'&&p===hero)facingAngle=t<.63?1.2:chosen<0?.07:-.68;
         p.yaw=mix(p.yaw,facingAngle,min(1,dt*7));
         let action='',amount=0;
@@ -1006,6 +1122,10 @@ window.iskraSports.volleyball={
             action='throw';amount=clamp(1.16-remaining*2.1);jump(p,.12,remaining);
           }
           if(phase==='slide'&&t<.27){action='throw';amount=1-t*.97}
+          if(phase==='poach'&&playerHit){
+            action='smash';amount=clamp(1.36-remaining*2.7);
+            jump(p,dest.y-2.1,remaining);
+          }
           if(phase==='quick'){
             action='smash';amount=clamp(1.3-remaining*2.6);
             jump(p,.69,remaining);
@@ -1014,6 +1134,7 @@ window.iskraSports.volleyball={
             action='block';amount=clamp(1.4-remaining*2.45);jump(p,.64,remaining);
           }
         }else if(p===back){
+          if(phase==='seam'||(phase==='kill'&&!cleared)){action='pass';amount=clamp(1.2-remaining*2.7)}
           if(phase==='letServe'){action='smash';amount=clamp(1-remaining*1.6);jump(p,.32,remaining)}
           if((phase==='serveFlight'||phase==='shot')&&!cleared){action='pass';amount=clamp(1.3-remaining*2.6)}
         }else if(p===front){
@@ -1051,7 +1172,8 @@ window.iskraSports.volleyball={
       // The rebound is too fast to react to at full speed. Give both
       // inputs about 0.6 seconds in the yellow zone, including on mobile.
       if(phase==='rescue')dt*=.4;
-      if(!reduce&&(ours===4&&(phase==='drive'||phase==='cut'||phase==='rebound'||cleared&&(phase==='shot'||phase==='serveFlight'))||
+      if(phase==='poach')dt*=.78;
+      if(!reduce&&(ours===4&&(phase==='drive'||phase==='cut'||phase==='rebound'||cleared&&(phase==='shot'||phase==='serveFlight'||phase==='kill'))||
          theirs===4&&(phase==='denied'||phase==='denySlide'||phase==='drop'||phase==='miss')))dt*=.57;
       dt=min(dt,phase==='serve'?dt:duration-t);
       previousTime=t;t+=dt;time+=dt;
@@ -1075,7 +1197,7 @@ window.iskraSports.volleyball={
       athletes(dt);
       if(phase!=='serve'&&t>=duration-.000001)advance();
       // Follow the new attacker for the quick set without changing input speed.
-      const closeUp=phase==='quick'||phase==='drive'||phase==='wall'||phase==='denied'||
+      const closeUp=phase==='poach'||phase==='kill'||phase==='quick'||phase==='drive'||phase==='wall'||phase==='denied'||
         phase==='slide'||phase==='caught'||phase==='cut'||phase==='denySlide';
       if(!reduce)dolly=mix(dolly,closeUp?1:0,clamp(dt*3.9));
       const shotMoment=(phase==='shot'||phase==='rebound'||phase==='spike'||phase==='serveFlight'&&cleared)&&max(ours,theirs)===4&&!reduce;
@@ -1090,12 +1212,13 @@ window.iskraSports.volleyball={
       hit.classList.toggle('vb-ready',ready);
       tip.classList.toggle('vb-ready',ready);
       quick.classList.toggle('vb-ready',ready);
+      seam.classList.toggle('vb-ready',ready);
       tip.classList.toggle('vb-open',chosen===cover);
       hit.classList.toggle('vb-open',chosen!==cover);
       dot.style.left='calc('+100*mark+'% - 2px)';
       const text=playerHit?(shot>.88?'Точно!':'Есть!'):t<earliest&&!ready?'Рано · ещё раз':message;
       if(info.textContent!==text)info.textContent=text;
-      const incoming=phase==='dig'||phase==='block',fast=phase==='quick',running=phase==='slide';
+      const incoming=phase==='dig'||phase==='block',fast=phase==='quick'||phase==='poach',running=phase==='slide';
       for(const [j,o] of rings.entries()){
         if(phase==='rescue'){
           o.visible=j===0;o.position.set(dest.x,.017,dest.z);
@@ -1105,10 +1228,11 @@ window.iskraSports.volleyball={
         }
         const s=j===0?-1:1;
         const attack=phase==='spike'||phase==='pass'&&!reverse,near=attack&&s===cover;
-        const flying=phase==='cut'||phase==='denySlide'||phase==='drive'||phase==='denied'||phase==='shot'||phase==='serveFlight'||phase==='tipBlock';
+        const flying=phase==='kill'||phase==='cut'||phase==='denySlide'||phase==='drive'||phase==='denied'||phase==='shot'||phase==='serveFlight'||phase==='tipBlock';
         o.visible=(active||attack)&&(!incoming||side===s)||flying&&s===chosen;
         if(flying)o.position.set(dest.x,.017,dest.z);
         else if(running)o.position.set(lanes[s].x,.017,lanes[s].z);
+        else if(phase==='poach')o.position.set(s===cover?s*2.28:s*killWidth,.017,s===cover?-5.62:killDepth);
         else if(fast)o.position.set(s*quickWidth,.017,quickDepth);
         else o.position.set(s*(phase==='block'?1.99:near?2.78:attack?3.26:2.36),.017,
           phase==='block'?.72:phase==='dig'?5.19:near?-2.25:attack?-5.68:-5.15);
@@ -1141,10 +1265,14 @@ window.iskraSports.volleyball={
       if(code==='Space'||code==='Enter'||code==='KeyE')act();
       if(code==='KeyQ')act('spike');
       if(code==='KeyF')act('dig');
-      if(code==='KeyR')callBackset();
+      if(code==='KeyR'){
+        if(phase==='serve')act('serve');
+        else callBackset();
+      }
     }
     function help(){
       if(phase==='serve'&&ui.closest('dialog').dataset.mode==='intro')return;
+      if(phase==='seam'||phase==='poach'||(phase==='toss'&&seamServe))return 'Мяч идёт через сетку к Маше. Выбери свободный угол по бирюзовой дуге и нажми '+(touch?'«Перехват»':'пробел')+' в жёлтой зоне. Если ударить в Лену, игра продолжится.';
       if(training&&phase==='letServe')return 'Лена подаёт пять раз. Выиграйте с Машей тремя способами в любом порядке. Повторы не считаются.';
       if(phase==='rescue')return 'Павел поставил блок. Нажми '+(touch?'«Страховка»':'пробел')+' в жёлтой зоне. Напарница поднимет мяч для повторной атаки. Один шанс за розыгрыш. Выиграйте его вместе и получите ещё 20 очков рейтинга.';
       if(phase==='slide'||phase==='pass'&&reverse)return 'Искра забегает за спину Маше. Следи за Павлом. Если он закрывает линию, бей по диагонали вправо. Если смещается к центру, бей по линии влево.';
@@ -1159,6 +1287,6 @@ window.iskraSports.volleyball={
       if(training)return touch?'В жёлтой зоне жми «На Машу» для её смеша. После «Принять» выбери «За спину» или дождись паса и нажми «Сброс».':
         'Стрелки выбирают сторону. На приёме F для смеша Маши или пробел для паса. После паса жми R для забегания или дождись атаки и жми Q для сброса.';
     }
-    return {resize,reset,update,draw,key,help,controls,challenge:()=>training?trio:null};
+    return {resize,reset,update,draw,key,help,controls,dispose,challenge:()=>training?trio:null};
   }
 };

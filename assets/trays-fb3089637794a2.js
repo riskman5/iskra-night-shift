@@ -10,15 +10,31 @@ window.iskraTrays=function(drawDish,sound,done){
   ];
   const slotKey='iskra.trays.v1',bestKey='iskra.trays.best.v1';
   const read=key=>{try{return JSON.parse(localStorage.getItem(key))}catch{return null}};
-  const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch{}};
+  function write(key,value){
+    try{
+      const raw=JSON.stringify(value);
+      localStorage.setItem(key,raw);
+      if(key===slotKey)lastRead=raw;
+    }catch{}
+  }
   const sorted=s=>[...s].sort().join('');
   const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000;
   const fresh=(round=0,previous=0)=>({round,previous,moves:0,slots:rounds[round].start});
-  const saved=read(slotKey);
-  const validSave=saved&&valid(saved.round)&&saved.round<rounds.length&&valid(saved.previous)&&
+  const validSave=saved=>saved&&valid(saved.round)&&saved.round<rounds.length&&valid(saved.previous)&&
     saved.previous>=[0,1,3][saved.round]&&valid(saved.moves)&&typeof saved.slots==='string'&&
     saved.slots.length===6&&sorted(saved.slots)===sorted(rounds[saved.round].start);
-  let state=validSave?saved:fresh(),selected=-1;
+  let state=fresh(),selected=-1,lastRead;
+  function restore(){
+    try{
+      const raw=localStorage.getItem(slotKey);
+      if(raw===lastRead)return false;
+      const saved=raw===null?fresh():JSON.parse(raw);
+      if(!validSave(saved))return false;
+      lastRead=raw;state=saved;
+      return true;
+    }catch{return false}
+  }
+  restore();
   const game=document.createElement('dialog');
   game.id='lunchTrays';game.setAttribute('aria-labelledby','lunchTitle');
   game.innerHTML=`
@@ -113,7 +129,16 @@ window.iskraTrays=function(drawDish,sound,done){
       ],{duration:245,easing:'ease-in-out'});
     });
   }
+  // A pending plate, restart or next button belongs to the displayed round.
+  // Consume the stale action instead of applying it to another tab's board.
+  function syncRound(){
+    if(!restore())return false;
+    showRound();
+    if(next.hidden)hint.textContent='Обед продолжили в другой вкладке.';
+    return true;
+  }
   function pick(i){
+    if(syncRound())return;
     const other=selected;
     if(selected===-1||i===selected||(selected>>1)===(i>>1)){
       selected=i===selected?-1:i;
@@ -166,9 +191,14 @@ window.iskraTrays=function(drawDish,sound,done){
     next.textContent=finished?'Сыграть ещё':'Дальше';
     if(solved&&game.open){sound('arrival');next.focus({preventScroll:true})}
   }
-  function start(value){
+  function showRound(){
     game.getAnimations?.({subtree:true}).forEach(a=>a.cancel());
-    state=value;selected=-1;write(slotKey,state);render();buttons[0].focus();
+    selected=-1;render();
+    if(next.hidden)buttons[0].focus({preventScroll:true});
+  }
+  function start(value){
+    if(syncRound())return;
+    state=value;write(slotKey,state);showRound();
   }
   reset.onclick=()=>start(fresh(state.round,state.previous));
   next.onclick=()=>start(state.round===rounds.length-1?fresh():fresh(state.round+1,state.previous+state.moves));

@@ -781,9 +781,11 @@ window.iskraPromenade=async function(opts){
     if(e.touches.length!==2)return;
     const button=e.target.closest('button');
     if(!button)return;
-    // The original thumb may still be down after setMode hides the stick.
     if(mode==='walk'){
-      if(stickId==null&&!drag||![action,pin,nav,bird].includes(button))return;
+      if(![action,pin,nav,bird].includes(button))return;
+      // Choosing a route resets the movement axes. The original thumb
+      // may still be on the joystick or canvas after reaching the lift.
+      if(stickId==null&&!drag&&![...e.touches].some(t=>t.target===canvas||stick.contains(t.target)))return;
     }else if(mode!=='menu'&&mode!=='talk')return;
     if(drag)drag.multitouch=true;
     walkTap={button,id:e.changedTouches[0].identifier,mode,near,target};
