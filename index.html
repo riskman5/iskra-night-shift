@@ -4836,7 +4836,7 @@ function open(opts={}){
   !before.isConnected&&after.closest('[data-scene="checkout"],[data-scene="schedule"]'),12);
  else if(!opts.roof)guardReplyTaps(root);
  let lastKey;
- let cleanup=()=>{},timeouts=[],hot=[],closed=false,step='',final=false,latteBack;
+ let cleanup=()=>{},timeouts=[],hot=[],closed=false,step='',final=false,counterBack;
  const sound=opts.sound!==false,free=!opts.onSave;
  const tone=(...v)=>{if(sound){unlock();play(...v)}};
  function after(time,cb){timeouts.push(setTimeout(()=>{if(!closed)cb()},time))}
@@ -4848,7 +4848,7 @@ function open(opts={}){
   if(origin?.isConnected)origin.focus({preventScroll:true});opts.onClose?.()
  }
  function leave(){
-  if(step==='latte')return latteBack();
+  if(step==='latte'||step==='cups')return counterBack();
   if(free||step==='finish'||step==='call'||step==='recorded'){close();return}
   if(step==='leave'){hot[0]?.click();return}
   const back=step;step='leave';root.inert=true;
@@ -4862,7 +4862,10 @@ function open(opts={}){
  function keys(e){
   if(e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)leave();return}
-  if(step==='ops'||step==='sky'||step==='latte')return;
+  if(step==='ops'||step==='sky')return;
+  // While a counter game is active it owns the keys. A failed load
+  // returns control to the numbered retry and back options.
+  if((step==='latte'||step==='cups')&&!hot.length)return;
   if(e.code==='ArrowUp'||e.code==='ArrowDown'){
     const act=hot.filter(b=>!b.disabled);
     if(act.length){e.preventDefault();e.stopImmediatePropagation();const j=act.indexOf(document.activeElement);act[(j+(e.code==='ArrowUp'?-1:1)+act.length)%act.length].focus({preventScroll:!opts.bridge})}return
@@ -4942,30 +4945,32 @@ function open(opts={}){
    else if(!order.picked)choice(box,'Забрать заказ',pickup);
    else choice(box,'К Долями на 4-й этаж',opts.onStudio?go(opts.onStudio):studio);
    if(opts.onPersonal)choice(box,'Заказать себе',go(opts.onPersonal));
-   choice(box,'Латте-арт',latte);
+   choice(box,'Латте-арт',()=>atCounter('latte'));
+   choice(box,'Игра · Чей стакан?',()=>atCounter('cups'));
    if(opts.onTennis)choice(box,'Сыграть в теннис',go(opts.onTennis));
    if(opts.onCanteen)choice(box,'В столовую',go(()=>opts.onCanteen(order)));
    else choice(box,opts.onOrder?'Вернуться к смене':'В меню',close);
    focus();
   }
-  latteBack=()=>{
+  counterBack=()=>{
    lastKey=null;
    exit.setAttribute('aria-label','Закрыть');exit.title='Закрыть';
    landing();
   };
-  async function latte(){
-   const panel=show('latte',place,'Бариста','Готовлю молоко…');
+  async function atCounter(game){
+   const cups=game==='cups';
+   const panel=show(game,place,'Бариста',cups?'Расставляю стаканы…':'Готовлю молоко…');
    exit.setAttribute('aria-label','К стойке');exit.title='К стойке';
    exit.focus({preventScroll:true});
    try{
-    await window.iskraFloors.load('./assets/latte-265ab46ecc5ea6.js');
+    await window.iskraFloors.load(cups?'./assets/cups-e176c43bc2143e.js':'./assets/latte-265ab46ecc5ea6.js');
     if(!panel.box.isConnected)return;
-    cleanup=window.iskraLatte(root,tone);
+    cleanup=(cups?window.iskraCups:window.iskraLatte)(root,tone);
    }catch(err){
     if(!panel.box.isConnected)return;
-    panel.text.textContent='Не получилось открыть латте-арт.';
-    choice(panel.box,'Попробовать ещё раз',latte);
-    choice(panel.box,'К стойке',latteBack);focus();
+    panel.text.textContent=cups?'Не получилось расставить стаканы.':'Не получилось открыть латте-арт.';
+    choice(panel.box,'Попробовать ещё раз',()=>atCounter(game));
+    choice(panel.box,'К стойке',counterBack);focus();
    }
   }
   function menu(){
@@ -12378,13 +12383,13 @@ window.iskraStartLite = function(deferredPosters){
    sports:{
      paintball:{title:'Пейнтбол',place:'Порт · 3 на 3',src:'./assets/paintball-1aebfe8ea89883.js'},
      basketball:{title:'Баскетбол',place:'Крыша · Стенка с Никитой',src:'./assets/basketball-84fee8f744911e.js'},
-     volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-035ae140d6c5f3.js'}
+     volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-5ac6065319405b.js'}
    },
    pixel:'./assets/pixel-3a836edbb327e7.js',
    award:'./assets/award-c83e0eafacac11.js',
    globe:'./assets/globe-cef46ed53613c1.js',
    curling:'./assets/curling-def76ee24fd8a8.js',promenade:'./assets/promenade-bf0d7b71d5d799.js',winter:'./assets/winter-7baa016bba32cc.js',
-   drift:['./assets/nikita-d5b21eba9c925b.js','./assets/drift-d763391675f25b.js'],garden:['./assets/garden-cb4b94c261ba09.js'],
+   drift:['./assets/nikita-d5b21eba9c925b.js','./assets/drift-12c25e56e0b613.js'],garden:['./assets/garden-cb4b94c261ba09.js'],
    engine:engine.url,sky:'./assets/sky-11efd30c294b17.jpg',logo:'./assets/dolyame-6f9a46e21a4045.svg',
    still:{
      pulseGame:'./assets/view-pulsegame-wide-7c1c4ddc516099.webp',
@@ -12451,7 +12456,7 @@ window.iskraStartLite = function(deferredPosters){
      studio:'./assets/view-studio-portrait-145962576af84f.webp'
    },
    view:'./assets/floor-view-97495cf484752b.js',cabin:'./assets/cabin-0c03f3d7902461.js',
-   mail:'./assets/airmail-e1194dc58d24e0.js',
+   mail:'./assets/airmail-0660b80e0eb395.js',
    paper:'./assets/paper-b605fa17310cd5.js',
    trays:'./assets/trays-fb3089637794a2.js',
    level5:'./assets/tpay-7cc29b952ee967.js',level4:'./assets/dolyame-571aaf40da85e9.js',

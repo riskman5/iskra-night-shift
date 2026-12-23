@@ -184,17 +184,31 @@ window.iskraAirMail=(()=>{
     const launch=q('#mailLaunch'),keys=[...dlg.querySelectorAll('footer button')];
     const key='iskra.airmail.1',record=key+'.best';
     const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
-    const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+    function write(k,v){
+      try{
+        const raw=JSON.stringify(v);
+        localStorage.setItem(k,raw);
+        if(k===key)lastRead=raw;
+      }catch{}
+    }
     const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000;
     function best(){
       const n=read(record);
       return valid(n)&&n>=3?n:null;
     }
-    const saved=read(key);
-    let stage=0,tries=0;
-    if(Array.isArray(saved)&&[0,1,2].includes(saved[0])&&valid(saved[1])&&saved[1]>=saved[0]){
-      [stage,tries]=saved;
+    let stage=0,tries=0,lastRead;
+    function restore(){
+      try{
+        const raw=localStorage.getItem(key);
+        if(raw===lastRead)return false;
+        const saved=raw===null?[0,0]:JSON.parse(raw);
+        if(!Array.isArray(saved)||![0,1,2].includes(saved[0])||!valid(saved[1])||saved[1]<saved[0])return false;
+        [stage,tries]=saved;
+        lastRead=raw;
+        return true;
+      }catch{return false}
     }
+    restore();
     let d,pitch,power,phase,previous,path,frame,drag;
     function draw(i=0){
       g.drawImage(room,0,0,720,384);
@@ -241,14 +255,21 @@ window.iskraAirMail=(()=>{
       launch.querySelector('span').textContent=ready?'Запустить':last?'Ещё раз':phase==='flying'?'В полёте…':'Следующее письмо';
       launch.setAttribute('aria-disabled',String(phase==='flying'));
     }
-    function start(){
+    function start(message){
       d=desks[stage];pitch=d.pitch;power=d.power;
       phase='aim';previous=null;path=flight(d,pitch,power);
       office(room,d);draw();
       const note=['Попади в жёлтый лоток. '+(navigator.maxTouchPoints?'Проведи по полю или нажимай − и +.':'Угол ↑ ↓, сила ← →.'),
         'Тёплый воздух поднимает самолётик. Лоток выше.',
         'Вентиляция тянет вниз. Бросай сильнее.'];
-      sync(note[stage]);
+      sync(message||note[stage]);
+    }
+    // A throw and a next-letter click belong to their original desk.
+    // Another tab can advance the route even while the plane is in flight.
+    function refreshRoute(){
+      if(!restore())return false;
+      start('Авиапочту продолжили в другой вкладке.');
+      return true;
     }
     function aim(a,p){
       if(phase!=='aim')return;
@@ -256,6 +277,7 @@ window.iskraAirMail=(()=>{
       path=flight(d,pitch,power);sync();draw();
     }
     function land(){
+      if(refreshRoute())return;
       tries++;phase=path.hit?'landed':'aim';
       if(path.hit){
         previous=null;
@@ -282,6 +304,7 @@ window.iskraAirMail=(()=>{
     function fire(){
       if(phase==='flying'||!dlg.open)return;
       drag=null;
+      if(refreshRoute())return;
       if(phase==='landed'){
         if(++stage===3){stage=0;tries=0}
         start();return;

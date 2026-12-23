@@ -137,33 +137,45 @@ window.iskraSports.volleyball={
 
     const sand=texture(eco?1024:1536,eco?1024:1536,(g,w,h)=>{
       const pixels=g.createImageData(w,h);
-      // Expand sin(a+b) and cos(a+b) so only the nonlinear ripple needs
-      // a transcendental per pixel. Column tables are local to this bake.
+      // Shade long sand ridges once per four texels, then add a different
+      // grain to every pixel. Keep the seed in sync with the rest of the set.
+      const step=4,count=w/step;
       function columns(n){
-        const s=new Float64Array(w),c=new Float64Array(w);
-        for(let x=0;x<w;x++){s[x]=sin(n*x/w);c[x]=cos(n*x/w)}
+        const s=new Float32Array(count+1),c=new Float32Array(count+1);
+        for(let i=0;i<=count;i++){s[i]=sin(n*i/count);c[i]=cos(n*i/count)}
         return [s,c];
       }
       const [s27,c27]=columns(27),[s47,c47]=columns(47),[s19,c19]=columns(19),[s31,c31]=columns(31);
-      // The waves vary slowly across each scanline. Interpolate the relief
-      // between pairs of pixels, keeping independent grain at full resolution.
-      const relief=new Float32Array(w/2+1);
+      const light=new Float32Array(count+1),wet=new Float32Array(count+1);
+      // RGBA at quarter-step luminance and 64 steps of wetness. Read and
+      // write through the same format so the byte order stays portable.
+      const ramp=new Uint8ClampedArray(256*64*4);
+      for(let n=0;n<256*64;n++){
+        const v=((n&255)-128)*.25,damp=(n>>8)/63;
+        ramp[n*4]=242+.74*v-42*damp;ramp[n*4+1]=204+v-33*damp;
+        ramp[n*4+2]=148+v-18*damp;ramp[n*4+3]=255;
+      }
+      const data=new Uint32Array(pixels.data.buffer),colors=new Uint32Array(ramp.buffer);
       let salt=seed|0;
       for(let y=0;y<h;y++){
         const v=y/h,b=sin(v*20)+12*v,scuff=2*sin(v*64);
         const s8=sin(8*v),c8=cos(8*v),s32=sin(32*v),c32=cos(32*v);
         const s65=sin(65*v),c65=cos(65*v),sb=sin(b),cb=cos(b);
-        for(let x=0;x<w;x+=2)
-          relief[x/2]=sin(v*260+4*(s27[x]*c8+c27[x]*s8)+1.4*(c47[x]*c32+s47[x]*s32)+s19[x]*c65-c19[x]*s65);
-        relief[w/2]=relief[w/2-1];
-        for(let x=0;x<w;x++){
-          const i=(y*w+x)*4;
-          const ripples=x&1?(relief[x>>1]+relief[(x>>1)+1])*.5:relief[x>>1];
-          salt=Math.imul(salt,1664525)+1013904223|0;
-          const grit=((salt>>>0)/4294967296-.5)*25+4*ripples+5*(c31[x]*cb-s31[x]*sb)+scuff;
-          const wet=clamp((.139-v)*23+.15*ripples);
-          pixels.data[i]=242+grit*.74-42*wet;pixels.data[i+1]=204+grit-33*wet;
-          pixels.data[i+2]=148+grit-18*wet;pixels.data[i+3]=255;
+        for(let i=0;i<=count;i++){
+          const wave=sin(v*260+4*(s27[i]*c8+c27[i]*s8)+1.4*(c47[i]*c32+s47[i]*s32)+s19[i]*c65-c19[i]*s65);
+          light[i]=128.5+4*(4*wave+5*(c31[i]*cb-s31[i]*sb)+scuff-12.5);
+          wet[i]=.5+63*clamp((.139-v)*23+.15*wave);
+        }
+        let pos=y*w;
+        for(let i=0;i<count;i++){
+          let value=light[i],water=wet[i];
+          const dx=(light[i+1]-value)/step,dw=(wet[i+1]-water)/step;
+          for(let k=0;k<step;k++){
+            salt=Math.imul(salt,1664525)+1013904223|0;
+            const tone=(value+(salt>>>0)*(100/4294967296))|0;
+            data[pos++]=colors[(water<<8)|tone];
+            value+=dx;water+=dw;
+          }
         }
       }
       seed=salt>>>0;g.putImageData(pixels,0,0);
@@ -200,28 +212,30 @@ window.iskraSports.volleyball={
         }
         g.restore();
       }
-      // A faded beach stamp. Draw into the existing sand so rake marks
-      // and footprints show through it rather than floating over the court.
       g.save();g.translate(0,3.9);g.scale(1,1.23);
-      g.globalCompositeOperation='multiply';
-      g.strokeStyle='#b47846a8';g.lineWidth=.062;
-      g.beginPath();g.arc(0,0,1.43,0,tau);g.stroke();
-      g.lineWidth=.028;g.beginPath();g.arc(0,0,1.33,0,tau);g.stroke();
-      g.lineCap='round';g.lineWidth=.073;
-      g.beginPath();g.arc(0,-.085,.53,PI,tau);g.stroke();
+      // One recessed print with a warm rim. Batch each colour so the
+      // canvas need not blend a full-size layer for every ray or wave.
+      const sun=new Path2D();
+      sun.arc(0,0,1.43,0,tau);
+      sun.moveTo(-.53,-.085);sun.arc(0,-.085,.53,PI,tau);
       for(let n=0;n<=8;n++){
         const a=PI+n*PI/8,r=n%2?.94:1.08;
-        g.beginPath();g.moveTo(.73*cos(a),-.085+.73*sin(a));g.lineTo(r*cos(a),-.085+r*sin(a));g.stroke();
+        sun.moveTo(.73*cos(a),-.085+.73*sin(a));sun.lineTo(r*cos(a),-.085+r*sin(a));
       }
       for(let n=0;n<3;n++){
         const w=1.08-.16*n,y=.17+n*.245;
-        g.beginPath();g.moveTo(-w,y);
+        sun.moveTo(-w,y);
         for(let j=0;j<3;j++){
           const x=2*w*j/3-w;
-          g.bezierCurveTo(x+.2*w,y-.21,x+.47*w,y+.21,x+2*w/3,y);
+          sun.bezierCurveTo(x+.2*w,y-.21,x+.47*w,y+.21,x+2*w/3,y);
         }
-        g.stroke();
       }
+      g.lineCap='round';
+      g.lineWidth=.03;g.strokeStyle='#98502388';
+      g.beginPath();g.arc(0,0,1.32,0,tau);g.stroke();
+      g.lineWidth=.105;g.strokeStyle='#9c55254d';g.stroke(sun);
+      g.translate(-.018,.047);g.lineWidth=.072;g.strokeStyle='#fff9ccbf';g.stroke(sun);
+      g.translate(.018,-.047);g.strokeStyle='#8d4823a4';g.stroke(sun);
       g.restore();
       // Tape sunk into the sand with a lit seam and corner fasteners.
       g.lineWidth=.17;g.strokeStyle='#77492c61';g.strokeRect(-4.025,-7.952,8,16);
@@ -451,21 +465,38 @@ window.iskraSports.volleyball={
       g.fillStyle='#061d34a9';
       for(let x=0;x<w;x+=16)g.fillRect(x,0,1.47,h);
       for(let y=0;y<h;y+=16)g.fillRect(0,y,w,1.47);
+      // Reinforced side seams and a folded, stitched top binding. Leave
+      // the centre of the net open so the opposing hands stay readable.
       g.fillStyle='#143965';g.fillRect(0,0,7,h);g.fillRect(w-7,0,7,h);
+      g.fillStyle='#0c5267';g.fillRect(0,0,w,11);
+      g.fillStyle='#9ac5bc';g.fillRect(0,3,w,2);
+      g.fillStyle='#ffe485';
+      for(let x=0;x<w;x+=128){
+        for(let j=0;j<3;j++){
+          const u=x+44+9*j;
+          g.beginPath();g.moveTo(u,4);g.lineTo(u+6,4);
+          g.lineTo(u+11,11);g.lineTo(u+5,11);g.fill();
+        }
+      }
     });
     mesh(new T.PlaneGeometry(8,1),basic({map:netMap,transparent:true,depthWrite:false}),0,1.78,0);
     const ballMap=texture(512,256,(g,w,h)=>{
       g.fillStyle='#ffffe9';g.fillRect(0,0,w,h);
-      g.strokeStyle='#352954';g.lineWidth=1.3;
+      g.lineWidth=1.5;
       for(let j=-1;j<3;j++)for(let i=0;i<6;i++){
         const x=(j+i/6)*w/2;
         g.beginPath();g.moveTo(x,-2);
         g.bezierCurveTo(x+98,74,x-79,167,x+21,258);
         g.lineTo(x+21+w/12,258);g.bezierCurveTo(x-79+w/12,167,x+98+w/12,74,x+w/12,-2);
-        g.fillStyle=['#ffbd12','#ffce21','#1876b7','#143b8b','#fffcec','#fffcec'][i];g.fill();g.stroke();
+        g.fillStyle=['#ffbd12','#ffce21','#1876b7','#143b8b','#fffcec','#fffcec'][i];g.fill();
+        // The seam is pressed into the panel, with a narrow light edge.
+        g.strokeStyle='#2b224dbd';g.stroke();
+        g.beginPath();g.moveTo(x+2,-2);g.bezierCurveTo(x+100,74,x-77,167,x+23,258);
+        g.strokeStyle='#fffff9a2';g.stroke();
       }
     });
-    const ball=mesh(new T.SphereGeometry(.166,24,16),new T.MeshStandardMaterial({map:ballMap,roughness:.46}));
+    // The matte ball and cloth jerseys can share a compiled shader.
+    const ball=mesh(new T.SphereGeometry(.166,24,16),new T.MeshLambertMaterial({map:ballMap}));
     const sandSplash=new T.InstancedMesh(new T.SphereGeometry(1,5,4),basic({color:0xfff0cc}),35);
     sandSplash.frustumCulled=false;sandSplash.visible=false;scene.add(sandSplash);
     const grain=new T.Object3D();

@@ -2279,13 +2279,18 @@
     }
     // Use the input event time against the lights, independently of the
     // capped physics step. Only a deliberate release can win the start.
-    function gripStart(){
-      const now=performance.now();
+    function startTime(e){
+      // Queued input can arrive after green. Older browsers may use epoch time.
+      const now=performance.now(),at=e.timeStamp;
+      return at>0&&at<=now?at:now;
+    }
+    function gripStart(e){
+      const now=startTime(e);
       if(greenAt&&heldSince===null&&now<greenAt)heldSince=now;
     }
-    function releaseStart(){
+    function releaseStart(e){
       if(heldSince===null||pressed('drift',false))return;
-      const now=performance.now();
+      const now=startTime(e);
       if(now>=greenAt&&now<=greenAt+600&&now-heldSince>=200&&!pressed('slow')){
         car.launchUntil=car.time+1.15;
       }else car.missed=now<greenAt?'Рано':now>greenAt+600?'Поздно':pressed('slow')?'Отпусти тормоз':'Держи дольше';
@@ -2443,11 +2448,11 @@
         if(status!=='race'||e.button!==0)return;
         if(b===nitro){boost();return}
         e.preventDefault();b.setPointerCapture(e.pointerId);pointers.set(e.pointerId,b.dataset.input);
-        if(b.dataset.input==='drift')gripStart();
+        if(b.dataset.input==='drift')gripStart(e);
         if(!countdown)taps.set(e.pointerId,b.dataset.input);
       };
       b.onpointerup=e=>{
-        if(pointers.delete(e.pointerId)&&b.dataset.input==='drift')releaseStart();
+        if(pointers.delete(e.pointerId)&&b.dataset.input==='drift')releaseStart(e);
       };
       b.onlostpointercapture=b.onpointercancel=e=>{
         // Normal pointerup also causes lostpointercapture. Keep completed taps.
@@ -2482,14 +2487,14 @@
         if(e.key==='Shift'&&!e.repeat)boost();
         if(input[e.code]){
           keys.add(e.code);
-          if(e.code==='Space'&&!e.repeat)gripStart();
+          if(e.code==='Space'&&!e.repeat)gripStart(e);
           if(!countdown&&!e.repeat)taps.set(e.code,input[e.code]);
         }
       }
     });
     listen(window,'keyup',e=>{
       e.stopImmediatePropagation();
-      if(keys.delete(e.code)&&e.code==='Space')releaseStart();
+      if(keys.delete(e.code)&&e.code==='Space')releaseStart(e);
     });
     if(!opts.flat&&window.iskraInteriorKit&&world.getContext('webgl2',{antialias:true})){
       try{
