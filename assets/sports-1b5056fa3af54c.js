@@ -240,6 +240,8 @@ window.iskraSports.open=function(opts){
       // Volleyball's buttons already handle native keyboard clicks, including aim.
       if(['Space','Enter'].includes(code)&&(e.target.matches('#sportPause,#sportX')||
           id==='volleyball'&&e.target.matches('#sportPlay button'))){
+        // A held paint trigger can be released after Tab moves focus to the toolbar.
+        if(!down&&id==='paintball')game.key(code,false);
         if(e.repeat)e.preventDefault();
         return;
       }

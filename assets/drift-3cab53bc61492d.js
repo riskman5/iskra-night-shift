@@ -2233,7 +2233,8 @@
       flag(nitro,'data-active',car.boost>0);
       const power=String(round((car.boost?car.boost/burst:car.charge)*100)/100);
       if(nitro.style.getPropertyValue('--charge')!==power)nitro.style.setProperty('--charge',power);
-      text(charge,car.boost?'Разгон':car.charge<1?(drifting?'↑ ':'')+floor(car.charge*100)+'%':touch?'Готово':'Shift');
+      text(charge,car.boost?'Разгон':car.charge<1?(drifting?'↑ ':'')+floor(car.charge*100)+'%':
+        countdown>0?'Старт…':impact>0?'Борт!':touch?'Готово':'Shift');
       text(dial,String(round(speed*3.6)));
       let delta=0;
       if(car.trial){
