@@ -197,22 +197,24 @@
     try{localStorage.setItem(key,JSON.stringify(path));sessionLaps.delete(key);return true}
     catch{sessionLaps.set(key,path);return false}
   }
-  function readLap(track){
+  function readLap(track,fallback){
     const key=lapKey(track),local=sessionLaps.get(key);
     let raw;
-    try{raw=localStorage.getItem(key)}catch{return local}
+    // A failed read does not mean an empty track. Keep racing against
+    // the ghost from the start and defer writes until we can compare.
+    try{raw=localStorage.getItem(key)}catch{return {path:local||fallback,unread:true}}
     const path=parseLap(raw,track);
-    if(!local)return path;
+    if(!local)return {path};
     // Retry a failed write when the track opens again. Another tab may
     // already have saved a faster ghost while storage was unavailable.
     if(path&&lapTime(path)<=lapTime(local)){
       sessionLaps.delete(key);
-      return path;
+      return {path};
     }
     writeLap(key,local);
-    return local;
+    return {path:local};
   }
-  function saveLap(car){
+  function saveLap(car,unread){
     const key=lapKey(car.track),path=[];
     for(const f of car.traces){
       const t=round(f.time*1000),mm=round(f.s*1000),last=path[path.length-1];
@@ -223,6 +225,7 @@
       }
       path.push([t,mm,round(f.lane*1000),round(f.heading*1000),round(f.slip*1000)]);
     }
+    if(unread){sessionLaps.set(key,path);return false}
     return writeLap(key,path);
   }
   // Interpolate by time for the car, by distance for the live split.
@@ -2213,7 +2216,7 @@
       car=race(track,false);record=take=null;
       for(const b of group('[data-level]'))b.setAttribute('aria-pressed',String(+b.dataset.level===level));
       el('.dTrack').textContent=track.name;
-      const best=readLap(track);
+      const best=readLap(track).path;
       el('#driftTrial small').textContent=best?seconds(lapTime(best)):'1 круг';
       el('.dRecord').textContent=records[level]?'Рекорд '+racePoints(records[level]):'Цель '+track.goal+' очков';
       el('.dSpeak span').textContent=[
@@ -2233,7 +2236,7 @@
       car=race(car.track,school);
       if(trial){
         car.trial=true;car.finish=car.track.length;
-        car.best=readLap(car.track);
+        car.best=readLap(car.track).path;
       }
       record=raceFilm();record.take(car);take=null;
       mode('race');countdown=calm?0:1.4;pending=0;
@@ -2269,10 +2272,10 @@
     function finish(){
       mode('finish');
       if(car.trial){
-        const ms=round(car.time*1000),best=readLap(car.track);
+        const ms=round(car.time*1000),{path:best,unread}=readLap(car.track,car.best);
         const delta=best?ms-lapTime(best):0;
         const faster=!best||delta<0;
-        const saved=faster&&saveLap(car);
+        const saved=faster&&saveLap(car,unread);
         el('.dModal .dEyebrow').textContent=car.track.name+'  ·  На время';
         el('.dModal h2').textContent=seconds(ms);
         const result=!best?'Первый круг!':delta<0?'Новый рекорд! Быстрее на '+seconds(-delta)+'.':

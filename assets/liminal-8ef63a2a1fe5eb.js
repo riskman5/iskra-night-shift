@@ -23,6 +23,16 @@ window.iskraLiminal=(()=>{
   // A pair of real booths on the central aisle, one on each dry bank.
   const hall=start-2*N,farOffice=start-12*N;
   const lineKey='iskra.liminal.line.1';
+  const skyKey='iskra.liminal.aurora.1';
+  function skyRecord(){
+    try{
+      const r=JSON.parse(localStorage.getItem(skyKey));
+      if(Number.isSafeInteger(r?.best)&&r.best>=9&&typeof r.on==='boolean')return {best:r.best,on:r.on};
+    }catch(e){
+      if(!(e instanceof SyntaxError))return null;
+    }
+    return {best:0,on:false};
+  }
   let lineInMemory=false;
   const lobby=i=>abs(cx(i))<=wing*size&&cz(i)<=0&&cz(i)>gallery.near;
   const pattern=i=>lobby(i)?start+round(cx(i)/size)%period+round(cz(i)/size)*N:i;
@@ -51,6 +61,7 @@ window.iskraLiminal=(()=>{
             if(line||(first?booth:roll<.084)){
               add('pod',px,pz,.61,.58);
               if(line)fixtures[fixtures.length-1].line=true;
+              if(i===hall&&side===1&&row===1)fixtures[fixtures.length-1].aurora=true;
             }else if(!first&&roll<.31){
               if(roll<.18)add('plant',px,pz,.24,.62);
             }else{
@@ -77,7 +88,6 @@ window.iskraLiminal=(()=>{
   function maze(seed){
     const random=randomFrom(seed),doors=new Uint8Array(count);
     const stack=new Int32Array(count),distance=new Uint16Array(count),next=new Uint8Array(count);
-    const within=(i,d)=>d===0?i>=N:d===1?i%N!==N-1:d===2?i<count-N:i%N!==0;
     function join(i,d){
       doors[i]|=1<<d;
       doors[i+step[d]]|=1<<(d^2);
@@ -103,9 +113,12 @@ window.iskraLiminal=(()=>{
     while(top>0){
       const i=stack[top];
       let choice=-1,options=0;
-      for(let d=0;d<4;d++){
-        if(within(i,d)&&!doors[i+step[d]]&&random()*++options<1)choice=d;
-      }
+      // Keep the N/E/S/W reservoir sample in the same order for each seed.
+      const col=i%N;
+      if(i>=N&&!doors[i-N]&&random()*++options<1)choice=0;
+      if(col<N-1&&!doors[i+1]&&random()*++options<1)choice=1;
+      if(i<count-N&&!doors[i+N]&&random()*++options<1)choice=2;
+      if(col&&!doors[i-1]&&random()*++options<1)choice=3;
       if(choice<0){top--;continue}
       join(i,choice);stack[++top]=i+step[choice];
     }
@@ -114,23 +127,19 @@ window.iskraLiminal=(()=>{
     for(let i=0;i<count;i++){
       if(reserved[i])continue;
       const col=i%N,row=floor(i/N);
-      for(let d=1;d<=2;d++){
-        if(!within(i,d)||reserved[i+step[d]])continue;
-        const inside=d===1?(col+1)%4!==0:(row+1)%3!==0;
-        if(inside||random()<.055)join(i,d);
-      }
+      if(col<N-1&&!reserved[i+1]&&((col+1)%4||random()<.055))join(i,1);
+      if(row<N-1&&!reserved[i+N]&&((row+1)%3||random()<.055))join(i,2);
     }
     function measure(from){
       distance.fill(65535);distance[from]=0;
       stack[0]=from;
       let end=1;
       for(let k=0;k<end;k++){
-        const i=stack[k];
-        for(let d=0;d<4;d++){
-          const j=i+step[d];
-          if(!(doors[i]&(1<<d))||distance[j]!==65535)continue;
-          distance[j]=distance[i]+1;next[j]=d^2;stack[end++]=j;
-        }
+        const i=stack[k],mask=doors[i],dist=distance[i]+1;
+        if((mask&1)&&distance[i-N]===65535){distance[i-N]=dist;next[i-N]=2;stack[end++]=i-N}
+        if((mask&2)&&distance[i+1]===65535){distance[i+1]=dist;next[i+1]=3;stack[end++]=i+1}
+        if((mask&4)&&distance[i+N]===65535){distance[i+N]=dist;next[i+N]=0;stack[end++]=i+N}
+        if((mask&8)&&distance[i-1]===65535){distance[i-1]=dist;next[i-1]=1;stack[end++]=i-1}
       }
       if(end!==count)throw Error('Disconnected floor');
     }
@@ -330,6 +339,7 @@ window.iskraLiminal=(()=>{
     }
     function batch(geometry,n,map,shaded=false,transparent=false){
       const params=map?{map}:{};
+      if(geometry.attributes.color)params.vertexColors=true;
       if(transparent)Object.assign(params,{transparent:true,depthWrite:false});
       const mat=shaded?new T.MeshLambertMaterial(params):new T.MeshBasicMaterial(params);
       const mesh=new T.InstancedMesh(geometry,mat,n);
@@ -635,6 +645,14 @@ window.iskraLiminal=(()=>{
       g.strokeStyle=g.fillStyle;g.lineWidth=10;g.lineCap='round';
       g.beginPath();g.moveTo(30,19);g.lineTo(21,22);g.quadraticCurveTo(27,45,47,52);g.lineTo(52,43);g.stroke();
     },4);
+    const auroraPlate=print('polarSign',192,54,(g,w,h)=>{
+      g.fillStyle='#102330';g.fillRect(0,0,w,h);
+      g.fillStyle='#83ffe2';g.font='bold 32px Arial';g.fillText('Сияние',56,38);
+      g.strokeStyle=g.fillStyle;g.lineWidth=4;g.lineCap='round';
+      for(let x=0;x<6;x++){
+        const y=10+sin(x)*5;g.beginPath();g.moveTo(13+x*6,y);g.lineTo(13+x*6,y+24);g.stroke();
+      }
+    },2);
     const idle=print('sleep',256,128,g=>{
       const r=g.createLinearGradient(0,0,256,46);
       for(const [p,c] of [[0,'#11161a'],[.22,'#313b45'],[.76,'#0f141b'],[1,'#181e25']])r.addColorStop(p,c);
@@ -771,10 +789,16 @@ window.iskraLiminal=(()=>{
         }
       }
     });
-    const brand=print('bank',384,216,g=>{
-      const grad=g.createLinearGradient(0,0,300,216);
-      grad.addColorStop(0,'#3e5268');grad.addColorStop(1,'#090f1b');
-      g.fillStyle=grad;g.fillRect(0,0,384,216);shield(g,192,106,1.13);
+    const brand=print('bank',256,144,g=>{
+      const grad=g.createLinearGradient(12,12,192,165);
+      grad.addColorStop(0,'#3d546f');grad.addColorStop(.66,'#101b2a');grad.addColorStop(1,'#334564');
+      g.fillStyle=grad;g.fillRect(0,0,256,144);
+      // Thin gold ribbons at opposite corners of the lock screen.
+      for(let i=0;i<7;i++){
+        g.lineWidth=i?1:4;g.strokeStyle=i?'#ffda5480':'#ffdc3d';
+        g.beginPath();g.ellipse(128,72,192,72+6*i,-.5,0,2*PI);g.stroke();
+      }
+      shield(g,128,71,.78);
     });
     function winter(g,on){
       const rand=randomFrom(1717),sky=g.createRadialGradient(96,51,3,96,51,99);
@@ -813,16 +837,25 @@ window.iskraLiminal=(()=>{
         g.fillStyle='#fffbd5';g.beginPath();g.ellipse(x,y,3.5,5,0,0,2*PI);g.fill();
       }
     },30,true);
-    const clockFace=print('crt',420,310,(g,w,h)=>{
-      const bg=g.createRadialGradient(193,118,36,204,147,252);
-      bg.addColorStop(0,'#2e4257');bg.addColorStop(1,'#080e18');
-      g.fillStyle=bg;g.fillRect(0,0,w,h);
-      g.font='bold 112px Consolas, monospace';g.textAlign='center';
-      g.fillStyle='#a1e6ff';g.shadowColor='#69bcff';g.shadowBlur=23;
-      g.fillText('23:59',210,185);g.shadowBlur=0;
-      g.fillStyle='#08132347';
-      for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1.4);
-    },1);
+    // Flip clock. The hinge and the glints on the glass are baked once,
+    // then repainted on the same screen when the clock reaches midnight.
+    function dial(g,night){
+      const y=night?58:72,ink=night?'#ffe798':'#b9efff';
+      g.fillStyle='#080e18';g.fillRect(0,0,256,144);
+      const leaf=g.createLinearGradient(0,y-46,0,y+46);
+      for(const [p,c] of [[0,'#455774'],[.5,'#1b293a'],[.51,'#344562'],[1,'#162434']])leaf.addColorStop(p,c);
+      g.textAlign='center';g.font='bold 86px Arial';
+      for(const x of [9,64,139,194]){
+        g.fillStyle=leaf;g.fillRect(x,y-46,53,92);
+        g.fillStyle='#ffffff55';g.fillRect(x,y-46,53,1);
+      }
+      g.fillStyle=ink;g.fillText(night?'00':'23',63,y+30);g.fillText(night?'00':'59',193,y+30);
+      for(const d of [-18,11])g.fillRect(124,y+d,8,8);
+      if(night){g.font='bold 20px Arial';g.fillText('С НОВЫМ ГОДОМ',128,132)}
+      g.fillStyle='#050816aa';g.fillRect(9,y,238,2);
+      reflectLights(g.canvas);
+    }
+    const clockFace=print('crt',256,144,g=>dial(g,false),1);
     const number=print('number',96,96,g=>{
       g.fillStyle='#13171d';g.beginPath();g.arc(48,48,48,0,2*PI);g.fill();
       g.fillStyle='#f9f6ed';g.beginPath();g.arc(48,48,43,0,2*PI);g.fill();
@@ -886,6 +919,10 @@ window.iskraLiminal=(()=>{
           const booth=x>0?pink:green;
           booth(x,z);
           glass(x,1.15,z+.437,1.094,2.194,1,0xffffff);
+          if(f.aurora){
+            auroraPlate(x,1.81,z+.444,.91,.256,1,0xffffff);
+            auroraPlate(x-.606,1.81,z-.05,.91,.256,1,0xffffff,-PI/2);
+          }
           if(f.line){
             // Door, aisle side and back, below the hanging T-Space sign.
             linePlate(x,1.81,z+.444,.91,.256,1,0xffffff);
@@ -909,7 +946,7 @@ window.iskraLiminal=(()=>{
           }
           if(dist<12||clock){
             const display=watched?(staged?[brand,desktop,litStar][staged[0]]:brand):clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):f.panorama?skyline:
-              style<.13?brand:style<.31?desktop:idle;
+              polar&&lobby(id)&&(abs(x)<2||style<.55)?polarScreen:style<.13?brand:style<.31?desktop:idle;
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
             if(close){
@@ -1127,6 +1164,44 @@ window.iskraLiminal=(()=>{
     }
     terminal(start,2,false);terminal(map.exit,map.wall,true);
     const reserved=batches.map(o=>o.count);
+    // The extra screen batch exists only on floors where the puzzle was solved.
+    let polar=false,polarScreen,polarFloor,polarCeiling;
+    // Tint the existing surfaces along each lamp row. A few strips of
+    // vertex colour replace full-width transparent quads on both planes.
+    function wash(top){
+      const plane=new T.PlaneGeometry(1,1,1,16),pos=plane.attributes.position,colors=[];
+      for(let i=0;i<pos.count;i++){
+        const z=pos.getY(i)*(top?1:-1),t=(.5-.5*cos(4*PI*z))**2;
+        if(top)colors.push(z<0?.69-.39*t:.69+.19*t,z<0?.8+.25*t:.8-.35*t,1);
+        else colors.push(z<0?1-.47*t:1+1.32*t,z<0?1+1.64*t:1+.09*t,1+1.88*t);
+      }
+      plane.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      return batch(plane,40,top?materials.tiles:materials.boards);
+    }
+    function lighting(on){
+      if(polar===on)return;
+      polar=on;previous=-1;
+      if(!on||polarScreen)return;
+      polarScreen=print('aurora',192,108,(g,w,h)=>{
+        const random=randomFrom(1712),sky=g.createLinearGradient(0,0,0,h);
+        sky.addColorStop(0,'#060b28');sky.addColorStop(.68,'#265074');sky.addColorStop(1,'#ea9ea7');
+        g.fillStyle=sky;g.fillRect(0,0,w,h);
+        g.fillStyle='#fffced';
+        for(let i=0;i<116;i++)g.fillRect(random()*w,random()*76,1.2,1.2);
+        const curtain=g.createLinearGradient(0,-66,0,0);
+        for(const [y,c] of [[0,'#6430ff00'],[.32,'#a974ee82'],[.81,'#20e3b8bb'],[.95,'#8fffdf'],[1,'#51f4c100']])curtain.addColorStop(y,c);
+        g.fillStyle=curtain;
+        for(let x=0;x<w;x++){
+          const y=52+16*sin(x*.043)+5*sin(x*.12);
+          g.setTransform(1,0,-.2,1,x,y);g.globalAlpha=.66+random()*.34;g.fillRect(0,-66,1.5,66);
+        }
+        g.resetTransform();g.globalAlpha=1;g.fillStyle='#091225';
+        for(let x=0;x<w;x++)g.fillRect(x,86+7*sin(x*.07)+3*sin(x*.26)-5*random(),1,45);
+      },100);
+      reflectLights(materials.aurora.image);
+      polarFloor=wash(false);polarCeiling=wash(true);
+      reserved.push(0,0,0);
+    }
     let previous=-1,lights=0,staged=null,hasCup=bestScore()===3;
     function build(i,state,objects=null){
       if(previous===i&&lights===state&&staged===objects)return;
@@ -1151,8 +1226,9 @@ window.iskraLiminal=(()=>{
           for(const a of [0,PI])festoon(x,2.512,z-1.98,size,1.18,1,0xffffff,a);
           glare(x,.009,z-.85,5.4,3.15,1,0xffb843,0,-PI/2);
         }
-        ground(x,0,z,size+.003,size+.003,1,lit?0xffffff:0x999eae,0,-PI/2);
-        ceiling(x,H,z,size+.003,size+.003,1,warm?0xffe6bd:lit?0xe3e8ee:0x787c8f,0,PI/2);
+        const ribbon=polar&&lobby(id);
+        (ribbon?polarFloor:ground)(x,0,z,size+.003,size+.003,1,lit?0xffffff:0x999eae,0,-PI/2);
+        (ribbon?polarCeiling:ceiling)(x,H,z,size+.003,size+.003,1,ribbon?0xffffff:warm?0xffe6bd:lit?0xe3e8ee:0x787c8f,0,PI/2);
         if(dist<26)furnish(id,random);
         // Service trays behind the acoustic fins, with continuous light strips.
         for(const s of [-1,1]){
@@ -1162,8 +1238,9 @@ window.iskraLiminal=(()=>{
             for(let j=-2;j<=2;j++)if(j!==0)box(x,H-.16,line+j*.536,size,.117,.047,0x5d6872);
           }
           box(x,H-.172,line,size,.145,.126,0x676d75);
-          basic(x,H-.249,line,size,.012,.103,warm?0xffe193:lit?0xfffdf3:0x8996a2);
-          if(lit&&dist<16)glare(x,H-.257,line,size*1.6,.81,1,0xe0f5ff,0,PI/2);
+          const tint=ribbon?(s<0?0x54ffde:0xd691ff):0;
+          basic(x,H-.249,line,size,.012,.103,tint||(warm?0xffe193:lit?0xfffdf3:0x8996a2));
+          if(lit&&dist<16&&!ribbon)glare(x,H-.257,line,size*1.6,.81,1,0xe0f5ff,0,PI/2);
         }
         if(id===start-N)guide(0,z-1.51,0);
         if(lobby(id)&&z===0&&abs(x)>4&&round(x/size)%period===0)guide(x,.63,PI/2);
@@ -1428,6 +1505,13 @@ window.iskraLiminal=(()=>{
         }
       };
     }
+    function showRows(on,state){
+      lighting(on);build(start,state);
+      hero.visible=foot.visible=false;
+      camera.position.set(0,1.48,.73);camera.lookAt(0,1.56,-6);
+      camera.fov=clamp(82/camera.aspect,61,97);
+      camera.updateProjectionMatrix();cullFurniture();
+    }
     function observe(desk,objects,angle,won){
       if(won&&!hasCup){hasCup=true;previous=-1}
       build(start-N,lights,objects);
@@ -1498,16 +1582,10 @@ window.iskraLiminal=(()=>{
       scene.clear();
     }
     function midnight(){
-      const g=materials.crt.image.getContext('2d');
-      g.fillStyle='#0c1525';g.fillRect(0,0,420,310);
-      g.textAlign='center';g.fillStyle='#ffd994';g.shadowColor='#fb922b';g.shadowBlur=16;
-      g.font='bold 112px Consolas, monospace';g.fillText('00:00',210,172);
-      g.font='bold 30px Consolas, monospace';g.fillText('С НОВЫМ ГОДОМ',210,235);
-      g.shadowBlur=0;g.fillStyle='#08132347';
-      for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
+      dial(materials.crt.image.getContext('2d'),true);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1944,6 +2022,51 @@ window.iskraLiminal=(()=>{
       leave.hidden=true;
     }
     const booths=[hall,farOffice].map(i=>map.office(i).find(f=>f.line));
+    const pinkBooth=map.office(hall).find(f=>f.aurora),sky=skyRecord()||{best:0,on:false};
+    let hinted=false,loadingSky=false,skySaved=true;
+    view.lighting(sky.on);
+    const atPink=()=>!lost&&p.x>.12&&p.x<half&&abs(p.z-pinkBooth.z)<2.28&&hypot(p.x-pinkBooth.x,p.z-pinkBooth.z)<2.78;
+    async function circuit(){
+      // Keep walking and Esc available while the optional script downloads.
+      if(loadingSky)return;
+      if(!window.iskraAurora){
+        loadingSky=true;
+        tip.hidden=false;tip.textContent='Включаем пульт…';hintUntil=age+5;
+        try{await window.iskraFloors.load(window.iskraFloorFiles.aurora)}
+        catch{
+          if(!closed&&!chapter&&atPink()){
+            tip.textContent='Пульт не отвечает. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+5;
+          }
+          return;
+        }finally{loadingSky=false}
+      }
+      if(closed||chapter||escaped||!atPink())return;
+      chapter=true;reset();cancelAnimationFrame(frame);
+      view.thread(where,false,p);
+      function done(){
+        studio.dispose();studio=null;chapter=false;reset();fit();
+        view.build(where,litMask());update();
+        tip.hidden=false;hintUntil=age+5;
+        tip.textContent=sky.on?'Сияние включено. В розовой кабинке можно вернуть обычный свет.':'Найди освещённую дверь.';
+        root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+      }
+      studio=window.iskraAurora({root,touch,sky,stored:skySaved,done,chime:audio.chime,
+        preview(){
+          view.showRows(sky.on,litMask());drawFrame();
+        },
+        save(){
+          // Keep a better run from another tab. If reading failed,
+          // leave the stored score untouched and still light this floor.
+          const other=skyRecord();
+          skySaved=false;
+          if(other){
+            if(other.best)sky.best=min(other.best,sky.best);
+            try{localStorage.setItem(skyKey,JSON.stringify(sky));skySaved=true}catch{}
+          }
+          return skySaved;
+        }
+      });
+    }
     const panel=q('.lLine'),call=q('.lCall'),hang=q('.lHang');
     let toBooth=false;
     function boothAt(){
@@ -2047,6 +2170,7 @@ window.iskraLiminal=(()=>{
       if(atWatch())return inspect();
       if(atClock())return readClock();
       if(atScreen())return playCity();
+      if(atPink())return circuit();
       const booth=boothAt();
       if(booth)return phone(booth);
       const star=station();
@@ -2118,7 +2242,11 @@ window.iskraLiminal=(()=>{
       const landing=gallery.landing(p);
       const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
-      const booth=boothAt();
+      const pink=atPink(),booth=pink?pinkBooth:boothAt();
+      if(booth&&!show&&!hinted&&!loadingSky&&abs(p.z-pinkBooth.z)<2.28){
+        hinted=true;tip.hidden=false;hintUntil=age+5;
+        tip.textContent='Слева «Линия 17». Шагни вправо к розовой кабинке, чтобы '+(sky.best?'настроить':'включить')+' северное сияние.';
+      }
       if(toBooth&&booth===booths[1]){
         toBooth=show=aligning=false;update();
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
@@ -2131,7 +2259,7 @@ window.iskraLiminal=(()=>{
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
         const action=found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
-          city?'Окно в Москву':booth?'Линия 17':
+          city?'Окно в Москву':pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
         const label=arrow+action+(touch?'':' · E');
@@ -2257,7 +2385,7 @@ window.iskraLiminal=(()=>{
     on(pad,'pointerup',releaseStick);on(pad,'pointercancel',releaseStick);
     on(pad,'lostpointercapture',releaseStick);
     on(canvas,'webglcontextlost',close);
-    if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.';
+    if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.'
     else tip.textContent='Найди выход. Слева «Окно в Москву». Второй стол справа — «Что изменилось?» '+clue();
     root.prepend(canvas);document.body.append(root);root.showModal();root.focus({preventScroll:true});
     fit();place();frame=requestAnimationFrame(loop);

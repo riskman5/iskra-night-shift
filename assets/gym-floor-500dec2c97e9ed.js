@@ -618,6 +618,13 @@ window.iskraGymFloor=(()=>{
       drag.x=e.clientX;drag.y=e.clientY;
     };
     hud.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null};
+    // While one thumb steers, browsers omit the click for another finger.
+    // A release outside the original button cancels the tap.
+    hud.onpointerup=e=>{
+      if(!active||e.pointerType!=='touch'||e.isPrimary)return;
+      const button=e.target.closest('button');
+      if(button?.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
+    };
     pace.firstChild.onclick=()=>key('KeyS',true);
     pace.lastChild.onclick=()=>key('KeyW',true);
     use.onclick=interact;go.onclick=travel;tempo.onclick=launchTempo;
