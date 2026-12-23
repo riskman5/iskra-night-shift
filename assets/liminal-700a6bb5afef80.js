@@ -630,9 +630,57 @@ window.iskraLiminal=(()=>{
       }
       g.fillStyle='#91f1f5';g.fillRect(239,120,8,2);
     });
-    // One shared keyboard face instead of five strips of box geometry per desk.
-    const keycaps=print('keys',288,96,g=>{
-      g.fillStyle='#232937';g.fillRect(0,0,288,96);
+    // One atlas for the worktop, acoustic panel, keys and mouse. These
+    // four faces share the former keyboard draw, including in Camera 17.
+    materials.station=art(T,384,384,g=>{
+      const rand=randomFrom(1943);
+      // Pale ash veneer. The grain follows the long edge of the desk.
+      g.fillStyle='#f2e3ce';g.fillRect(0,0,384,211);
+      for(let i=0;i<175;i++){
+        const y=rand()*208,d=rand()*4-2;
+        g.strokeStyle=i%3?'#ac81501b':'#fff9de68';
+        g.lineWidth=.45+rand();g.beginPath();g.moveTo(0,y);
+        g.bezierCurveTo(160,y+d,265,y-2*d,384,y+d);g.stroke();
+      }
+      const wash=g.createLinearGradient(0,0,0,208);
+      for(const [p,c] of [[0,'#201526bd'],[.12,'#49334293'],[.37,'#4a314516'],[.95,'#fff5db38'],[1,'#fff9dd66']])
+        wash.addColorStop(p,c);
+      g.fillStyle=wash;g.fillRect(0,0,384,208);
+      function penumbra(x,y,w,h){
+        g.save();g.translate(x,y);g.scale(w,h);
+        const shade=g.createRadialGradient(0,0,.08,0,0,1);
+        shade.addColorStop(0,'#151528c7');shade.addColorStop(.68,'#23192a46');shade.addColorStop(1,'#41212600');
+        g.fillStyle=shade;g.fillRect(-1,-1,2,2);g.restore();
+      }
+      penumbra(204,61,148,54);penumbra(205,69,72,35);
+      penumbra(337,36,47,22);
+      // A paired lead runs from the recessed power block behind the stand.
+      g.lineWidth=2;g.strokeStyle='#33343d';g.beginPath();
+      g.moveTo(204,65);g.bezierCurveTo(239,9,294,70,340,32);g.stroke();
+      g.strokeStyle='#666570';g.lineWidth=1.4;g.beginPath();
+      g.moveTo(209,65);g.bezierCurveTo(245,14,297,76,340,32);g.stroke();
+      // Woven desk mat, contrasting bound seam and a yellow pull tab.
+      g.fillStyle='#3e303972';g.fillRect(122,111,210,82);
+      g.fillStyle='#505864';g.fillRect(121,109,210,82);
+      g.fillStyle='#d8deed0e';
+      for(let i=0;i<82;i+=2)g.fillRect(121,109+i,210,1);
+      g.setLineDash([2,2]);g.lineWidth=1;g.strokeStyle='#a0a9b8';
+      g.strokeRect(124.5,112.5,203,75);g.setLineDash([]);
+      g.fillStyle='#ffce37';g.fillRect(114,123,11,16);
+      penumbra(207,159,95,38);penumbra(302,156,22,26);
+      // The divider catches light across the ribs and darkens at the rail.
+      const felt=g.createLinearGradient(0,214,0,286);
+      felt.addColorStop(0,'#b6c1ca');felt.addColorStop(1,'#6b7888');
+      g.fillStyle=felt;g.fillRect(0,211,384,75);
+      g.fillStyle='#36415545';
+      for(let x=2;x<384;x+=5)g.fillRect(x,215,2,70);
+      g.fillStyle='#e9f2ffb0';g.fillRect(0,214,384,2);
+      penumbra(206,254,132,52);
+      g.fillStyle='#232937';g.fillRect(0,286,384,98);
+      g.fillStyle='#626b77';g.fillRect(315,306,1,28);
+      g.fillStyle='#111b28';g.fillRect(309,320,13,16);
+      g.fillStyle='#c2ccd4';g.fillRect(313,321,5,14);
+      g.translate(0,288);
       const rows=[[1,1,1,1,1,1,1,1,1,1,1,1,1,2],[1.5,1,1,1,1,1,1,1,1,1,1,1,1,1.5],
         [1.8,1,1,1,1,1,1,1,1,1,1,1,2.2],[2.3,1,1,1,1,1,1,1,1,1,1,2.7],[1.5,1,1.5,6,1.5,1,1,1.5]];
       rows.forEach((row,j)=>{
@@ -645,7 +693,28 @@ window.iskraLiminal=(()=>{
           x+=w+2;
         });
       });
-    },64);
+    });
+    const station=(()=>{
+      const geometry=new T.BufferGeometry(),vertices=[],uv=[],indices=[];
+      function panel(x,y,z,w,h,u,v,du,dv,tilt=0,upright=false){
+        const j=vertices.length/3;
+        for(const [a,b] of [[0,0],[1,0],[0,1],[1,1]]){
+          const dx=(a-.5)*w,dz=(b-.5)*h;
+          if(upright)vertices.push(x+dx,y-dz,z);
+          else vertices.push(x+dx*cos(tilt)+dz*sin(tilt),y,z+dz*cos(tilt)-dx*sin(tilt));
+          uv.push((u+du*a)/384,1-(v+dv*b)/384);
+        }
+        indices.push(j,j+2,j+1,j+2,j+3,j+1);
+      }
+      panel(0,.762,0,1.47,.793,0,1,384,206);
+      panel(0,.961,-.346,1.45,.401,0,214,384,68,0,true);
+      panel(.045,.797,.201,.463,.162,1,289,286,94);
+      panel(.414,.796,.185,.069,.11,300,306,31,52,-.12);
+      geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geometry.setIndex(indices);
+      return batch(geometry,64,materials.station);
+    })();
     const skyline=print('panorama',200,100,(g,w,h)=>{
       const sky=g.createLinearGradient(0,0,0,h);
       sky.addColorStop(0,'#1c184f');sky.addColorStop(.72,'#ff9760');sky.addColorStop(1,'#4a2967');
@@ -814,12 +883,7 @@ window.iskraLiminal=(()=>{
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
             if(close){
-              // Soft contact shadows on the oak desktop, reusing the
-              // floor decal batch rather than adding another texture.
-              shadowPatch(x+.045,.762,z-.15,.68,.27,1,0xffffff,0,-PI/2);
-              shadowPatch(x+.045,.762,z+.2,.675,.226,1,0xffffff,0,-PI/2);
-              shadowPatch(x+.414,.762,z+.185,.12,.172,1,0xffffff,0,-PI/2);
-              keycaps(x+.045,.797,z+.201,.463,.162,1,0xffffff,0,-PI/2);
+              station(x,0,z,1,1,1,0xffffff);
               if(watched&&staged)mug(x+(staged[2] ? .61 : -.58),z-.124);
               else if(watched&&hasCup)prize(x-.484,z+.05);
               else if(style>.7){
@@ -1144,7 +1208,38 @@ window.iskraLiminal=(()=>{
     hero.scale.setScalar(.475);hero.visible=true;scene.add(hero);
     // The office needs only a thin fringe over the textured coat. Keep
     // uniformly spaced strands and leave the original rig intact on return.
-    const fringes=[],parts=[],scarves=[];
+    const parts=[],replacements=[];
+    // Copy every fifth complete fibre, including its skin weights and
+    // morph targets. An index alone would still upload the entire coat.
+    function strands(a){
+      const copy=new a.constructor(undefined,a.itemSize,a.normalized);
+      copy.count=3*Math.ceil(a.count/15);
+      const stride=a.itemSize*3,src=a.array;
+      const dst=copy.array=new src.constructor(copy.count*a.itemSize);
+      for(let i=0,j=0;i<dst.length;i+=stride,j+=stride*5){
+        for(let k=0;k<stride;k++)dst[i+k]=src[j+k];
+      }
+      return copy;
+    }
+    // The front of the muzzle is hidden from the chase camera. Use
+    // the posed head frame, so a close wall, portrait or water mirror
+    // always restores the full mesh before the next frame.
+    const head=hero.userData.head,eye=new T.Vector3(),muzzles=[];
+    for(const part of head.children){
+      const g=part.geometry;
+      if(!g?.index||!g.morphAttributes.position||part.renderOrder===4)continue;
+      const full=g.index,v=g.attributes.position,visible=[],ix=full.array;
+      const covered=i=>abs(v.getX(i))<.126&&v.getZ(i)>.12&&v.getY(i)<.06&&v.getY(i)>-.25;
+      for(let j=0;j<ix.length;j+=3){
+        if(covered(ix[j])&&covered(ix[j+1])&&covered(ix[j+2]))continue;
+        visible.push(ix[j],ix[j+1],ix[j+2]);
+      }
+      if(visible.length===ix.length)continue;
+      g.setIndex(visible);muzzles.push({g,full,rear:g.index});g.setIndex(full);
+    }
+    function rearView(on){
+      for(const {g,full,rear} of muzzles)g.setIndex(on?rear:full);
+    }
     let inGallery=false,reach=2.31;
     hero.traverse(o=>{
       if(!o.isMesh)return;
@@ -1162,12 +1257,14 @@ window.iskraLiminal=(()=>{
           for(let row=0;row<=ring.radialSegments;row++)for(let col=0;col<=columns;col++)
             attr.copyAt(row*(columns+1)+col,original,row*(ring.tubularSegments+1)+col*stride);
         }
-        scarves.push([o,source]);o.geometry=slim;
+        replacements.push([o,source]);o.geometry=slim;
       }
-      if(o.renderOrder!==4||o.geometry.index)return;
-      const geo=o.geometry,indices=[];
-      for(let k=0;k+2<geo.attributes.position.count;k+=15)indices.push(k,k+1,k+2);
-      geo.setIndex(indices);fringes.push(geo);
+      if(o.renderOrder!==4||source.index)return;
+      const coat=new T.BufferGeometry();
+      for(const [key,attr] of Object.entries(source.attributes))coat.setAttribute(key,strands(attr));
+      for(const [key,poses] of Object.entries(source.morphAttributes))coat.morphAttributes[key]=poses.map(strands);
+      coat.morphTargetsRelative=source.morphTargetsRelative;
+      replacements.push([o,source]);o.geometry=coat;
     });
     const foot=new T.Mesh(flat,new T.MeshBasicMaterial({map:materials.contact,transparent:true,depthWrite:false}));
     foot.rotation.x=-PI/2;foot.scale.set(.95,1.38,1);scene.add(foot);
@@ -1213,9 +1310,9 @@ window.iskraLiminal=(()=>{
     }
     function restore(){
       if(pass)scene.add(pass);
+      rearView(false);
       hero.removeFromParent();
-      for(const geo of fringes)geo.setIndex(null);
-      for(const [part,source] of scarves){part.geometry.dispose();part.geometry=source}
+      for(const [part,source] of replacements){part.geometry.dispose();part.geometry=source}
       for(const [part,mask] of parts)part.layers.mask=mask;
       hero.position.copy(saved.position);hero.rotation.copy(saved.rotation);
       hero.scale.copy(saved.scale);hero.visible=saved.visible;parent?.add(hero);
@@ -1246,6 +1343,7 @@ window.iskraLiminal=(()=>{
     }
     function photograph(p,yaw,tilt,portrait){
       const s=sin(yaw),c=cos(yaw),base=hero.position.y;
+      rearView(false);
       hero.visible=portrait;
       foot.visible=portrait&&!gallery.depthZone(p);
       if(portrait){
@@ -1286,6 +1384,8 @@ window.iskraLiminal=(()=>{
       const tilt=atan2(1.52,arm)-min(.278,arm*.265);
       camera.position.set(p.x-s*arm,1.92+lift+min(.35,height),p.z+c*arm);
       camera.rotation.set(-tilt+clamp(pitch,-.64,.24)*min(.7,.36*arm),-yaw,0,'YXZ');
+      head.worldToLocal(eye.copy(camera.position));
+      rearView(!reflect&&eye.z< -3&&abs(eye.x)<-.24*eye.z&&eye.y>=0&&eye.y<-.50*eye.z);
       cullFurniture();
     }
     function dispose(){

@@ -1,7 +1,7 @@
 // The backboard faces +Z. One unit = one metre; origins are under the rim.
 window.iskraSports.basketball = {
   title:'Баскетбол', place:'Крыша · Москва',
-  intro:'Пять точек против Павла. Никита поможет со стенкой и добиванием. На блоке отбей ему мяч, чтобы вернуть одну попытку.',
+  intro:'Пять точек против Павла. Зови Никиту на добивание. На блоке отбей ему мяч. После финта на 2-й или 4-й точке один раз дай пас за дугу.',
   controls:touch=>(touch?'Зажми экран':'Зажми пробел или кнопку мыши')+
     ' и отпусти на жёлтом. При сближении попробуй финт'+(touch?'.':' (F).')+
     ' Для стенки дай пас'+(touch?'':' (R)')+' и выбери свободного игрока. Для блока нажми '+(touch?'«Блок»':'B')+' на жёлтом, затем ← или → в сторону Никиты.',
@@ -34,31 +34,41 @@ window.iskraSports.basketball = {
     const basic=opts=>new T.MeshBasicMaterial(opts);
     const lit=opts=>new T.MeshLambertMaterial(opts);
     // Geometry common to the railings, bench planks and basket is packed by finish.
-    const groups=new Map();
-    function solid(geo,color,x,y,z,rot=0,light=false){
-      const key=light?'light':'body';
-      if(!groups.has(key))groups.set(key,[]);
-      const tint=new T.Color(color);
-      // All static primitives are indexed. Keep the shared vertices and
-      // upload only the attributes used by the two untextured materials.
-      geo.deleteAttribute('uv');
-      if(light)geo.deleteAttribute('normal');
-      const colors=new Float32Array(geo.attributes.position.count*3);
-      for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i);
-      geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      if(rot)geo.rotateX(rot);
-      geo.translate(x,y,z);
-      groups.get(key).push(geo);
+    const groups=[[],[]],cube=new T.BoxGeometry(1,1,1);
+    function solid(geo,color,x,y,z,rot=0,light=false,w=1,h=1,d=1){
+      groups[+light].push({geo,color,x,y,z,rot,w,h,d});
     }
     function box(x,y,z,w,h,d,c,light=false,rot=0){
-      solid(new T.BoxGeometry(w,h,d),c,x,y,z,rot,light);
+      solid(cube,c,x,y,z,rot,light,w,h,d);
     }
     function pack(){
-      for(const [key,geos] of groups){
-        const geo=T.mergeGeometries(geos);
-        add(geo,(key==='light'?basic:lit)({vertexColors:true}));
+      // Write directly into the two final meshes. Only axis-aligned box
+      // faces are scaled, so their normals need just the X rotation.
+      const tint=new T.Color();
+      for(const [light,parts] of groups.entries()){
+        const size=parts.reduce((n,p)=>n+p.geo.attributes.position.count,0);
+        const mesh=new T.BufferGeometry(),indices=[];
+        function attribute(name){
+          const attr=new T.Float32BufferAttribute(size*3,3);
+          mesh.setAttribute(name,attr);
+          return attr;
+        }
+        const pos=attribute('position'),color=attribute('color'),normal=!light&&attribute('normal');
+        let offset=0;
+        for(const {geo,color:hex,x,y,z,rot,w,h,d} of parts){
+          const {position:p,normal:n}=geo.attributes,s=sin(rot),c=cos(rot);
+          tint.setHex(hex);
+          for(const i of geo.index.array)indices.push(offset+i);
+          for(let i=0;i<p.count;i++,offset++){
+            const py=p.getY(i)*h,pz=p.getZ(i)*d;
+            pos.setXYZ(offset,x+p.getX(i)*w,y+c*py-s*pz,z+s*py+c*pz);
+            color.setXYZ(offset,tint.r,tint.g,tint.b);
+            if(normal)normal.setXYZ(offset,n.getX(i),c*n.getY(i)-s*n.getZ(i),s*n.getY(i)+c*n.getZ(i));
+          }
+        }
+        mesh.setIndex(indices);add(mesh,(light?basic:lit)({vertexColors:true}));
+        parts.length=0;
       }
-      groups.clear();
     }
     // A wide, continuous dusk gradient. Windows, rooftops and towers stand
     // in front of this sky as separate geometry, also visible on the wings.
@@ -368,7 +378,10 @@ window.iskraSports.basketball = {
       box(0,3.008,boardZ+.052,.228,.15,.058,rust,true);
       box(0,3.045,-.296,.096,.029,.142,rust,true);
       solid(new T.TorusGeometry(rim,.012,8,56),rust,0,hoopY,0,PI/2,true);
-      const braid=[],rod=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3();
+      // Reuse the cross-section of one cord for all 120 segments. The
+      // unlit net needs no UV seam, duplicated normals or per-cord meshes.
+      const braid=new T.BufferGeometry(),ends=[],faces=[];
+      const rod=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3(),corner=new T.Vector3();
       for(let j=0;j<12;j++){
         const a=tau*j/12;
         for(const s of [-1,1]){
@@ -377,17 +390,24 @@ window.iskraSports.basketball = {
             const t=k/5,r=.23-.089*Math.sin(t*2.15),theta=a+s*t*1.31;
             const p=new T.Vector3(sin(theta)*r,-.012-.46*t,cos(theta)*r);
             if(prev){
-              const strand=new T.CylinderGeometry(.0042,.0042,prev.distanceTo(p)+.003,4,1,true);
-              strand.deleteAttribute('uv');strand.deleteAttribute('normal');
+              const base=ends.length/3;
+              rod.scale.y=prev.distanceTo(p)+.003;
               rod.quaternion.setFromUnitVectors(up,axis.subVectors(p,prev).normalize());
               rod.position.addVectors(p,prev).multiplyScalar(.5);rod.updateMatrix();
-              strand.applyMatrix4(rod.matrix);braid.push(strand);
+              for(let i=0;i<4;i++){
+                const x=.0042*sin(i*PI/2),z=.0042*cos(i*PI/2);
+                corner.set(x,.5,z).applyMatrix4(rod.matrix).toArray(ends,ends.length);
+                corner.set(x,-.5,z).applyMatrix4(rod.matrix).toArray(ends,ends.length);
+                const top=base+2*i,next=base+2*((i+1)%4);
+                faces.push(top,top+1,next,top+1,next+1,next);
+              }
             }
             prev=p;
           }
         }
       }
-      return add(T.mergeGeometries(braid),basic({color:white}),0,hoopY,0);
+      braid.setAttribute('position',new T.Float32BufferAttribute(ends,3));braid.setIndex(faces);
+      return add(braid,basic({color:white}),0,hoopY,0);
     }
     function makeBall(){
       const map=texture(512,256,(g,w,h)=>{
@@ -436,6 +456,26 @@ window.iskraSports.basketball = {
       o.rotation.x=-PI/2;return o;
     }
     const actors=[goat(0xffd633),person('Павел',0x127499),person('Никита',0xffd633)];
+    // In economy mode the rooftop camera sees the coat at a distance.
+    // Keep the textured body, sample whole hairs, and leave the face
+    // and its animated mouth untouched when Iskra turns for a pass.
+    const coats=[];
+    if(eco)for(const part of actors[0].root.children[0].userData.torso.children){
+      const src=part.geometry;
+      if(part.renderOrder!==4||!src||src.index||src.morphAttributes.position)continue;
+      const coat=new T.BufferGeometry();
+      for(const [key,attr] of Object.entries(src.attributes)){
+        const n=attr.itemSize,copy=new T.Float32BufferAttribute(3*Math.ceil(attr.count/9)*n,n);
+        for(let i=0,j=0;i<copy.count;i+=3,j+=9){
+          for(let k=0;k<3;k++)copy.copyAt(i+k,attr,j+k);
+        }
+        coat.setAttribute(key,copy);
+      }
+      coats.push([part,src]);part.geometry=coat;
+    }
+    function dispose(){
+      for(const [part,src] of coats){part.geometry.dispose();part.geometry=src}
+    }
     const shades=[shadow(1.1,1.64),shadow(1.35,.92),shadow(.4,.4),shadow(1.28,.84)];
     const mark=add(new T.TorusGeometry(.78,.018,6,64),basic({color:0xffe690}));
     mark.rotation.x=-PI/2;
@@ -520,6 +560,8 @@ window.iskraSports.basketball = {
     #sports #bbMeter[data-play=return] #bbGive,#sports #bbMeter[data-play=shoot] #bbShoot{color:#ffdd75}
     #sports #bbMeter[data-play=return][data-hit] #bbGive,#sports #bbMeter[data-play=shoot][data-hit] #bbShoot{color:#122036;background:#ffdd75}
     #sports #bbMeter[data-play] #bbGive{order:-1}
+    #sports #bbMeter[data-play=kick] #bbShoot{order:-1;border-color:#89fff0}
+    #sports #bbMeter[data-play=kick][data-hit] #bbShoot{background:#ffdc54;color:#0d1728}
     @media(max-width:470px){
       #bbAttack{gap:7px}
       #sports :is(#bbFake,#bbGive,#bbShoot){padding:0 8px;font-size:14px}
@@ -577,7 +619,7 @@ window.iskraSports.basketball = {
     let pressure,feint,fakeTime,fooled,baskets,swat;
     // Give and go. Keep both teammates outside the arc for a three. On
     // midrange turns Iskra cuts diagonally inside the closeout instead.
-    let play,assists,lastFinisher;
+    let play,assists,lastFinisher,kickUsed,kickMade;
     // Nikita follows an unassisted shot. A loose ball must reach his hands
     // in front of the glass before he can redirect it. One call per match.
     const second=meter.querySelector('#bbSecond'),tipBtn=meter.querySelector('#bbTip');
@@ -688,16 +730,94 @@ window.iskraSports.basketball = {
     }
     function pass(){
       if(buzzer)return decide(true);
+      if(stage==='ready'&&canKick())return kickOut();
       if(stage==='read')choose(0);
       else give();
     }
-    for(const [btn,action] of [[passBtn,pass],[shootBtn,()=>buzzer?decide(false):choose(1)]]){
+    function shoot(){
+      if(buzzer)return decide(false);
+      if(stage!=='kick')return choose(1);
+      if(ui.hidden||play.error!=null)return;
+      play.error=(ratio-ideal)/width;
+      canvas.focus({preventScroll:true});
+      attack.hidden=true;meter.removeAttribute('data-hit');
+      caption('Никита · 3 очка',Math.abs(play.error)<=1?'В ритм!':play.error<0?'Рановато!':'Поздно!');
+      tone(420,.07);
+    }
+    for(const [btn,action] of [[passBtn,pass],[shootBtn,shoot]]){
       btn.onpointerdown=e=>{if(e.isPrimary&&e.button===0)action()};
       btn.onclick=e=>{if(!e.detail)action()};
     }
     function dribble(){
       const f=(clock%.8)/.8;
       return ballR+G*.8**2*f*(1-f)/2;
+    }
+    // Trade a free midrange shot for one catch-and-shoot three. Slow the
+    // whole pass together so input never teleports the ball to the receiver.
+    const catchTime=.96,feedTime=.54,skipAt=.19,catchWindow=reduce?3.2:touch?2.35:1.95;
+    function canKick(){
+      return !kickUsed&&feint==='open'&&value===2;
+    }
+    function kickOut(){
+      if(ui.hidden)return;
+      const range=marks[2][0],z=Math.sqrt(range*range-wing*wing);
+      const from=ball.position;
+      play={kick:true,shooter:1,range,axis:angle+Math.atan2(wing,z),z,
+        startX:from.x*cos(angle)-from.z*sin(angle),startY:from.y,startZ:from.z*cos(angle)+from.x*sin(angle)};
+      kickUsed=true;value=3;stage='kick';timer=0;
+      meter.dataset.play='kick';fake.hidden=passBtn.hidden=true;shootBtn.hidden=false;
+      shootBtn.textContent=touch?'Бросок':'Пробел · Бросок';
+      canvas.focus({preventScroll:true});
+      ideal=.77;width=reduce?.17:touch?.135:.115;
+      band();gauge(0);tone(540,.1,'triangle');
+    }
+    function catchPass(dt){
+      const bounceAt=catchTime-feedTime+skipAt;
+      if(timer>=bounceAt&&timer-dt<bounceAt)tone(128,.13,'triangle');
+      if(play.error==null)gauge(clamp(timer/catchTime));
+      if(timer<catchTime)return;
+      tone(185,.09,'triangle');
+      if(play.error==null){
+        stage='result';timer=0;attack.hidden=true;
+        canvas.focus({preventScroll:true});
+        caption('Потеря','Никита не успел бросить');
+        return;
+      }
+      prime(play.error);
+    }
+    function drawKick(lift,shot,flying,after){
+      const passing=stage==='kick',t=passing?timer:catchTime;
+      const send=smooth(t/(catchTime-feedTime)),u=clamp(1-(catchTime-t)/feedTime);
+      const run=smooth(t/(catchTime-.08)),win=scored?smooth(netTime/.2):0;
+      const x=wing,z=mix(dist-.72,play.z,run);
+      const catchYaw=Math.atan2(-x,dist-.42-play.z),rimYaw=PI+Math.atan2(x,play.z);
+      const pivot=mix(mix(Math.atan2(-wing,.72),catchYaw,run),rimYaw,passing?0:stage==='jump'?lift:1);
+      const passYaw=Math.atan2(x,play.z-dist)+tau;
+      playPose(0,0,0,dist,mix(PI,passYaw,send*(1-u)),scored?'win':'throw',scored?win:send*(1-u));
+      playPose(2,x,.23*lift,z,pivot,scored?'win':passing?'hold':stage==='jump'?'launch':'throw',
+        scored?win:passing?.62+.38*run:shot,.9*sin(PI*run));
+      // Pavel lands from the fake and turns to chase the pass.
+      const bite=clamp((fakeTime-.11)/.66),step=smooth((fakeTime-.11)/.73);
+      const pursue=smooth((t-.28)/.68);
+      const px=mix(mix(1.38,.54,pressure),camera.aspect<.84?-.95:-1.5,step);
+      const pz=dist-mix(mix(1.92,1.31,pressure),1.03,step);
+      playPose(1,mix(px,-.56,pursue),.5*G*.66*.66*bite*(1-bite),mix(pz,dist+.18,pursue),
+        mix(-Math.atan2(px,dist-pz),-.82,pursue),'block',max(.55,sin(PI*bite)),.8*sin(PI*pursue));
+      mark.visible=passing;
+      if(passing){
+        placeAt(mark,x,.009,z);mark.material.color.setHex(0x7bffec);
+        // Bounce the pass below Pavel's arms. Two parabolas meet at
+        // floor contact, keeping horizontal velocity through the bounce.
+        const elapsed=feedTime*u,up=elapsed>=skipAt;
+        const span=up?feedTime-skipAt:skipAt,v=up?(elapsed-skipAt)/span:elapsed/span;
+        const y=up?mix(ballR,1.29,v):mix(mix(play.startY,1.12,send),ballR,v);
+        placeAt(ball,mix(mix(play.startX,.48*sin(passYaw),send),x+.43*sin(catchYaw),u),
+          y+.5*G*span**2*v*(1-v),
+          mix(mix(play.startZ,dist+.48*cos(passYaw),send),z+.43*cos(catchYaw),u));
+      }else if(!flying&&!after){
+        const reach=mix(.43,.27,lift);
+        placeAt(ball,x+reach*sin(pivot),mix(1.29,2.29,lift),z+reach*cos(pivot));
+      }
     }
     function setup(){
       if(stage==='give'){
@@ -805,7 +925,8 @@ window.iskraSports.basketball = {
       fakeTime=0;
       if(feint==='open')fooled++;
       fake.removeAttribute('data-hot');
-      passBtn.hidden=true;fake.disabled=true;canvas.focus({preventScroll:true});
+      passBtn.hidden=!canKick();fake.disabled=true;canvas.focus({preventScroll:true});
+      if(canKick())passBtn.textContent=touch?'За дугу':'R · За дугу';
       band();gauge(0);
       tone(feint==='open'?912:172,.17,'triangle',.07);
     }
@@ -918,6 +1039,10 @@ window.iskraSports.basketball = {
       const sweet=abs(ratio-ideal)<=width;
       if(sweet&&!meter.hasAttribute('data-hit'))tone(720,.09,'sine',.032);
       meter.toggleAttribute('data-hit',sweet);
+      if(stage==='kick'){
+        caption('Скидка за дугу · 3 очка',sweet?'Бросай с ходу!':ratio>ideal?'Павел догоняет!':'Нажми «Бросок» на жёлтом');
+        return;
+      }
       if(stage==='read'){
         caption(play.mark?'Павел у Никиты':'Павел за Искрой',
           sweet?(play.mark?'Верни Искре!':'Бросок Никиты!'):
@@ -929,6 +1054,10 @@ window.iskraSports.basketball = {
         const label=open?(Math.ceil(10*(windowTime-fakeTime))/10).toFixed(1).replace('.',',')+' с':read?'Под опекой':'Время вышло';
         if(fake.textContent!==label)fake.textContent=label;
       }else if(!player&&slot&&stage==='ready'){closeout();return}
+      if(stage==='ready'&&canKick()){
+        caption('Финт · 2 или 3 очка','Зажми для броска или дай пас на три');
+        return;
+      }
       caption(open?'Свободный бросок · '+value+' очка':read?'Павел разгадал финт':feint==='late'?'Павел вернулся':pts[value],
         sweet?'Отпускай!':stage==='hold'?'Отпусти в жёлтой зоне':
         open?'Зажми сейчас для броска':read?'Зажми и брось точно в жёлтую зону':
@@ -953,7 +1082,7 @@ window.iskraSports.basketball = {
       defend();
     }
     function reset(){
-      recovered=false;called=false;putbacks=0;
+      recovered=false;called=false;kickUsed=kickMade=false;putbacks=0;
       if(buzzer)return resetBuzzer();
       assists=0;lastFinisher=1;fooled=baskets=0;turn=0;slot=0;attempts=2;blocks=0;points=[0,0];made=swishes=clock=spin=0;
       // Pavel's accuracy varies between matches. A close contest stays attainable
@@ -965,12 +1094,14 @@ window.iskraSports.basketball = {
     }
     function begin(key){
       if(buzzer)return decide(false);
+      if(stage==='kick')return shoot();
       if(stage==='read'){choose(1);return}
       if(player||stage!=='ready'||holder!==null)return;
       canvas.focus({preventScroll:true});
       holder=key;stage='hold';charge=0;
+      passBtn.hidden=true;
       if(!feint&&slot){
-        passBtn.hidden=true;fake.disabled=true;fake.removeAttribute('data-hot');
+        fake.disabled=true;fake.removeAttribute('data-hot');
         fake.textContent=pressure>=.5?'Под опекой':'Бросок';
       }
     }
@@ -1026,7 +1157,8 @@ window.iskraSports.basketball = {
     function cancel(){
       if(stage==='hold'){
         stage='ready';holder=null;charge=0;
-        if(!feint){passBtn.hidden=!slot;fake.disabled=false;fake.textContent=(touch?'':'F · ')+'Финт'}
+        passBtn.hidden=!slot||!!feint&&!canKick();
+        if(!feint){fake.disabled=false;fake.textContent=(touch?'':'F · ')+'Финт'}
         gauge(0);
       }
     }
@@ -1076,7 +1208,8 @@ window.iskraSports.basketball = {
       }else if(play){
         updateScore();
         assists++;lastFinisher=play.shooter;
-        caption((play.shooter?'Никита':'Искра')+' · +'+value,play.shooter?'С паса Искры!':'Стенка с Никитой!');
+        if(play.kick)kickMade=true;
+        caption((play.shooter?'Никита':'Искра')+' · +'+value,play.kick?'Скидка за дугу!':play.shooter?'С паса Искры!':'Стенка с Никитой!');
       }else{
         updateScore();
         caption(names[player]+' · +'+value,hitBoard?'От щита!':hitRim?'От дужки!':value===3?'Чистая трёшка!':'Чистое попадание!');
@@ -1161,10 +1294,11 @@ window.iskraSports.basketball = {
       stage='done';
       const [a,b]=points;
       finish({won:a>b,title:a>b?'Победа Искры!':a===b?'Ничья':'Павел победил',
-        detail:'Искра '+a+' · Павел '+b+'. Попадания '+(made+putbacks)+' из 5, чистых — '+swishes+'. Блоков — '+blocks+'. После финта — '+baskets+'. С передачи — '+assists+'.'+(putbacks?' Добивание Никиты · +2.':'')+(recovered?' Подбор Никиты · +1 блок.':''),
+        detail:'Искра '+a+' · Павел '+b+'. Попадания '+(made+putbacks)+' из 5, чистых — '+swishes+'. Блоков — '+blocks+'. После финта — '+baskets+'. С передачи — '+assists+'.'+(kickMade?' Скидка за дугу · +3.':'')+(putbacks?' Добивание Никиты · +2.':'')+(recovered?' Подбор Никиты · +1 блок.':''),
         value:a,unit:'очк.'});
     }
     function update(dt){
+      if(stage==='kick')dt*=catchTime/catchWindow;
       if(outlet){
         outlet.elapsed+=dt;
         if(!outletUI.hidden){
@@ -1180,11 +1314,12 @@ window.iskraSports.basketball = {
       if(netTime>=0)netTime+=dt;
       if(leap>=0&&stage!=='flight'&&stage!=='result')leap+=dt;
       if(stage==='give'||stage==='read'||stage==='return'){setup();return}
+      if(stage==='kick'){spin-=dt*5.3;fakeTime+=dt;catchPass(dt);return}
       if(!buzzer&&!player&&slot){
         if(feint){
           fakeTime+=dt;
           if(feint==='open'&&fakeTime>=windowTime&&(stage==='ready'||stage==='hold')){
-            feint='late';band();tone(212,.1,'triangle');
+            feint='late';passBtn.hidden=true;band();tone(212,.1,'triangle');
           }
           if(stage==='ready')gauge(0);
         }else if(stage==='ready')closeout();
@@ -1254,6 +1389,7 @@ window.iskraSports.basketball = {
       mark.visible=true;
       actors[2].root.visible=shades[3].visible=!!slot&&!player||!!outlet;
       if(buzzer)drawBuzzer(lift,shot,flying,after);
+      else if(play?.kick)drawKick(lift,shot,flying,after);
       else if(play)drawPlay(lift,shot,flying,after);
       else{
         if(follow){
@@ -1337,7 +1473,8 @@ window.iskraSports.basketball = {
       const sideView=pair&&camera.aspect>=1;
       const rear=max(pair?4.82:camera.aspect<.85?4.22:4.15,(pair?5.22:2.52)/camera.aspect),side=player?-.59:pair?.06:.59;
       const camSide=mix(after&&!player&&!reduce?mix(side,-.59,setBack):side,follow?1.76:.64,dolly);
-      const camZ=mix(dist+rear,max(follow?4.86:3.55,2.23/camera.aspect),dolly);
+      const retreat=play?.kick&&!reduce?(stage==='kick'?smooth(timer/catchTime):1):0;
+      const camZ=mix(dist+rear+retreat*1.16,max(follow?4.86:3.55,2.23/camera.aspect),dolly);
       camera.position.set(cos(angle)*camSide+sin(angle)*camZ,
         mix(sideView?1.28:pair?1.82:1.28,2.61,dolly)+1.2*up,cos(angle)*camZ-sin(angle)*camSide);
       const angleY=mix(sideView?.76:1.16,3.04,dolly)+1.88*up;
@@ -1360,12 +1497,16 @@ window.iskraSports.basketball = {
     let buzzer=false,tries=0,streakWins=0,stayBack,lob,decision,reason;
     const limit=5,gather=.2,lobTime=1.03,meeting=gather+lobTime;
     function help(){
+      if(stage==='kick')return 'Искра выманила Павла. Никита выходит за дугу на трёхочковый. Мяч уже в пути!';
+      if(stage==='ready'&&canKick())return 'Павел в прыжке! Брось на два очка или отдай Никите на три. На скидку есть одна попытка за матч.';
       if(!outletUI.hidden)return 'Никита открылся '+(outlet.side<0?'слева':'справа')+'. Сбей мяч ему в руки. Удачный подбор вернёт одну попытку блока за матч.';
       if(stage==='second')return 'Никита под кольцом. В жёлтой зоне нажми '+(touch?'«Добить»':'E')+', чтобы добить мяч в прыжке. Одна попытка за матч. За попадание команда получит два очка.';
       if(!buzzer)return;
       return 'Вы с Никитой уступаете Павлу 9:10. До сирены пять секунд. Следи за Павлом и выбери свободного игрока. Сколько атак подряд вы выиграете?';
     }
     function controls(){
+      if(stage==='kick')return play.error==null?'На жёлтом нажми '+(touch?'«Бросок»':'пробел')+' один раз. Никита бросит сразу после приёма.':'Команда принята. Никита бросит сразу после приёма.';
+      if(stage==='ready'&&canKick())return touch?'Зажми площадку для броска или нажми «За дугу».':'Зажми пробел для броска или нажми R для скидки.';
       if(!outletUI.hidden)return touch?'Коснись стрелки со стороны Никиты.':'Нажми ← или → в сторону Никиты.';
       if(!buzzer)return;
       return 'В жёлтой зоне нажми один раз. Павел вышел к Искре — '+(touch?'«Навес»':'R (навес Никите)')+
@@ -1517,6 +1658,6 @@ window.iskraSports.basketball = {
       camera.fov=reduce?60:camera.aspect<.85?54:51;
       camera.updateProjectionMatrix();
     }
-    return {resize,reset,update,draw,cancel,key,help,controls,challenge:()=>buzzer?challenge:null};
+    return {resize,reset,update,draw,cancel,key,help,controls,dispose,challenge:()=>buzzer?challenge:null};
   }
 };

@@ -1,29 +1,46 @@
 // Three rounds on the Drinkit counter. Only finished guesses go into the
 // scorecard. A reload during the shuffle starts the same round afresh.
+(()=>{
+'use strict';
+const key='iskra.drinkit.cups.1';
+// Keep a failed write across visits to the counter, until the tab reloads.
+let pending=null;
 window.iskraCups=function(root,tone){
-  'use strict';
-  const key='iskra.drinkit.cups.1',events=new AbortController();
+  const events=new AbortController();
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
   const names=['Маша','Павел','Лена','Никита'];
   const drinks=['Какао Маши','Кофе Павла','Чай Лены','Латте Никиты'];
   const pick=n=>Math.floor(Math.random()*n);
   const points=s=>s.split('1').length-1;
-  let saved='',best=0;
+  let saved=pending?.answers||'',best=pending?.best||0,source=pending?.source;
   function sync(){
-    try{
-      const card=JSON.parse(localStorage.getItem(key));
-      if(!card||typeof card.answers!=='string'||!/^[01]{0,3}$/.test(card.answers)||
-        !Number.isInteger(card.best)||card.best<0||card.best>3)return false;
-      best=Math.max(best,card.best);
-      if(saved===card.answers)return false;
-      saved=card.answers;return true;
-    }catch{return false}
+    let raw;
+    try{raw=localStorage.getItem(key)}catch{return false}
+    const before=saved;
+    // A quota failure leaves our *own* previous score on disk. Only an
+    // actual change there can supersede the answers held in this tab.
+    if(raw!==source){
+      source=raw;
+      let card;
+      try{card=JSON.parse(raw)}catch{}
+      if(card&&typeof card.answers==='string'&&/^[01]{0,3}$/.test(card.answers)&&
+        Number.isInteger(card.best)&&card.best>=0&&card.best<=3){
+        saved=card.answers;best=Math.max(best,card.best);
+        if(best===card.best)pending=null;
+      }
+    }
+    if(pending)save(saved);
+    return saved!==before;
   }
   function save(answers){
     saved=answers;
     if(saved.length===3)best=Math.max(best,points(saved));
-    try{localStorage.setItem(key,JSON.stringify({answers,best}))}catch{}
+    const raw=JSON.stringify({answers,best});
+    try{
+      localStorage.setItem(key,raw);
+      source=raw;pending=null;
+    }catch{pending={answers,best,source}}
   }
 
   const game=document.createElement('section');
@@ -149,7 +166,7 @@ window.iskraCups=function(root,tone){
     hint.hidden=!!button;
     action.textContent=button||'';
     hint.textContent=touch?'Коснись стакана':'Выбери цифрой от 1 до '+cups.length;
-    record.textContent='Угадано '+points(saved)+' из 3  ·  Рекорд '+best+' из 3';
+    record.textContent='Угадано '+points(saved)+' из 3  ·  Рекорд '+best+' из 3'+(pending?'  ·  До перезагрузки':'');
     if(button)action.focus({preventScroll:true});
   }
   function move(cup,position,depth=0){
@@ -317,3 +334,4 @@ window.iskraCups=function(root,tone){
   prepare();
   return ()=>{cancelAnimationFrame(raf);events.abort();game.remove()};
 };
+})();

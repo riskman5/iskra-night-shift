@@ -774,7 +774,8 @@ window.iskraPromenade=async function(opts){
   }
   nav.onclick=()=>menu.hidden?choices():setMode('walk');exit.onclick=dismiss;
   action.onclick=()=>mode==='liftReady'?enterLift():use(near||target);pin.onclick=()=>use(near||target);
-  // A second thumb gets no native click while steering or looking around.
+  // A second thumb gets no native click while steering or looking around,
+  // even in the portrait controls after the joystick has disappeared.
   // Only commit on release, and never activate a new prompt walked into.
   listen(panel,'touchstart',e=>{
     walkTap=null;
@@ -786,7 +787,7 @@ window.iskraPromenade=async function(opts){
       // Choosing a route resets the movement axes. The original thumb
       // may still be on the joystick or canvas after reaching the lift.
       if(stickId==null&&!drag&&![...e.touches].some(t=>t.target===canvas||stick.contains(t.target)))return;
-    }else if(mode!=='menu'&&mode!=='talk')return;
+    }else if(mode!=='menu'&&mode!=='talk'&&mode!=='finch')return;
     if(drag)drag.multitouch=true;
     walkTap={button,id:e.changedTouches[0].identifier,mode,near,target};
   });
