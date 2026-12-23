@@ -810,9 +810,9 @@ window.iskraPromenade=async function(opts){
     }
     if(mode!=='walk')return;
     if(e.code==='Tab')return;
-    if(e.code==='Enter'&&e.target.tagName==='BUTTON')return;
-    if(e.code==='Space'&&e.target.tagName==='BUTTON')return;
-    if(e.code==='KeyE'||e.code==='Enter'||e.code==='Space'){
+    const activate=['Enter','NumpadEnter','Space'].includes(e.code);
+    if(activate&&e.target.tagName==='BUTTON')return;
+    if(e.code==='KeyE'||activate){
       e.preventDefault();if(!e.repeat)use(near||target);return;
     }
     if(e.code==='KeyL'||e.code==='KeyJ'){if(!e.repeat)choices();return}

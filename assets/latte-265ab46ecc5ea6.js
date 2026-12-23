@@ -7,12 +7,19 @@ window.iskraLatte=function(root,tone){
     {name:'Ёлочка',marks:[.7,.4,.57,.27],width:.08,ms:1850}
   ];
   const key='iskra.latte.v1',best=[0,0,0];
-  try{
-    const saved=JSON.parse(localStorage.getItem(key));
-    if(Array.isArray(saved))best.forEach((_,i)=>{
-      if((!i||best[i-1])&&Number.isInteger(saved[i])&&saved[i]>=0&&saved[i]<=100)best[i]=saved[i];
-    });
-  }catch{}
+  // Other tabs can finish a recipe during a pour. A saved sequence
+  // unlocks recipes only up to the first missing or invalid result.
+  function syncBest(){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(!Array.isArray(saved))return;
+      for(let i=0;i<best.length;i++){
+        const score=saved[i];
+        if(!Number.isInteger(score)||score<=0||score>100)break;
+        best[i]=Math.max(best[i],score);
+      }
+    }catch{}
+  }
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
   const listen=new AbortController(),signal=listen.signal;
@@ -251,6 +258,8 @@ window.iskraLatte=function(root,tone){
     draw();
   }
   function begin(i){
+    syncBest();
+    if(i===undefined)i=Math.max(0,best.indexOf(0));
     if(values?.some(Boolean)){
       g.clearRect(-300,-300,600,600);
       bake();
@@ -267,6 +276,7 @@ window.iskraLatte=function(root,tone){
     const error=values.reduce((sum,v,i)=>sum+Math.abs(v-recipe.marks[i]),0)/values.length;
     const score=Math.round(100*clamp(1-error*2.4));
     const won=count===values.length;
+    syncBest();
     const higher=won&&score>best[level];
     let stored=true;
     if(higher){
@@ -342,6 +352,7 @@ window.iskraLatte=function(root,tone){
   pour.oncontextmenu=e=>e.preventDefault();
   function switchRecipe(direction){
     if(holder!==null||values.length)return;
+    syncBest();
     const locked=best.indexOf(0);
     const count=locked<0?recipes.length:locked+1;
     begin((level+direction+count)%count);
@@ -375,7 +386,7 @@ window.iskraLatte=function(root,tone){
   }
   root.append(game);
   try{
-    fit();begin(Math.max(0,best.indexOf(0)));watch.observe(canvas);
+    fit();begin();watch.observe(canvas);
     root.querySelector('.sceneCaption').remove();
     root.querySelector('.n25Place').remove();
   }catch(err){dispose();throw err}

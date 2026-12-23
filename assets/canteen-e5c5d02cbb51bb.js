@@ -17,29 +17,46 @@ window.iskraCanteen = function (a) {
 
   function surface(width, height, paint) {
     const canvas = document.createElement('canvas');
-    canvas.width = width; canvas.height = height;
-    paint(canvas.getContext('2d'));
+    const scale=a.eco&&width>=512?.75:1;
+    canvas.width = width*scale; canvas.height = height*scale;
+    const context=canvas.getContext('2d');
+    context.scale(scale,scale);
+    paint(context);
     const map = new T.CanvasTexture(canvas);
     if (T.SRGBColorSpace) map.colorSpace = T.SRGBColorSpace;
     const material = new T.MeshStandardMaterial({map, roughness:.77});
     return material;
   }
   const floor = surface(1024,1024,g => {
-    g.fillStyle = '#b7ad9c'; g.fillRect(0,0,1024,1024);
+    g.fillStyle = '#a59c8a'; g.fillRect(0,0,1024,1024);
+    // Lay the aggregate in one pass, keeping the joints and brass at full contrast.
+    const flecks=document.createElement('canvas');
+    flecks.width=flecks.height=256;
+    const mix=flecks.getContext('2d');
+    for(const tone of ['#68483038','#fffcedb0','#88745858','#fef8e786','#42666350']){
+      mix.fillStyle=tone;
+      mix.beginPath();
+      for(let i=0;i<380;i++){
+        const x=noise()*256,y=noise()*256,r=.65+noise()**3*2.05;
+        mix.moveTo(x-r,y);mix.lineTo(x+r*.38,y-r*.66);
+        mix.lineTo(x+r,y+r*.46);mix.lineTo(x-r*.58,y+r*.7);mix.closePath();
+      }
+      mix.fill();
+    }
     const colors = ['#d4cbbb','#d7cdbf','#d3c8b7','#d6ccbc','#d9d0c2'];
     for (let r=0;r<16;r++) for (let c=-1;c<16;c++) {
       const x = c*64 + (r%2)*32, y = r*64;
       g.fillStyle = colors[Math.floor(noise()*colors.length)]; g.fillRect(x+1,y+1,63,63);
-      for (let k=0;k<105;k++) {
-        g.fillStyle=k%2?'rgba(75,58,40,.11)':'rgba(255,251,238,.36)';
-        g.fillRect(x+noise()*62,y+noise()*62,1+noise()*1.8,.7+noise()*1.4);
-      }
+      g.fillStyle='#fff8ed7a';g.fillRect(x+1,y+1,63,1);
     }
+    g.fillStyle=g.createPattern(flecks,'repeat');g.fillRect(0,0,1024,1024);
     // Brass and malachite inlay follows the tray rail. Leave the outer aisle
     // in the lighter stone, so the seated diners and the stools read clearly.
     g.translate(512,512);
     // Continue the brass guide across the doorway to the tray stack.
-    for(const [width,ink] of [[15,'#ae8a54'],[11,'#275051']]){
+    const gold=g.createLinearGradient(-300,210,300,320);
+    ['#95662f','#f4d395','#b08243','#ffe9a4','#996728'].forEach((c,i)=>gold.addColorStop(i/4,c));
+    for(const [width,ink] of [[16,gold],[11,'#275051']]){
       g.strokeStyle=ink;g.lineWidth=width;
       g.beginPath();g.moveTo(-156,513);g.lineTo(-156,270);g.stroke();
     }
@@ -47,14 +64,14 @@ window.iskraCanteen = function (a) {
     for(let y=301;y<512;y+=25){
       g.beginPath();g.moveTo(-156,y-5);g.lineTo(-153,y);g.lineTo(-156,y+5);g.lineTo(-159,y);g.fill();
     }
-    for(const [d,w,c] of [[269,17,'#ae8a54'],[269,14,'#38635a'],[285,2,'#9e7c49']]){
+    for(const [d,w,c] of [[269,19,gold],[269,14,'#1f5049'],[274,1,'#56887b'],[285,2,'#916b3e'],[287,1,'#fff4d7']]){
       g.beginPath();g.roundRect(-d,-d,2*d,2*d,d-208);
       g.lineWidth=w;g.strokeStyle=c;g.stroke();
     }
     for(let j=0;j<4;j++){
       for(let i=-10;i<=10;i++){
         const x=i*20,y=269;
-        g.fillStyle=i%3?'#c3b483':'#ffdf91';
+        g.fillStyle=i%3?'#d2b778':'#ffdf91';
         g.beginPath();g.moveTo(x-5,y);g.lineTo(x,y-3);g.lineTo(x+5,y);g.lineTo(x,y+3);g.fill();
       }
       g.save();g.translate(251,251);
@@ -203,6 +220,7 @@ window.iskraCanteen = function (a) {
     // A cross-section swept around the vertical axis. The first and last
     // rings may approach zero but retain a small radius for stable normals.
     function spin(x,y,z,c,profile,n=24,stretch=1) {
+      if(a.eco&&n>=8)n=Math.round(n*.75);
       profile.forEach(([h,r,v=1,color=c],j)=>{
         for(let i=0;i<n;i++){
           const t=i*2*pi/n,shine=color===chrome?1+.15*Math.sin(t*7)+.11*Math.sin(t*13+.2):1;
@@ -215,7 +233,7 @@ window.iskraCanteen = function (a) {
       spin(x,y,z,c,[[-h,.0001,.41],[-h*.65,w*.78,.59],[0,w,.91],[h*.67,w*.76,1.08],[h,.0001]],n,d/w);
     }
     // Offset square corners follow the same contour at every rim height.
-    function rounded(x,y,z,w,d,r,c,profile,k=4){
+    function rounded(x,y,z,w,d,r,c,profile,k=a.eco?3:4){
       profile.forEach(([h,inset,v=1,color=c],j)=>{
         for(let m=0;m<4;m++)for(let i=0;i<=k;i++){
           const theta=(m+i/k)*pi/2,rad=Math.max(.002,r-inset);
@@ -316,11 +334,13 @@ window.iskraCanteen = function (a) {
     const tint=g.createLinearGradient(0,0,0,256);
     tint.addColorStop(0,'#c7bfad');tint.addColorStop(.12,'#dad6c8');tint.addColorStop(.85,'#dcd5c7');tint.addColorStop(1,'#bdb4a8');
     g.fillStyle=tint;g.fillRect(0,0,1024,256);
-    for(let i=0;i<9750;i++){
-      const x=noise()*1024,y=noise()*256;
-      g.fillStyle=['#a7927c85','#6c727955','#fffcf28c','#7e63534c'][i%4];
-      const size=.28+noise()**2*1.6;
-      g.beginPath();g.ellipse(x,y,size*.7,size,noise()*pi,0,2*pi);g.fill();
+    for(const tone of ['#a7927c85','#6c727955','#fffcf28c','#7e63534c']){
+      g.fillStyle=tone;g.beginPath();
+      for(let i=0;i<1100;i++){
+        const x=noise()*1024,y=noise()*256,r=.38+noise()**2*1.95;
+        g.moveTo(x-r,y);g.lineTo(x,y-r);g.lineTo(x+r,y+.3*r);g.lineTo(x,y+r);g.closePath();
+      }
+      g.fill();
     }
   });
   marble.roughness=.38;marble.map.anisotropy=4;
@@ -515,8 +535,11 @@ window.iskraCanteen = function (a) {
       cyl(x+d*nz,.966,z-d*nx,.033,.046,.026,brass,14);
     }
     a.rounded(x-nx*.027,h,z-nz*.027,1.109,.319,.047,brass,.019,rotation);
-    const card=document.createElement('canvas');card.width=720;card.height=200;
-    const g=card.getContext('2d'),bg=g.createLinearGradient(0,0,20,206);
+    const card=document.createElement('canvas'),scale=a.eco?.6:1;
+    card.width=720*scale;card.height=200*scale;
+    const g=card.getContext('2d');
+    g.scale(scale,scale);
+    const bg=g.createLinearGradient(0,0,20,206);
     bg.addColorStop(0,'#27514a');bg.addColorStop(1,'#102e2a');
     g.fillStyle=bg;g.fillRect(0,0,720,200);
     g.strokeStyle='#e7c68a';g.lineWidth=2;g.beginPath();g.roundRect(11,11,698,178,9);g.stroke();
@@ -570,8 +593,9 @@ window.iskraCanteen = function (a) {
 
   // The menu is printed on the birch counter stand facing people arriving for lunch.
   const menu=document.createElement('canvas');
-  menu.width=760;menu.height=580;
+  menu.width=a.eco?380:760;menu.height=a.eco?290:580;
   const g=menu.getContext('2d');
+  if(a.eco)g.scale(.5,.5);
   g.fillStyle='#ffefd5';g.fillRect(0,0,760,580);
   g.fillStyle='#254942';g.fillRect(24,22,712,536);
   g.fillStyle='#ffc95f';g.font='600 28px sans-serif';g.fillText('31 ДЕКАБРЯ',62,77);
@@ -655,17 +679,19 @@ window.iskraCanteen = function (a) {
   centerpiece(fruit,1.626,.954,-7.472,1.58);
   fruit.finish();
 
-  function china(m,x,y,z,r,deep=false) {
+  function china(m,x,y,z,r,deep=false,covered=false) {
     const h=(deep?.72:.158)*r;
-    m.spin(x,y,z,porcelain,[[0,.57*r,.47],[.08*h,.59*r,.62],[.16*h,.67*r,.92],
+    const profile=[[0,.57*r,.47],[.08*h,.59*r,.62],[.16*h,.67*r,.92],
       [.6*h,.86*r,.94],[.88*h,.97*r,.98],[.91*h,.998*r,1.12],[h,r,1.2],[1.02*h,r*.978,1.08],
       [h,.96*r,.91,ink],[.99*h,.939*r,.89,ink],[.94*h,.914*r,.99],
-      [.56*h,.774*r,.84],[.28*h,.621*r,.95],[.28*h,.002,1.02]],28);
+      [.56*h,.774*r,.84],[.28*h,.621*r,.95],[.28*h,.002,1.02]];
+    // In the stack only the rim and outer wall are exposed.
+    m.spin(x,y,z,porcelain,covered?profile.slice(0,11):profile,28);
     return y+h;
   }
   function plates(m,x,z,count,r,deep=false) {
     shade(x,z,r*1.52,r*1.48,.953,.53);
-    for(let i=0;i<count;i++)china(m,x+i*.0007,.957+i*(deep?.047:.024),z+i*.001,r,deep);
+    for(let i=0;i<count;i++)china(m,x+i*.0007,.957+i*(deep?.047:.024),z+i*.001,r,deep,i<count-1);
   }
   function tomato(m,x,y,z,r){
     m.oval(x,y,z,r,r*.79,r,cherry,9);

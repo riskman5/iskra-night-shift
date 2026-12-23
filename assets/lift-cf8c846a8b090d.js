@@ -301,7 +301,7 @@ function journey(root,view,from,to,skin,cancel,sound){
   }
   function key(code){
     if(code==='KeyP'||(paused&&code==='Escape'))hold(!paused);
-    else if(['Escape','Enter','Space','KeyE'].includes(code))finish();
+    else if(['Escape','Enter','NumpadEnter','Space','KeyE'].includes(code))finish();
   }
   function dispose(){
     document.removeEventListener('visibilitychange',resetClock);

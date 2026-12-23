@@ -561,7 +561,14 @@
           <path d="M7 5V2m-1 8h12v3H6zm0 6h3m2 0h2m2 0h3"/></svg>Пейджер<small>3</small>
       </button>`);
     const pager=dlg.querySelector('.srePagerOpen');
-    let saved = briefing ? [] : readPager();
+    let saved = [];
+    // Another tab may have solved more queues since the duty or this
+    // attempt began. Replays start empty but keep the furthest checkpoint.
+    function pagerProgress(){
+      const latest=readPager();
+      if(latest.length>saved.length)saved=latest;
+      return saved;
+    }
     function showPager(values){
       const call = calls[values.length];
       const counter = dlg.querySelector('.sreProgress');
@@ -635,7 +642,7 @@
           return;
         }
         values=values.concat(slider.valueAsNumber);
-        if(values.length>=saved.length){
+        if(values.length>=pagerProgress().length){
           saved=values;
           try{localStorage.setItem(pagerKey,JSON.stringify(values))}catch{}
         }
@@ -667,7 +674,7 @@
       tune=null;
       pager.disabled=false;
       returnToDuty=()=>{show(hint,halftime);pager.focus({preventScroll:true})};
-      pager.onclick=()=>showPager(saved);
+      pager.onclick=()=>showPager(pagerProgress());
       const final = step===6;
       const review = final || halftime;
       const event = review ? reviews[final?1:0] : prompts[step];

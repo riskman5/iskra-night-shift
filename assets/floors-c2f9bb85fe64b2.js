@@ -564,7 +564,8 @@ function open(opts={}){
     const chair=view?.horns&&!(floor===3&&tray)&&to('Рога в дело','horns');
     if(floor===3)say('Москва   /   3 этаж','Куда пойдём?',[
       to('Дринкит','drinkit'),['Столовая',toCanteen],
-      fork&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),chair,back
+      fork&&!paid&&['Выбрать блюдо',foodMenu],opts.onTennis&&to('Настольный теннис','tennis'),chair,
+      ['Игра · Обед на троих',lunchGame],back
     ]);
     else if(floor===5)say('T-Pay   /   5 этаж','Куда пойдём?',[
       to('Рита · Интернет-магазин','rita'),to('Антон · Кофейня','anton'),
@@ -831,6 +832,23 @@ function open(opts={}){
       act.focus({preventScroll:true});
     },sound);
   }
+  function lunchGame(){
+    if(!window.iskraTrays){
+      say('Столовая','Готовим подносы…',[back]);
+      const waiting=choices[0];
+      load(files.trays).then(()=>{
+        if(!closed&&choices[0]===waiting){resume();lunchGame()}
+      },()=>{
+        if(!closed&&choices[0]===waiting)say('Столовая','Не удалось открыть игру.',[['Повторить',lunchGame],back]);
+      });
+      return;
+    }
+    stop();nested=true;
+    window.iskraTrays(drawDish,sound,()=>{
+      nested=false;last=performance.now();resume();
+      (el('Game').hidden?el('Nav'):el('Game')).focus({preventScroll:true});
+    });
+  }
   function placeTray(){
     if(floor===3)view?.serve({mask:cart,tray,fork,total:amount(cart),paid:!!paid,placed:here==='table'&&!!paid});
   }
@@ -1036,8 +1054,8 @@ function open(opts={}){
     el('Place').textContent=location;
     el('Number').textContent=floor+' этаж';
     const game=el('Game');
-    game.hidden=!!route||!(k==='lift4'||k==='lift5');
-    if(!game.hidden)game.textContent=floor===4?'Игра · Ровный счёт':'Игра · Пульс касс';
+    game.hidden=!!route||!(k==='lift4'||k==='lift5'||(k==='tray'&&!tray));
+    if(!game.hidden)game.textContent=floor===3?'Игра · Обед на троих':floor===4?'Игра · Ровный счёт':'Игра · Пульс касс';
     if(liftPhase)return;
     if(route){
       cue.textContent=stations[goal][0];act.hidden=true;go.hidden=false;go.textContent='Остановиться';return;
@@ -1302,6 +1320,7 @@ function open(opts={}){
     if(code==='KeyJ')navigation();
     else if(code==='KeyE'||code==='Enter'||digit===1)(act.hidden?go:act).click();
     else if(digit===2&&!go.hidden)go.click();
+    else if(digit===3&&!el('Game').hidden)el('Game').click();
     else if(input.has(code)&&view){keys.add(code);interruptWalk()}
   }
   function up(e){keys.delete(e.code)}
@@ -1463,7 +1482,10 @@ function open(opts={}){
   el('Cancel').onclick=cancelDestination;
   el('Exit').onclick=close;el('Nav').onclick=()=>{if(ready&&!liftPhase)navigation()};
   el('Lift').onclick=()=>{if(ready&&!nested)lift()};
-  el('Game').onclick=()=>{if(ready)walk(floor===4?'splitGame':'pulseGame')};
+  el('Game').onclick=()=>{
+    if(!ready||nested||liftPhase)return;
+    if(floor===3)lunchGame();else walk(floor===4?'splitGame':'pulseGame');
+  };
   go.onclick=()=>{if(view?.horns?.phase)leaveHorns();else if(route){stop();update(true)}else if(incident)followIncident();else walk(goal)};
   act.onclick=run;
   // Browsers omit click for a second thumb on the controls and sometimes
