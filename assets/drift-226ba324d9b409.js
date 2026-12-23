@@ -173,7 +173,7 @@
   // Personal bests are independent of the story and the two-lap score table.
   // Sample the existing film at ~15 Hz, in ms, mm and milliradians.
   const lapKey=track=>'iskra.drift.ghost.v1.'+track.level;
-  const sessionLaps=new Map();
+  const sessionLaps=new Map(),knownLaps=new Map();
   const pendingScores=new Map();
   const seconds=(ms,digits=3)=>(ms/1000).toFixed(digits).replace('.',',')+' с';
   const lapTime=path=>path[path.length-1][0];
@@ -194,16 +194,22 @@
     }catch{}
   }
   function writeLap(key,path){
-    try{localStorage.setItem(key,JSON.stringify(path));sessionLaps.delete(key);return true}
+    const raw=JSON.stringify(path);
+    try{localStorage.setItem(key,raw)}
     catch{sessionLaps.set(key,path);return false}
+    sessionLaps.delete(key);
+    knownLaps.set(key,{raw,path});
+    return true;
   }
-  function readLap(track,fallback){
-    const key=lapKey(track),local=sessionLaps.get(key);
+  function readLap(track){
+    const key=lapKey(track),local=sessionLaps.get(key),known=knownLaps.get(key);
     let raw;
-    // A failed read does not mean an empty track. Keep racing against
-    // the ghost from the start and defer writes until we can compare.
-    try{raw=localStorage.getItem(key)}catch{return {path:local||fallback,unread:true}}
-    const path=parseLap(raw,track);
+    // Keep the last confirmed ghost across starts and finishes. A failed
+    // read is not a deletion, and only pending laps should be retried.
+    try{raw=localStorage.getItem(key)}catch{return {path:local||known?.path,unread:true}}
+    const path=known&&known.raw===raw?known.path:parseLap(raw,track);
+    if(!path)knownLaps.delete(key);
+    else if(path!==known?.path)knownLaps.set(key,{raw,path});
     if(!local)return {path};
     // Retry a failed write when the track opens again. Another tab may
     // already have saved a faster ghost while storage was unavailable.
@@ -2272,7 +2278,7 @@
     function finish(){
       mode('finish');
       if(car.trial){
-        const ms=round(car.time*1000),{path:best,unread}=readLap(car.track,car.best);
+        const ms=round(car.time*1000),{path:best,unread}=readLap(car.track);
         const delta=best?ms-lapTime(best):0;
         const faster=!best||delta<0;
         const saved=faster&&saveLap(car,unread);

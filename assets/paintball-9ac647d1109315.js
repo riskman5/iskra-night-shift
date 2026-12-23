@@ -5,7 +5,7 @@ window.iskraSports.paintball=(()=>{
   const clamp=(x,a,b)=>min(b,max(a,x));
   const gold=0xffce22,rose=0xff385f,team=[gold,rose],ink=0x20324b,teal=0x178ba0;
   const rules=[
-    ['Флаг','Трижды принеси флаг на жёлтую базу. «Эстафета» (3) зовёт напарника. Вблизи жми «Передать» или «Мне!». Метка выбивает флаг.'],
+    ['Флаг','Трижды принеси флаг на жёлтую базу. Метка выбивает флаг. «Заслон» (4) зовёт напарника прикрыть тебя с флагом. «Эстафета» (3) — пас. Вблизи жми «Передать» или «Мне!».'],
     ['Зона','Удержи круг 25 с без соперников. «Связка» (3) даёт 7 с на двойной захват. Займи жёлтую метку, напарник — бирюзовую. Секунда вместе даёт +3 с даже при спорном захвате.'],
     ['Метки','Наберите 15 очков краской. «Дуплет» (3) — за 7 с попади в одного соперника, а напарник в другого. За пару команда получит ещё очко.']
   ];
@@ -244,7 +244,7 @@ window.iskraSports.paintball=(()=>{
       [-3.02*s,3.2*s,2.52,1.27,1.91,2],[7.94*s,9.37*s,2.21,1.43,1.66,0],
       [-8.41*s,4.85*s,1.62,2.08,1.57,0],[8.46*s,1.8*s,1.96,1.12,1.43,1]
     );
-    const deck=texture(eco?864:1344,eco?1152:1792,(g,width,height)=>{
+    const deck=texture(eco?816:1248,eco?1088:1664,(g,width,height)=>{
       // Keep the painted lines in court coordinates even at the smaller Eco resolution.
       const w=1536,h=2048;g.scale(width/w,height/h);
       const grad=g.createLinearGradient(0,0,w,h);
@@ -271,14 +271,43 @@ window.iskraSports.paintball=(()=>{
           dot(g,x+dx,y+dy,3.1,'#1b274b91');dot(g,x+dx-1,y+dy-1,1.7,'#f2debda4');
         }
       }
-      // One repeating tile, written as pixels instead of 102k separate canvas draws.
-      // The four samples per grain keep the simulation's random stream unchanged.
-      const grain=document.createElement('canvas');grain.width=384;grain.height=512;
-      const ctx=grain.getContext('2d'),noise=ctx.createImageData(384,512),pixels=noise.data;
-      for(let j=0;j<102000;j++){
-        const k=((rnd()*384|0)+(rnd()*512|0)*384)*4,v=rnd()>.5?225:22;
-        pixels[k]=v;pixels[k+1]=v+9;pixels[k+2]=v+19;pixels[k+3]=12+39*rnd();
+      // Inlaid crane rails flank the sprint to the flag. Reuse a section of
+      // ribbed steel with a polished lip and a deep, shaded wheel groove.
+      const rail=document.createElement('canvas');rail.width=26;rail.height=112;
+      const steel=rail.getContext('2d'),lip=steel.createLinearGradient(0,0,26,0);
+      for(const [t,c] of [[0,'#20283b'],[.08,'#515361'],[.13,'#ffe6bc'],[.29,'#9093a0'],[.34,'#293042'],[.59,'#171b28'],[.66,'#ffe6c6'],[.83,'#808393'],[1,'#353949']])
+        lip.addColorStop(t,c);
+      steel.fillStyle=lip;steel.fillRect(0,0,26,112);
+      for(let y=0;y<112;y+=8){
+        steel.fillStyle='#505365';steel.fillRect(10,y,5,3);
+        steel.fillStyle='#c9b5a3';steel.fillRect(10,y,5,1);
       }
+      steel.fillStyle='#2d3446';steel.fillRect(0,46,26,20);
+      steel.fillStyle='#ffe3ae';steel.fillRect(0,46,26,2);
+      for(const x of [5,21])dot(steel,x,56,2,'#b9a9a0');
+      for(const s of [-1,1])for(const d of [-1,1]){
+        g.save();g.translate(w/2+d*75,h/2);g.scale(d,s);
+        for(let y=194;y<642;y+=112)g.drawImage(rail,0,y);
+        g.fillStyle=s>0?'#ffca25c4':'#ff4869cb';
+        for(let y=194;y<642;y+=56)g.fillRect(29,y,5,36);
+        g.restore();
+      }
+      // Use the upper bytes of each draw for the grain tone and coverage.
+      const grain=document.createElement('canvas');grain.width=grain.height=256;
+      const ctx=grain.getContext('2d'),noise=ctx.createImageData(256,256),pixels=noise.data;
+      for(let k=0;k<pixels.length;k+=4){
+        const n=rnd()*65536|0,v=n>32767?225:22,a=n&255;
+        pixels[k]=v;pixels[k+1]=v+9;pixels[k+2]=v+19;pixels[k+3]=a<105?12+a*.38:0;
+      }
+      // Preserve the original 102k four-sample grain stream for gameplay.
+      // Double the RNG stride each step instead of discarding 342k samples.
+      function advance(n){
+        for(let mul=1664525,add=1013904223;n;n>>>=1){
+          if(n&1)seed=(Math.imul(seed,mul)+add)>>>0;
+          add=Math.imul(add,mul+1);mul=Math.imul(mul,mul);
+        }
+      }
+      advance(102000*4-pixels.length/4);
       ctx.putImageData(noise,0,0);
       g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,w,h);
       // Recessed drainage channels and tyre scuffs stay below the paint.
@@ -300,12 +329,23 @@ window.iskraSports.paintball=(()=>{
           g.strokeStyle='#131b3020';g.setLineDash([3,5]);g.stroke();g.setLineDash([]);
         }
       }
+      // Keep the larger impacts unique, stamp the small flecks from a pair of swatches.
+      const savedSeed=seed;
+      const flecks=['#eec24472','#ce4c6675'].map(c=>{
+        const tile=document.createElement('canvas');tile.width=tile.height=96;
+        paint(tile.getContext('2d'),48,48,40,c);
+        return tile;
+      });
+      seed=savedSeed;
       for(let i=0;i<290;i++){
         const x=rnd()*w,y=rnd()*h,r=4+rnd()**4*60;
         if(r>39){
           paint(g,x,y,r,i%2?'#de3f6eaf':'#ffc52caa');
           g.lineWidth=2;g.strokeStyle='#fff1b38c';g.beginPath();g.arc(x,y,r*.49,3.45,4.36);g.stroke();
-        }else paint(g,x,y,r,i%2?'#ce4c6675':'#eec24472');
+        }else{
+          g.drawImage(flecks[i%2],x-1.2*r,y-1.2*r,2.4*r,2.4*r);
+          advance(21*3); // Same stream as paint().
+        }
       }
       g.strokeStyle='#f8edd0b9';g.lineWidth=6;g.strokeRect(82,84,w-164,h-168);
       g.setLineDash([35,18]);g.beginPath();g.moveTo(0,h/2);g.lineTo(w,h/2);g.stroke();g.setLineDash([]);
@@ -681,12 +721,13 @@ window.iskraSports.paintball=(()=>{
     #pbPlays button:disabled{opacity:.52}
     #pbPlays button[aria-pressed=true]{color:#102137;background:#ffdc54;opacity:1}
     #pbPlays button[aria-pressed=true] span{color:inherit}
-    #sportPlay #pbRelay{position:absolute;right:var(--edge);bottom:var(--pad);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:53px;min-width:87px;padding:6px 8px;background:#071628cf;color:#ffdc54;border:1px solid #ffffff69;border-radius:7px;font:680 13px/1.1 Onest;touch-action:none}
-    #pbRelay small{font:600 11px/1.2 Onest;color:white}
-    #sportPlay #pbRelay[data-ready]{background:#92f9e1;color:#092838;border-color:white}
-    #pbRelay[data-ready] small{color:#164540}
-    #sportPlay.pb.mobile #pbRelay{bottom:calc(var(--pad) + clamp(140px,26vmin + 20px,188px));min-width:77px;padding:4px;min-height:47px}
-    @media(max-height:430px){#sportPlay.pb.mobile #pbRelay{right:calc(var(--edge) + 70px);bottom:var(--pad)}}
+    #sportPlay :is(#pbRelay,#pbScreen){position:absolute;right:var(--edge);bottom:var(--pad);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:53px;min-width:87px;padding:6px 8px;background:#071628cf;color:#ffdc54;border:1px solid #ffffff69;border-radius:7px;font:680 13px/1.1 Onest;touch-action:none}
+    #sportPlay #pbScreen{transform:translateY(calc(-100% - 6px));color:#8cfbeb}
+    :is(#pbRelay,#pbScreen) small{font:600 11px/1.2 Onest;color:white}
+    #sportPlay :is(#pbRelay,#pbScreen)[data-ready]{background:#92f9e1;color:#092838;border-color:white}
+    :is(#pbRelay,#pbScreen)[data-ready] small{color:#164540}
+    #sportPlay.pb.mobile :is(#pbRelay,#pbScreen){bottom:calc(var(--pad) + clamp(140px,26vmin + 20px,188px));min-width:77px;padding:4px;min-height:47px}
+    @media(max-height:430px){#sportPlay.pb.mobile :is(#pbRelay,#pbScreen){right:calc(var(--edge) + 70px);bottom:var(--pad)}}
     #pbPlays button:after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:#a0f4dc;transform:scaleX(var(--ready,0));transform-origin:left}
     #pbPlays button[aria-pressed=true]:after{background:#198e88}
     @media(max-width:500px){#pbPlays{top:calc(var(--top) + 124px)}}
@@ -732,7 +773,7 @@ window.iskraSports.paintball=(()=>{
     @media(max-width:500px){.pb.mobile #pbCall{max-width:72%;top:calc(var(--top) + 89px)}#pbOrder{max-width:calc(100% - 152px);text-wrap:balance}}
     @media(max-height:460px){.pb.mobile #pbCall{width:65%}}
     @media(max-width:390px) and (max-height:430px){
-      #sportPlay.pb.mobile #pbRelay{right:var(--edge);bottom:calc(var(--pad) + 140px)}
+      #sportPlay.pb.mobile :is(#pbRelay,#pbScreen){right:var(--edge);bottom:calc(var(--pad) + 140px)}
     }
     @media(max-width:500px) and (max-height:430px){
       .pb.mobile #pbCall{left:auto;right:var(--edge);transform:none;width:calc(100% - 150px - 2 * var(--edge));top:calc(var(--top) + 73px)}
@@ -746,6 +787,7 @@ window.iskraSports.paintball=(()=>{
       </div>
       <button id="pbHelp" aria-keyshortcuts="4" hidden><span></span><small></small></button>
       <button id="pbRelay" aria-keyshortcuts="3" hidden><small></small><span></span></button>
+      <button id="pbScreen" aria-keyshortcuts="4" hidden><small></small><span></span></button>
       <button id="pbDash" class="pbBtn" aria-label="Рывок" aria-keyshortcuts="R">
         <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" pathLength="100" stroke-dasharray="100"/></svg>
         <b>Рывок</b>
@@ -785,13 +827,14 @@ window.iskraSports.paintball=(()=>{
       <path id="pbMarker" d="M0-1.7 1.42 0 0 1.7 -1.42 0Z" fill="#80ffef" stroke="#0a534d" stroke-width=".3"/>`;
     ui.prepend(radar);
     const icons=el('Team').children,arrow=el('Self'),marker=el('Marker'),center=radar.querySelector('circle');
-    const relay=el('Relay'),link=el('Link');
+    const relay=el('Relay'),link=el('Link'),screenBtn=el('Screen');
     const marks=el('Discs'),help=el('Help'),outText=el('Out'),flashFx=el('Flash');
     const wipeTime=.5;
     let helper,helpUsed,savedBy,wipe,helpUntil;
     let wing,ownSpot,mateSpot,together,combos,bonusUntil;
     let firstTag,marked,partnersAim,duets;
     let receiver,flight,linked,relays,catchTime,ready;
+    let escort,screens,screenUntil;
     const paths=el('Paths').children,plays=el('Plays'),push=el('Push'),cover=el('Cover');
     const duration=7,rest=5;
     let play='',remaining=0,reload=0,assists=0;
@@ -806,7 +849,7 @@ window.iskraSports.paintball=(()=>{
       center.setAttribute('stroke',rule===1&&control>=0?radarColors[control]:'#c5ecea');
       marker.style.display=!rule&&flag.owner!==me?'':'none';
       if(!rule)marker.setAttribute('transform',at(flag.owner||flag));
-      const mate=helper||receiver;
+      const mate=helper||receiver||escort;
       if(mate)link.setAttribute('d','M'+me.x.toFixed(1)+' '+me.z.toFixed(1)+'L'+mate.x.toFixed(1)+' '+mate.z.toFixed(1));
       else link.removeAttribute('d');
       for(let i=1;i<roster.length;i++){
@@ -870,12 +913,12 @@ window.iskraSports.paintball=(()=>{
       if(p===me){p.wait=0;yaw=0;pitch=.12;burst=charge=0;if(first)cancel()}
     }
     function reset(){
+      formation('');screens=screenUntil=0;
       endHelp();helpUsed=false;savedBy='';helpUntil=0;
       receiver=flight=null;linked=ready=false;relays=catchTime=0;
-      wing=null;together=combos=bonusUntil=0;relay.disabled=false;
-      firstTag=marked=partnersAim=null;duets=0;
-      marks.setAttribute('display','none');relay.removeAttribute('data-ready');
-      play='';remaining=reload=assists=0;
+      together=combos=bonusUntil=duets=0;relay.disabled=false;
+      relay.removeAttribute('data-ready');
+      remaining=reload=assists=0;
       lastMap=-1;control=-1;circleMat.color.setHex(0xc2f8ff);
       result=false;clock=120;elapsed=0;spawnDelay=hits=deliveries=reticle=flash=0;
       points=[0,0];held=[0,0];flag.owner=null;flag.taken=false;flag.x=flag.z=0;
@@ -898,7 +941,7 @@ window.iskraSports.paintball=(()=>{
       if(!down){keys.delete(code);return}
       if(code==='Space'||code==='Enter'){
         const button=document.activeElement;
-        if(button===dash||button===push||button===cover||button===relay||button===help||button===zoom||button===turn){
+        if(button===dash||button===push||button===cover||button===relay||button===screenBtn||button===help||button===zoom||button===turn){
           button.click();canvas.focus({preventScroll:true});return;
         }
         if(button===fire&&code==='Enter'){spray();return}
@@ -907,7 +950,7 @@ window.iskraSports.paintball=(()=>{
       if(code==='Digit1'||code==='Numpad1')signal('push');
       if(code==='Digit2'||code==='Numpad2')signal('cover');
       if(code==='Digit3'||code==='Numpad3')special();
-      if(code==='Digit4'||code==='Numpad4')askHelp();
+      if(code==='Digit4'||code==='Numpad4')me.out?askHelp():signal('screen');
       if(code==='KeyF')faceGoal();
       if(code==='KeyR')rush();
       if(code==='Space')spray();
@@ -931,6 +974,7 @@ window.iskraSports.paintball=(()=>{
     dash.onclick=e=>{if(!e.detail)rush()};
     function available(p){return p!==me&&!p.side&&!p.out&&p!==flag.owner}
     function formation(next){
+      if(escort){escort.tag.classList.remove('aid');escort=null}
       if(wing){
         wing=null;together=0;marks.setAttribute('display','none');
       }
@@ -942,9 +986,15 @@ window.iskraSports.paintball=(()=>{
     }
     function signal(next){
       if(result||reload>0||me.out||spawnDelay>0)return;
-      const mate=roster.find(available);
+      if(next==='screen'&&flag.owner!==me)return;
+      const mate=next==='screen'?(nearestHelper()||partner()):roster.find(available);
       if(!mate){say('Подожди напарников',1);return}
       setReceiver(null);formation(next);remaining=duration;reload=duration+rest;
+      if(next==='screen'){
+        escort=mate;mate.tag.classList.add('aid');
+        say(mate.name+' · Ставлю заслон! '+(touch?'Жми «К цели»':'Жми F'),2);
+        tone(622,.15,'triangle');tacticsHud();relayHud();return;
+      }
       if(next==='duet'){
         say('Разные цели! '+(touch?'Жми «К цели» и «Краска»':'Жми F и пробел'),2.6);
         tone(622,.15,'triangle');tacticsHud();relayHud();return;
@@ -968,7 +1018,7 @@ window.iskraSports.paintball=(()=>{
       tone(next==='push'?740:494,.14,'triangle');
       tacticsHud();
     }
-    for(const [button,name] of [[push,'push'],[cover,'cover']]){
+    for(const [button,name] of [[push,'push'],[cover,'cover'],[screenBtn,'screen']]){
       button.onpointerdown=e=>{if(e.button===0){e.preventDefault();signal(name)}};
       button.onclick=e=>{if(!e.detail)signal(name)};
     }
@@ -978,6 +1028,14 @@ window.iskraSports.paintball=(()=>{
       const state=String(Math.round(bar*100)/100);
       if(plays.style.getPropertyValue('--ready')!==state)plays.style.setProperty('--ready',state);
       if(push.disabled!==disabled)push.disabled=cover.disabled=disabled;
+      const hide=flag.owner!==me;
+      if(screenBtn.hidden!==hide)screenBtn.hidden=hide;
+      if(!hide){
+        if(screenBtn.disabled!==disabled)screenBtn.disabled=disabled;
+        screenBtn.toggleAttribute('data-ready',!!escort);
+        put(screenBtn.firstChild,escort?escort.name:(touch?'':'4 · ')+(reload>0?'Заслон':'Флаг'));
+        put(screenBtn.lastChild,escort?(dist(me,escort)<2?'Рядом':'Бежит'):reload>0?Math.ceil(reload)+' с':'Заслон');
+      }
       if(plays.dataset.play!==play){
         plays.dataset.play=play;
         push.setAttribute('aria-pressed',String(play==='push'));
@@ -1118,6 +1176,7 @@ window.iskraSports.paintball=(()=>{
       if(flag.owner===me&&!receiver){
         const p=partner();
         if(!p){say('Дождись напарника');return}
+        if(escort)endPlay();
         setReceiver(p);
         say(p.name+' · Открываюсь! '+(touch?'Жми «К цели»':'Жми F'));
         tone(587,.14,'triangle');relayHud();return;
@@ -1237,7 +1296,7 @@ window.iskraSports.paintball=(()=>{
       Object.assign(b,{p,called:!!play&&available(p),duet:play==='duet',x:tip.x,y:tip.y,z:tip.z,dx:sin(angle)*speed,dz:-cos(angle)*speed,vy});
       b.m.material=dotMats[p.side];b.m.visible=true;b.m.position.copy(tip);
     }
-    function endDuet(){
+    function endPlay(){
       formation('');remaining=0;reload=rest;
     }
     function duetHit(p,q){
@@ -1251,13 +1310,29 @@ window.iskraSports.paintball=(()=>{
       duets++;points[0]=min(15,points[0]+1);
       say('Искра + '+mate.name+' · Сработались!',2.6);
       bonusUntil=elapsed+2.6;
-      tone(988,.28,'triangle');endDuet();
+      tone(988,.28,'triangle');endPlay();
     }
-    function tag(p,q,called,duet){
+    // Count only paint that would cross the carrier's hit area behind
+    // the teammate. The normal collision still puts the teammate out.
+    function intercepted(b){
+      if(me.safe>0||dist(escort,me)>2.6||!clear(b,me,.026))return false;
+      const x=me.x-b.x,z=me.z-b.z,t=(x*b.dx+z*b.dz)/(b.dx*b.dx+b.dz*b.dz);
+      const y=b.y+b.vy*t-2*t*t;
+      return t>0&&y>.03&&y<=1.09&&hypot(x-b.dx*t,z-b.dz*t)<.391;
+    }
+    function tag(b,q){
+      const {p,called,duet}=b;
       if(q.safe>0||q.out)return;
       q.out=3.25;q.run=0;q.mark.visible=true;
       splatter(q.x,0,q.z,p.side);
       if(receiver===q)setReceiver(null);
+      if(escort&&(q===escort||q===me)){
+        if(q===escort&&intercepted(b)){
+          screens++;screenUntil=elapsed+1.65;
+          say(q.name+' · Краска на мне! Беги!',1.65);tone(988,.22,'triangle');
+        }else if(q===escort)say('Заслон снят · '+q.name+' с меткой',1.3);
+        endPlay();
+      }
       if(flag.owner===q){
         setReceiver(null);linked=false;flag.owner=null;Object.assign(flag,walkable(q.x,q.z));
         say('Флаг на земле · Подбери его');
@@ -1276,7 +1351,7 @@ window.iskraSports.paintball=(()=>{
       if(rule===2){
         points[p.side]=min(15,points[p.side]+1);
         if(play==='duet'){
-          if(q===me){endDuet();say('Дуплет прерван · На базу',1.6)}
+          if(q===me){endPlay();say('Дуплет прерван · На базу',1.6)}
           else if(duet&&!p.side)duetHit(p,q);
         }
       }
@@ -1302,7 +1377,7 @@ window.iskraSports.paintball=(()=>{
       }
       b.x+=dx*nearest;b.z+=dz*nearest;b.y+=b.vy*dt*nearest;b.vy-=dt*4;
       b.m.position.set(b.x,b.y,b.z);
-      if(victim)tag(b.p,victim,b.called,b.duet);
+      if(victim)tag(b,victim);
       else if(wall){
         const X=b.x-wall.x,Z=b.z-wall.z;
         const end=abs(X)-wall.w>abs(Z)-wall.d;
@@ -1314,6 +1389,10 @@ window.iskraSports.paintball=(()=>{
     // A call changes actual routes, not accuracy or ball speed. The
     // carrier still runs home. Both partners can rejoin after respawning.
     function destination(p,q){
+      if(p===escort){
+        const threat=target(me,0)||home(1),k=1.4/max(1.6,dist(me,threat));
+        return walkable(me.x+(threat.x-me.x)*k,me.z+(threat.z-me.z)*k);
+      }
       if(play==='duet'){
         // Split across the central aisle to open two separate lines of sight.
         return q?walkable(q.x+1.9*p.lane,q.z+2.25):walkable(1.15*p.lane,me.z-3.5);
@@ -1422,12 +1501,12 @@ window.iskraSports.paintball=(()=>{
         while(p.plan?.length>1&&dist(p,p.plan[0])<.17)p.plan.shift();
         wp=p.plan?.[0]||dest;
       }else{p.plan=null;p.reroute=0}
-      const len=dist(p,wp),speed=(p.name==='Павел'?3.69:p.name==='Маша'?3.18:3.37)*(runner?.95:1);
+      const len=dist(p,wp),speed=p===escort?5.9:(p.name==='Павел'?3.69:p.name==='Маша'?3.18:3.37)*(runner?.95:1);
       const step=len>.12?min(1,dt*speed/len):0;
       move(p,(wp.x-p.x)*step,(wp.z-p.z)*step,dt);
       const look=q||wp;
       if(dist(p,look)>.08)p.facing=atan2(look.x-p.x,look.z-p.z);
-      if(q&&p.wait<=0&&dist(p,q)<15.8){
+      if(p!==escort&&q&&p.wait<=0&&dist(p,q)<15.8){
         launch(p,q,(q===me ? .19 : .116)+.025*q.run);
         p.wait=.86+rnd()*(p.name==='Павел'?.74:1.14);
       }
@@ -1446,7 +1525,7 @@ window.iskraSports.paintball=(()=>{
         say(wing.name+' · Сработались!',2.6);
         tone(988,.31,'triangle');
       }
-      formation('');remaining=0;reload=rest;
+      endPlay();
     }
     function gameRound(dt){
       if(rule===0){
@@ -1468,7 +1547,7 @@ window.iskraSports.paintball=(()=>{
           setReceiver(null);linked=false;catchTime=0;
           tone(988,.28);flag.owner=null;flag.taken=false;flag.x=flag.z=0;spawnDelay=1;
           for(const b of pool)b.m.visible=false;
-          endHelp();helpUntil=0;formation('');remaining=reload=0;
+          endHelp();helpUntil=screenUntil=0;formation('');remaining=reload=0;
           for(const player of roster)respawn(player);
         }
       }else if(rule===1){
@@ -1501,9 +1580,10 @@ window.iskraSports.paintball=(()=>{
         wing?(d>stationRadius?'На жёлтую':together?'Держи позицию':'Жди напарника'):
         rule===1?(control===0?'Удерживаем · '+(25-points[0])+' с':control===1?'Вытесни розовых':'Займи круг · '+(25-points[0])+' с'):flight?'Передача':receiver?receiver.name:flag.owner===me?'На базу':flag.owner?.side===0?'Прикрой своих':flag.owner?'Верни флаг':'Забери флаг';
       const helped=!me.out&&elapsed<helpUntil;
-      order.classList.toggle('aid',helped);
+      const screened=flag.owner===me&&elapsed<screenUntil;
+      order.classList.toggle('aid',helped||screened);
       put(order,helped?savedBy+' рядом · Снова в игре!':elapsed<bonusUntil?(rule===2?'Дуплет · +1 очко':'Двойной захват · +3 с'):
-        (flag.owner===me&&me.safe>0?'Щит · ':'')+msg+(rule===2||d<=(wing?stationRadius:1)?'':'   '+arrow+' '+Math.round(d)+' м'));
+        (screened?'Заслон! · ':flag.owner===me&&me.safe>0?'Щит · ':'')+msg+(rule===2||d<=(wing?stationRadius:1)?'':'   '+arrow+' '+Math.round(d)+' м'));
       put(outText,me.out?(helper?'Жди · ':'На базу · ')+Math.ceil(me.out):'');
       helpHud();
       if(flashFx.hidden!==(flash<=0))flashFx.hidden=flash<=0;
@@ -1524,6 +1604,7 @@ window.iskraSports.paintball=(()=>{
         reload=max(0,reload-dt);remaining=max(0,remaining-dt);
         if(play&&!remaining){
           if(wing)say('Связка · Не успели',1.6);
+          if(escort)say('Заслон · Время вышло',1.6);
           if(play==='duet')say('Дуплет · Время вышло',1.6);
           formation('');
         }
@@ -1558,7 +1639,7 @@ window.iskraSports.paintball=(()=>{
       if(clock<=0||Math.max(...points)>=[3,25,15][rule]){
         result=true;cancel();
         finish({won:points[0]>points[1],title:points[0]>points[1]?'Победа жёлтых':points[0]===points[1]?'Ничья':'Розовые впереди',
-          detail:'Твои попадания · '+hits+(rule===0?'  /  Флаги · '+deliveries:'')+(relays?'  /  Эстафеты · '+relays:'')+(combos?'  /  Двойные захваты · '+combos:'')+(duets?'  /  Дуплеты · '+duets:'')+(savedBy?'  /  Снятие метки · '+savedBy:'')+(assists?'  /  Метки по команде · '+assists:'. Маша собирает всех для фото.'),
+          detail:'Твои попадания · '+hits+(rule===0?'  /  Флаги · '+deliveries:'')+(screens?'  /  Заслоны · '+screens:'')+(relays?'  /  Эстафеты · '+relays:'')+(combos?'  /  Двойные захваты · '+combos:'')+(duets?'  /  Дуплеты · '+duets:'')+(savedBy?'  /  Снятие метки · '+savedBy:'')+(assists?'  /  Метки по команде · '+assists:'. Маша собирает всех для фото.'),
           value:hits,unit:n=>({one:'метка',few:'метки',many:'меток'})[new Intl.PluralRules('ru').select(n)]});
       }
     }
@@ -1653,7 +1734,7 @@ window.iskraSports.paintball=(()=>{
         if(tag.hidden!==hidden)tag.hidden=hidden;
         if(!hidden){
           labels.push([x,y]);
-          put(tag,owner===p?'⚑ '+p.name:p===helper?'✦ '+p.name:p===receiver||p===wing?'↳ '+p.name:p.name);
+          put(tag,owner===p?'⚑ '+p.name:p===helper?'✦ '+p.name:p===receiver||p===escort||p===wing?'↳ '+p.name:p.name);
           tag.style.left=Math.round(x)+'px';tag.style.top=Math.round(y)+'px';
         }
       }

@@ -233,12 +233,21 @@ function open(floor,leave,sound,wire=false){
   }
   function circuit(){
     const save=circuitKey+'.round';
-    let level=0,moves=0,turns=[],lastRead;
+    let level=0,moves=0,turns=[],lastRead,canSave=false;
     // A turn belongs to the board on screen. Never replay it on another
     // tab's newer puzzle or replace a round that tab has already finished.
     function syncRound(){
+      let raw;
+      try{raw=localStorage.getItem(save)}
+      catch{
+        // Keep playing locally. A board built offline must be replaced
+        // before the first turn if a saved puzzle appears on recovery.
+        canSave=false;
+        if(lastRead===undefined)lastRead=null;
+        return false;
+      }
+      canSave=true;
       try{
-        const raw=localStorage.getItem(save);
         if(raw===lastRead)return false;
         const changed=lastRead!==undefined;
         lastRead=raw;
@@ -253,6 +262,7 @@ function open(floor,leave,sound,wire=false){
       }catch{return false}
     }
     function checkpoint(){
+      if(!canSave)return;
       try{
         const raw=level===circuits.length?null:JSON.stringify({level,moves,turns});
         if(raw===null)localStorage.removeItem(save);
