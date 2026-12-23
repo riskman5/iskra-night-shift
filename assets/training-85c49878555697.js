@@ -1502,7 +1502,7 @@ window.iskraTraining=function(env){
         if(env.mode!=="gym"||value===paused)return;
         if(value&&phase==="charge")ready();
         walk?.reset();backToFloor.hidden=!walk||phase==="walk";
-        paused=value;owner=swipe=null;x("gymRest").hidden=!value;
+        paused=value;owner=swipe=stroke=null;x("gymRest").hidden=!value;
         x("gymRest").querySelector("strong").textContent="Передышка";
         x("gymBoard").hidden=value;x("gymPause").hidden=value;
         pauseNote.textContent=usualNote;

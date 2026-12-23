@@ -44,26 +44,38 @@ window.iskraSports.paintball=(()=>{
       const m=box(root,c,(x+X)/2,(y+Y)/2,(z+Z)/2,r,line.length(),r);
       m.quaternion.setFromUnitVectors(V(0,1,0),line.normalize());
     }
-    // Static painted steel shares a draw per obstacle. Lights and mapped
-    // signs retain their own materials, and cover can still hide separately.
+    // The corrugated sides, doors and perimeter panels share a sheet.
+    // One draw per container keeps the camera's per-cover visibility test.
     const painted=new T.MeshLambertMaterial({vertexColors:true});
-    function batch(root){
+    const enamel=new T.MeshLambertMaterial({vertexColors:true});
+    const sheetW=768,sheetH=1152;
+    const wall=[256,768,256,232],padCover=[512,768,256,232],door=[0,768,256,320],top=[256,1016,512,64];
+    const tower=[0,1088,128,64],office=[128,1088,128,64];
+    function wrap(part,faces){
+      const uv=part.attributes.uv;
+      // BoxGeometry face order is +X, -X, +Y, -Y, +Z, -Z.
+      for(let i=0;i<uv.count;i++){
+        const rect=faces?.[Math.floor(i*3/uv.count)];
+        if(!rect){uv.setXY(i,.5,32/sheetH);continue}
+        const [x,y,w,h]=rect;
+        uv.setXY(i,(x+2+uv.getX(i)*(w-4))/sheetW,1-(y+2+(1-uv.getY(i))*(h-4))/sheetH);
+      }
+    }
+    function batch(root,steel=painted){
       const lists=new Map();
       for(const m of root.children){
         if(!m.isMesh||m.material.transparent)continue;
-        const key=m.material.isMeshLambertMaterial&&!m.material.map?painted:m.material;
+        const key=m.material.isMeshLambertMaterial&&!m.material.map?steel:m.material;
         if(!lists.has(key))lists.set(key,[]);
         lists.get(key).push(m);
       }
       for(const [material,objects] of lists)if(objects.length>1){
-        // Keep the shared corners of each box face. Only groups mixing
-        // indexed meshes and the non-indexed rounded bumpers need expansion.
-        const indexed=objects.every(o=>o.geometry.index);
         const bits=objects.map(o=>{
           o.updateMatrix();root.remove(o);
-          const part=(!indexed&&o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);
-          if(!material.map)part.deleteAttribute('uv');
-          if(material===painted){
+          const part=o.geometry.clone().applyMatrix4(o.matrix);
+          if(material===enamel)wrap(part,o.userData.faces);
+          else if(!material.map)part.deleteAttribute('uv');
+          if(material===steel){
             const color=new T.Float32BufferAttribute(part.attributes.position.count*3,3);
             const {r,g,b}=o.material.color;
             for(let i=0;i<color.count;i++)color.setXYZ(i,r,g,b);
@@ -108,7 +120,9 @@ window.iskraSports.paintball=(()=>{
     const sunKey=new T.DirectionalLight(0xffd095,2.4);sunKey.position.set(-5,8,-9);
     const fill=new T.DirectionalLight(0xbde9ff,1.09);fill.position.set(6,4,10);
     scene.add(hemi,sunKey,fill);
-    const sky=texture(1024,512,(g,w,h)=>{
+    // The pitch and horizon need only the upper five eighths of the dome.
+    const sky=texture(1024,320,(g,w)=>{
+      const h=512;
       const grad=g.createLinearGradient(0,0,0,h);
       for(const [f,c] of [[0,'#2b4177'],[.25,'#537cb7'],[.378,'#8e98c1'],[.445,'#eda6a4'],[.486,'#ffcd95'],[.53,'#ffdec6'],[1,'#e89568']])grad.addColorStop(f,c);
       g.fillStyle=grad;g.fillRect(0,0,w,h);
@@ -130,7 +144,8 @@ window.iskraSports.paintball=(()=>{
         g.fillStyle='#ffdf9d8f';g.beginPath();g.ellipse(x,y+.94+i%3,r*.76,.74,0,0,tau);g.fill();
       }
     },eco?.5:1);
-    const dome=mesh(scene,new T.SphereGeometry(119,eco?24:36,eco?16:24),basic(0xffffff,{side:1,fog:false,map:sky}),0,0,0);
+    const dome=mesh(scene,new T.SphereGeometry(119,eco?24:36,eco?10:15,0,tau,0,PI*.625),basic(0xffffff,{side:1,fog:false,map:sky}),0,0,0);
+    dome.renderOrder=1;
     const sun=decal((g)=>{
       const grad=g.createRadialGradient(128,128,12,128,128,127);
       grad.addColorStop(0,'#fff9c9');grad.addColorStop(.28,'#ffca73a6');grad.addColorStop(1,'#ffc58600');
@@ -190,8 +205,9 @@ window.iskraSports.paintball=(()=>{
     for(const s of [-1,1]){
       for(let j=0;j<24;j++){
         const h=4+rnd()**2*14;
-        box(world,distant,j*4-46,h/2,s*(46+rnd()*12),3+rnd()*7,h,4);
-        box(world,distant,s*(37+rnd()*14),h*.44,j*4-46,4,h*.88,4+rnd()*3);
+        const windows=j%2?tower:office;
+        box(world,0xffffff,j*4-46,h/2,s*(46+rnd()*12),3+rnd()*7,h,4).userData.faces=[tower,top,windows];
+        box(world,0xffffff,s*(37+rnd()*14),h*.44,j*4-46,4,h*.88,4+rnd()*3).userData.faces=[windows,top,tower];
       }
       for(let j=-1;j<=1;j++){
         const x=s*19,z=j*15;
@@ -212,15 +228,15 @@ window.iskraSports.paintball=(()=>{
       const end=group(),edge=group();
       fences.push({s,end,edge});
       for(let j=-2;j<=2;j++){
-        box(end,ink,4.8*j,1.15,s*15.6,4.8,2.3,.47);
-        box(edge,j%2?teal:0x51637a,s*11.4,1.16,j*6.32,.42,2.32,6.32);
+        box(end,0x899ab7,4.8*j,1.15,s*15.6,4.8,2.3,.47).userData.faces=[top,top,wall];
+        box(edge,j%2?0x6be5ea:0xc4cede,s*11.4,1.16,j*6.32,.42,2.32,6.32).userData.faces=[wall,top,top];
       }
       for(let i=-5;i<=5;i++){
         box(edge,ink,s*11.19,1.3,i*3.13,.14,2.6,.14);
         box(edge,ink,s*11.08,1.58,i*3.13,.06,.22,2.99);
         box(end,s>0?gold:rose,i*2.15,1.59,s*15.32,2.08,.22,.07);
       }
-      batch(end);batch(edge);
+      batch(end,enamel);batch(edge,enamel);
     }
     const layout=[[-5.7,0,2.1,4.7,2.5,0],[5.7,0,2.1,4.7,2.5,1]];
     for(const s of [-1,1])layout.push(
@@ -228,12 +244,24 @@ window.iskraSports.paintball=(()=>{
       [-3.02*s,3.2*s,2.52,1.27,1.91,2],[7.94*s,9.37*s,2.21,1.43,1.66,0],
       [-8.41*s,4.85*s,1.62,2.08,1.57,0],[8.46*s,1.8*s,1.96,1.12,1.43,1]
     );
-    const deck=texture(eco?960:1536,eco?1280:2048,(g,width,height)=>{
+    const deck=texture(eco?864:1344,eco?1152:1792,(g,width,height)=>{
       // Keep the painted lines in court coordinates even at the smaller Eco resolution.
       const w=1536,h=2048;g.scale(width/w,height/h);
       const grad=g.createLinearGradient(0,0,w,h);
-      grad.addColorStop(0,'#737986');grad.addColorStop(.44,'#707680');grad.addColorStop(1,'#525e70');
+      grad.addColorStop(0,'#777e8b');grad.addColorStop(.44,'#696f7d');grad.addColorStop(1,'#435068');
       g.fillStyle=grad;g.fillRect(0,0,w,h);
+      // Sunset catches the rough, water-streaked centre of the quay.
+      g.save();g.transform(1,0,.32,1,0,0);
+      const dusk=g.createLinearGradient(-90,0,940,0);
+      for(const [u,c] of [[0,'#dd987700'],[.24,'#f9865838'],[.48,'#ffce897a'],[.73,'#fca07041'],[1,'#d9856800']])
+        dusk.addColorStop(u,c);
+      g.fillStyle=dusk;g.fillRect(-90,0,1030,h);
+      for(let i=0;i<680;i++){
+        const x=430+sin(i*64.38)*(68+i%314),y=i*739%h;
+        g.fillStyle=i%4?'#ffddb023':'#1e274e21';
+        g.fillRect(x-i%72,y,8+i%109,.9+i%4);
+      }
+      g.restore();
       for(let j=0;j<8;j++)for(let i=0;i<6;i++){
         const x=i*256,y=j*256;
         g.fillStyle=rnd()<.5?'#fff1c50d':'#15203514';g.fillRect(x,y,256,256);
@@ -253,6 +281,25 @@ window.iskraSports.paintball=(()=>{
       }
       ctx.putImageData(noise,0,0);
       g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,w,h);
+      // Recessed drainage channels and tyre scuffs stay below the paint.
+      for(const x of [92,1428]){
+        for(const y of [257,769,1281,1793]){
+          g.fillStyle='#28344b';g.fillRect(x,y,16,213);
+          g.fillStyle='#a8a4a3';g.fillRect(x-2,y,2,213);
+          for(let i=0;i<26;i++){
+            g.fillStyle='#596174';g.fillRect(x,y+8*i+4,16,4);
+            g.fillStyle='#c4bab4';g.fillRect(x,y+8*i+4,16,1);
+          }
+        }
+      }
+      for(let k=0;k<9;k++){
+        const x=k*331%w,y=k*853%h;
+        for(const r of [182,257]){
+          g.strokeStyle='#1f243622';g.lineWidth=12;
+          g.beginPath();g.arc(x,y,r,k*.73,k*.73+1.98);g.stroke();
+          g.strokeStyle='#131b3020';g.setLineDash([3,5]);g.stroke();g.setLineDash([]);
+        }
+      }
       for(let i=0;i<290;i++){
         const x=rnd()*w,y=rnd()*h,r=4+rnd()**4*60;
         if(r>39){
@@ -323,18 +370,36 @@ window.iskraSports.paintball=(()=>{
         }
         g.restore();
       }
+      // The lamps leave a pool of coloured light across the base paint.
+      for(const z of [-12.3,12.3])for(const x of [-2.32,2.32]){
+        const glow=g.createRadialGradient(x,z,.01,x,z,1.3);
+        glow.addColorStop(0,z>0?'#ffba1666':'#ff174858');
+        glow.addColorStop(1,z>0?'#ffad1200':'#fc395900');
+        g.fillStyle=glow;g.fillRect(x-1.3,z-1.3,2.6,2.6);
+      }
       // Contact shadows and sun shadows are baked into the court once.
       for(const b of layout){
         const [x,z,w,d,h]=b;
         g.fillStyle='#121d3990';g.beginPath();
         for(const [a,t] of [[-w/2,-d/2],[w/2,-d/2],[w/2+h*.55,-d/2+h],[w/2+h*.55,d/2+h],[-w/2+h*.55,d/2+h],[-w/2,d/2]])g.lineTo(x+a,z+t);
-        g.fill();g.shadowBlur=17;g.shadowColor='#080a15';g.fillRect(x-w/2,z-d/2,w,d);g.shadowBlur=0;
+        g.fill();
+        g.save();g.translate(x,z+d/2);g.scale(w*.72,1.55);
+        const reflected=g.createRadialGradient(0,0,.07,0,0,1);
+        reflected.addColorStop(0,['#1fb6d962','#e34b2667','#39f3df30'][b[5]]);
+        reflected.addColorStop(1,'#24314c00');
+        g.fillStyle=reflected;g.fillRect(-1,0,2,1);g.restore();
+        g.shadowBlur=17;g.shadowColor='#080a15';g.fillStyle='#0e1729a8';
+        if(b[5]===2){
+          for(const s of [-1,1])g.fillRect(x+s*(w-.42)/2-.21,z-d/2,.42,d);
+        }else g.fillRect(x-w/2,z-d/2,w,d);
+        g.shadowBlur=0;
       }
       g.restore();
     },1);
     plane(world,new T.MeshLambertMaterial({map:deck}),0,0,0,24,32,0,true);
-    batch(world);
-    const panels=['#197b92','#d05238'].map((col,i)=>new T.MeshLambertMaterial({map:texture(768,384,(g,w,h)=>{
+    batch(world,enamel);
+    function panel(g,i){
+      const w=768,h=384,col=i?'#d05238':'#197b92';
       g.fillStyle=col;g.fillRect(0,0,w,h);
       for(let j=0;j<20;j++){
         const x=22+36*j;
@@ -372,10 +437,8 @@ window.iskraSports.paintball=(()=>{
         }
       }
       for(let j=0;j<7;j++)wetPaint(g,w*rnd(),175+180*rnd(),18+rnd()*27,j%2?'#ffcd27':'#ff396e');
-    })}));
-    // Replace the unused third panel with the cargo doors. Matching the
-    // side panels' wear and splatter counts preserves the match seed.
-    const doors=new T.MeshLambertMaterial({map:texture(256,320,g=>{
+    }
+    function doors(g){
       g.fillStyle='#12223a';g.fillRect(0,0,256,320);
       const lip=g.createLinearGradient(0,0,0,64);
       for(const [y,c] of [[0,'#101c32'],[.1,'#233750'],[.22,'#384b62'],[.88,'#2e4056'],[1,'#71808a']])
@@ -415,8 +478,71 @@ window.iskraSports.paintball=(()=>{
         g.fillRect(256*rnd(),320*rnd(),.6+rnd()*1.4,1+8*rnd()**5);
       }
       for(let i=0;i<7;i++)wetPaint(g,256*rnd(),85+218*rnd(),9+rnd()*17,i%2?'#ffcd27':'#ff396e');
-    })});
-    const bumper=new T.RoundedBoxGeometry(1,1,1,eco?1:2,.14);
+    }
+    enamel.map=texture(sheetW,sheetH,g=>{
+      // Reserve white in the lower right for the vertex colours on rails and posts.
+      g.fillStyle='#fff';g.fillRect(0,0,sheetW,sheetH);
+      panel(g,0);g.translate(0,384);panel(g,1);g.translate(0,384);
+      doors(g);g.translate(256,0);
+      const steel=g.createLinearGradient(0,0,0,232);
+      for(const [u,c] of [[0,'#fce1bd'],[.035,'#25354b'],[.12,'#a0b2b7'],[.58,'#7587a4'],[1,'#243249']])
+        steel.addColorStop(u,c);
+      g.fillStyle=steel;g.fillRect(0,0,256,232);
+      for(let i=0;i<8;i++){
+        const x=i*32;
+        g.fillStyle='#10284073';g.fillRect(x,12,7,205);
+        g.fillStyle='#fee4aa70';g.fillRect(x+7,12,2,205);
+        g.fillStyle='#06172661';g.fillRect(x+1,12,5,3);
+        g.fillStyle='#ffdfb68e';g.fillRect(x,217,7,2);
+        for(const y of [6,224])dot(g,x+16,y,2.2,'#d9dedc');
+      }
+      g.fillStyle='#182c45c9';g.fillRect(31,103,69,60);
+      g.fillStyle='#fdedd8';g.font='900 47px monospace';g.fillText('17',37,150);
+      for(let i=0;i<4;i++){
+        const x=164+i*18;
+        g.fillStyle='#fef3d368';g.beginPath();g.moveTo(x,124);g.lineTo(x+10,124);
+        g.lineTo(x-6,151);g.lineTo(x-16,151);g.fill();
+      }
+      for(let i=0;i<360;i++){
+        g.fillStyle=i%3?'#18263747':'#bc783a4d';
+        g.fillRect(i*71%256,i*173%209,1+i%4,2+i%17);
+      }
+      const rubber=g.createLinearGradient(0,0,0,232);
+      for(const [t,c] of [[0,'#182137'],[.09,'#465269'],[.11,'#101729'],[.12,'#fff'],[.24,'#eee'],[.69,'#acacac'],[.76,'#5c5c5c'],[.77,'#111429'],[.81,'#344054'],[1,'#0a1022']])
+        rubber.addColorStop(t,c);
+      g.fillStyle=rubber;g.fillRect(256,0,256,232);
+      g.fillStyle='#18212e93';
+      for(let x=260;x<512;x+=8)for(const y of [34,169])g.fillRect(x,y,5,2);
+      for(let x=275;x<505;x+=209){
+        g.fillRect(x,25,9,155);g.fillRect(x-5,52,19,23);
+        dot(g,x+4,62,4,'#e0e5ed');
+      }
+      g.fillStyle='#2c3a50';g.fillRect(0,248,512,64);
+      for(let x=10;x<510;x+=24){
+        g.fillStyle='#172337';g.fillRect(x,248,5,64);
+        g.fillStyle='#777e8a';g.fillRect(x+5,248,2,64);
+      }
+      // Thin, backlit rows of windows on the far side of the water.
+      g.fillStyle='#333c5a';g.fillRect(-256,320,256,64);
+      for(let x=0;x<20;x++)for(let y=0;y<8;y++){
+        const n=(x*77+y*111+x*y*41)%31;
+        g.fillStyle=n<7?'#ffde91':n<12?'#ee8966':'#1a2544';
+        g.fillRect(x*12.8-254,324+y*7,8,3);
+      }
+    });
+    // Keep the padding indexed so adjacent triangles share edge vertices.
+    const steps=eco?3:5;
+    const bumper=new T.BoxGeometry(1,1,1,steps,steps,steps);
+    const {position,normal,uv}=bumper.attributes,n=V();
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),y=position.getY(i),z=position.getZ(i),u=.5/steps;
+      const sx=Math.sign(x),sy=Math.sign(y),sz=Math.sign(z);
+      n.set(x-sx*u,y-sy*u,z-sz*u).normalize();
+      position.setXYZ(i,sx*.36+n.x*.14,sy*.36+n.y*.14,sz*.36+n.z*.14);
+      const span=normal.getX(i)?position.getZ(i):position.getX(i);
+      uv.setXY(i,.5+span,.5+position.getY(i));
+      normal.setXYZ(i,n.x,n.y,n.z);
+    }
     const archSign=basic(0xffffff,{map:texture(384,64,ctx=>{
       const tint=ctx.createLinearGradient(0,0,0,64);
       tint.addColorStop(0,'#46767f');tint.addColorStop(.4,'#1a525b');tint.addColorStop(1,'#0b3247');
@@ -426,9 +552,15 @@ window.iskraSports.paintball=(()=>{
       ctx.fillStyle='#cbfff1';ctx.font='800 44px Onest,sans-serif';
       ctx.textAlign='center';ctx.fillText('↓   ИСКРА   ↓',192,47);
     })});
+    // Opposite lanes share buffers, but can still hide independently.
+    const covers=new Map();
     for(const [x,z,w,d,h,k] of layout){
-      const o=group();o.position.set(x,0,z);
+      const key=[w,d,h,k].join(),other=covers.get(key);
+      const o=other?other.clone():group();
+      o.position.set(x,0,z);
       blocks.push({x,z,w:w*.5,d:d*.5,h,o,tunnel:k===2});
+      if(other){scene.add(o);continue}
+      covers.set(key,o);
       const a=max(w,d),b=min(w,d);
       if(d>w)o.rotation.y=PI/2;
       if(k===2){
@@ -441,10 +573,8 @@ window.iskraSports.paintball=(()=>{
         box(o,lamps,0,1.51,0,1.62,.031,d+.012);
         for(const sign of [-1,1])plane(o,archSign,0,1.72,sign*(d/2+.006),1.69,.29,sign===1?0:PI);
       }else if(h>=2){
-        box(o,ink,0,h/2,0,a,h,b);
+        box(o,0xffffff,0,h/2,0,a,h,b).userData.faces=[door,top,[0,k*384,768,384]];
         for(const s of [-1,1]){
-          plane(o,doors,s*(a/2+.006),h/2,0,b-.06,h-.08,s*PI/2);
-          plane(o,panels[k],0,h/2,(b/2+.006)*s,a-.09,h-.12,s>0?0:PI);
           for(const j of [0,h])box(o,ink,0,j,s*b/2,a+.04,.105,.086);
           for(let i=-1;i<=1;i+=2){
             const rod=i*(b-.06)*89/256;
@@ -454,11 +584,10 @@ window.iskraSports.paintball=(()=>{
           }
         }
       }else{
-        mesh(o,bumper,0x172842,0,h*.5,0,a,h,b);
-        mesh(o,bumper,k===0?teal:0xde712e,0,h*.57,0,a+.015,h*.71,b+.01);
+        mesh(o,bumper,k===0?0x25aab9:0xf78742,0,h*.5,0,a,h,b).userData.faces=[padCover,top,padCover];
         for(const s of [-1,1])box(o,0xffdb69,0,h*.63,s*(b*.5+.016),a*.77,.074,.02);
       }
-      batch(o);
+      batch(o,k===2?painted:enamel);
     }
     const zone=group(),bases=[0,1].map((side)=>{
       const g=group();g.position.z=side?-12.3:12.3;

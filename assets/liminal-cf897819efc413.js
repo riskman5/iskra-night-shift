@@ -20,6 +20,10 @@ window.iskraLiminal=(()=>{
   }
   let gallery;
   const wing=20,period=4;
+  // A pair of real booths on the central aisle, one on each dry bank.
+  const hall=start-2*N,farOffice=start-12*N;
+  const lineKey='iskra.liminal.line.1';
+  let lineInMemory=false;
   const lobby=i=>abs(cx(i))<=wing*size&&cz(i)<=0&&cz(i)>gallery.near;
   const pattern=i=>lobby(i)?start+round(cx(i)/size)%period+round(cz(i)/size)*N:i;
   // Both wings repeat beyond the fog. Keep a five-bay buffer on both
@@ -43,8 +47,10 @@ window.iskraLiminal=(()=>{
             if(first&&(!link||z===0&&row>0))continue;
             const px=x+side*1.96,pz=z+row*1.35,roll=random();
             const booth=abs(px)<2&&z< -10&&row>0||abs(px)>13&&roll<.125;
-            if(first?booth:roll<.084){
+            const line=(i===hall||i===farOffice)&&side===-1&&row===1;
+            if(line||(first?booth:roll<.084)){
               add('pod',px,pz,.61,.58);
+              if(line)fixtures[fixtures.length-1].line=true;
             }else if(!first&&roll<.31){
               if(roll<.18)add('plant',px,pz,.24,.62);
             }else{
@@ -78,11 +84,14 @@ window.iskraLiminal=(()=>{
     }
     // Separate the entrance office from the flooded gallery. The two
     // thresholds on the centre line remain the only ways in and out.
-    const reserved=i=>lobby(i)||abs(cx(i))<gallery.span&&cz(i)>gallery.far&&cz(i)<gallery.near;
+    // Mark the actual hand-built bays once. measure() clears this scratch
+    // space before computing any distances.
+    const reserved=distance;
     for(let n=0;n<12;n++){
       const width=n<3?wing:2;
       for(let x=-width;x<=width;x++){
         const i=start-n*N+x;
+        reserved[i]=1;
         // Suites are separated by glass. The cross aisle by the lift never ends.
         const partition=(x<0?-x-1:x)%period===2;
         if(x<width&&(!n||n>2||!partition))join(i,1);
@@ -90,7 +99,7 @@ window.iskraLiminal=(()=>{
       }
     }
     let top=1;
-    stack[1]=start-12*N;
+    stack[1]=farOffice;
     while(top>0){
       const i=stack[top];
       let choice=-1,options=0;
@@ -103,10 +112,10 @@ window.iskraLiminal=(()=>{
     // Knock out internal partitions in banks of bays. Keep the original
     // spanning tree between suites, so no office becomes an isolated island.
     for(let i=0;i<count;i++){
-      if(reserved(i))continue;
+      if(reserved[i])continue;
       const col=i%N,row=floor(i/N);
-      for(const d of [1,2]){
-        if(!within(i,d)||reserved(i+step[d]))continue;
+      for(let d=1;d<=2;d++){
+        if(!within(i,d)||reserved[i+step[d]])continue;
         const inside=d===1?(col+1)%4!==0:(row+1)%3!==0;
         if(inside||random()<.055)join(i,d);
       }
@@ -611,6 +620,12 @@ window.iskraLiminal=(()=>{
       box(x,2.39,z,2.19,.384,.06,0x1c222d,a);
       for(const s of [-1,1])badge(x+s*.032*sin(a),2.39,z+s*.032*cos(a),2.16,.36,1,0xffffff,a+(s<0?PI:0));
     }
+    const linePlate=print('line',256,72,(g,w,h)=>{
+      g.fillStyle='#ffdb36';g.fillRect(0,0,w,h);
+      g.fillStyle='#142330';g.font='800 38px Arial';g.fillText('Линия 17',72,50);
+      g.strokeStyle=g.fillStyle;g.lineWidth=10;g.lineCap='round';
+      g.beginPath();g.moveTo(30,19);g.lineTo(21,22);g.quadraticCurveTo(27,45,47,52);g.lineTo(52,43);g.stroke();
+    },4);
     const idle=print('sleep',256,128,g=>{
       const r=g.createLinearGradient(0,0,256,46);
       for(const [p,c] of [[0,'#11161a'],[.22,'#313b45'],[.76,'#0f141b'],[1,'#181e25']])r.addColorStop(p,c);
@@ -862,6 +877,12 @@ window.iskraLiminal=(()=>{
           const booth=x>0?pink:green;
           booth(x,z);
           glass(x,1.15,z+.437,1.094,2.194,1,0xffffff);
+          if(f.line){
+            // Door, aisle side and back, below the hanging T-Space sign.
+            linePlate(x,1.81,z+.444,.91,.256,1,0xffffff);
+            linePlate(x+.606,1.81,z-.05,.91,.256,1,0xffffff,PI/2);
+            linePlate(x,1.81,z-.561,.91,.256,1,0xffffff,PI);
+          }
         }else if(kind==='seat'){
           if(dist<9)seat(x,z+(watched&&staged ? .115 : 0),watched&&staged?[0,-1.68,1.68][staged[1]]:(style-.5)*.54);
           else{
@@ -1330,6 +1351,71 @@ window.iskraLiminal=(()=>{
       armX=p.x;armZ=p.z;armSin=s;armCos=c;lastArm=arm;
       return arm;
     }
+    // Close-up of the booth's laptop. The two maps exist only while
+    // connected to its terminal. No extra scene, context or animation loop.
+    function terminalView(booth){
+      const {x,z}=booth;
+      function panel(w,h,pw,ph,y,d,tilt,paint){
+        const map=art(T,w,h,paint);
+        const panel=new T.Mesh(new T.PlaneGeometry(pw,ph),new T.MeshBasicMaterial({map}));
+        panel.position.set(x+.07,y,z+d);panel.rotation.x=tilt;
+        scene.add(panel);return panel;
+      }
+      const display=panel(512,300,.332,.195,1.168,-.361,-.13,()=>{});
+      const keys=panel(384,144,.316,.118,1.061,-.289,-PI/2,g=>{
+        g.fillStyle='#303b47';g.fillRect(0,0,384,144);
+        for(let row=0;row<6;row++)for(let k=0;k<15;k++){
+          if(row===5&&k>3&&k<10)continue;
+          const a=6+25*k,b=4+23*row,w=row===5&&k===3?171:21;
+          g.fillStyle=k===14&&row===3?'#ffce42':'#111722';g.fillRect(a,b,w,19);
+          g.fillStyle='#8397a5';g.fillRect(a+3,b+4,5,2);
+        }
+      });
+      const texture=display.material.map,g=texture.image.getContext('2d');
+      function paint(far,connected){
+        const bg=g.createLinearGradient(0,0,490,300);
+        bg.addColorStop(0,'#133a45');bg.addColorStop(1,'#081520');
+        g.fillStyle=bg;g.fillRect(0,0,512,300);
+        shield(g,42,40,.44);
+        g.textAlign='left';g.fillStyle='#fff';g.font='bold 29px Arial';g.fillText('T-Space',74,51);
+        g.fillStyle='#ffdc45';g.textAlign='right';g.fillText('ЛИНИЯ 17',486,51);
+        g.strokeStyle='#467379';g.lineWidth=2;g.beginPath();g.moveTo(24,78);g.lineTo(488,78);g.stroke();
+        g.textAlign='center';g.font='bold 24px Arial';
+        for(let j=0;j<3;j++){
+          g.beginPath();g.strokeStyle='#63bfd5';g.lineWidth=3;
+          for(let u=-46;u<=46;u++)g.lineTo(256+u,158+9*j+3.7*sin(u*.2));
+          g.stroke();
+        }
+        g.setLineDash(connected?[]:[11,9]);g.lineWidth=6;
+        g.strokeStyle=connected?'#69fbd6':'#93acb0';
+        g.beginPath();g.moveTo(81,133);g.lineTo(431,133);g.stroke();g.setLineDash([]);
+        for(const right of [false,true]){
+          const at=right?431:81,here=right===far;
+          g.fillStyle=here?'#ffde44':connected?'#69fbd6':'#9cb3bb';
+          g.beginPath();g.arc(at,133,here?21:15,0,2*PI);g.fill();
+          g.fillText(right?'Офис':'Холл',at,194);
+          g.fillStyle='#162935';g.beginPath();g.arc(at,133,8,0,2*PI);g.fill();
+        }
+        g.fillStyle=connected?'#69fbd6':'#ffdf94';g.font='bold 28px Arial';
+        g.fillText(connected?'Связь установлена':far?'Ожидание подключения':'Офис не отвечает',256,260);
+        texture.needsUpdate=true;
+      }
+      hero.visible=foot.visible=false;
+      return {
+        paint,
+        aim(){
+          camera.position.set(x+.025,1.36,z+.19);
+          camera.lookAt(x+.07,1.12,z-.36);
+          camera.fov=2*atan2(max(.224,.233/camera.aspect),.58)*180/PI;
+          camera.updateProjectionMatrix();cullFurniture();
+        },
+        dispose(){
+          for(const m of [keys,display]){
+            scene.remove(m);m.material.map.dispose();m.material.dispose();m.geometry.dispose();
+          }
+        }
+      };
+    }
     function observe(desk,objects,angle,won){
       if(won&&!hasCup){hasCup=true;previous=-1}
       build(start-N,lights,objects);
@@ -1409,7 +1495,7 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,city,wearPass,lostPass,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1567,6 +1653,26 @@ window.iskraLiminal=(()=>{
  #liminal .lGuide{top:calc(var(--top) + 99px)}
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
+#liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
+#liminal .lLine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:var(--top) var(--edge) var(--foot);text-align:center;
+  background:linear-gradient(#091520cb,transparent 22%,transparent 54%,#071626dd 81%,#061120)}
+#liminal .lLine h2{display:flex;align-items:center;gap:.65em;font:700 clamp(17px,2vw,24px)/1.2 Onest,Arial,sans-serif;
+  letter-spacing:0;margin:.4em 0;color:white}
+#liminal .lLine h2 b{background:#ffdd2d;color:#162333;border-radius:5px;text-shadow:none;padding:.25em .55em}
+#liminal .lLine p{max-width:29em;margin:0 auto 14px}
+#liminal .lLine button{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  font-size:.98em;padding:0 14px;border-radius:7px;font-weight:650}
+#liminal .lLine .lCall{background:#ffdf42;color:#102134;text-shadow:none}
+#liminal .lLine .lHang{margin-left:8px;background:#1c3447}
+@media(max-width:420px){
+ #liminal .lLine{font-size:14px;padding-inline:12px}
+ #liminal .lLine button{padding-inline:10px}
+}
+@media(max-height:420px){
+ #liminal .lLine{font-size:14px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
+ #liminal .lLine p{max-width:38em;margin-bottom:5px}
+}
 </style>
 <header><div class="lMeter" hidden><b></b><span></span><i></i></div>
 <p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
@@ -1578,7 +1684,11 @@ window.iskraLiminal=(()=>{
 <footer><p></p><nav><button class="lSearch" hidden aria-keyshortcuts="R"></button>
 <button class="lTurn" hidden>К пути</button>
 <button class="lPath" aria-pressed="false">Показать путь</button></nav></footer>
-<button class="lExit" hidden>Выйти</button>`;
+<button class="lExit" hidden>Выйти</button>
+<section class="lLine" hidden aria-labelledby="lineTitle">
+ <h2 id="lineTitle"><b>Линия 17</b><span></span></h2>
+ <div><p role="status"></p><button class="lCall"></button><button class="lHang">Остаться</button></div>
+</section>`;
     const q=s=>root.querySelector(s),abort=q('.lAbort'),tip=q('header p'),help=q('footer p'),leave=q('.lExit');
     const guide=q('.lGuide'),pointer=q('.lArrow'),length=q('.lGuide p'),path=q('.lPath'),turn=q('.lTurn'),pad=q('.lStick');
     const events=new AbortController(),on=(el,name,fn)=>el.addEventListener(name,fn,{capture:true,signal:events.signal});
@@ -1628,7 +1738,7 @@ window.iskraLiminal=(()=>{
     function toggle(){
       if(escaped||chapter||where===map.exit)return;
       if(lost)cancelSearch();
-      show=!show;update();
+      toBooth=false;show=!show;update();
       if(!show)aligning=false;
     }
     function orient(){
@@ -1821,6 +1931,78 @@ window.iskraLiminal=(()=>{
         lights===7?'Гирлянда 17 · 3/3. Весь зал сияет!':clue();
       leave.hidden=true;
     }
+    const booths=[hall,farOffice].map(i=>map.office(i).find(f=>f.line));
+    const panel=q('.lLine'),call=q('.lCall'),hang=q('.lHang');
+    let toBooth=false;
+    function boothAt(){
+      if(lost||p.x>.62||p.x< -half||gallery.depthZone(p))return;
+      const booth=p.z<gallery.far?booths[1]:booths[0];
+      if(booth&&abs(p.z-booth.z)<2.28&&hypot(p.x-booth.x,p.z-booth.z)<2.78)return booth;
+    }
+    function phone(booth){
+      const far=booth===booths[1];
+      let connected=false;
+      try{connected=localStorage.getItem(lineKey)==='17'}catch{}
+      const terminal=view.terminalView(booth);
+      chapter=true;reset();cancelAnimationFrame(frame);
+      view.thread(where,false,p);root.dataset.line=far?'office':'hall';
+      panel.hidden=false;panel.querySelector('span').textContent=far?'Дальний офис':'Холл';
+      function redraw(){
+        terminal.aim();
+        renderer.render(scene,camera);
+      }
+      function display(){
+        const active=connected||lineInMemory;
+        const text=active?'Кабинки соединены. Можно перейти в '+(far?'холл':'дальний офис')+' мимо воды.':
+          far?'Ты за галереей. Подключи вторую кабинку, чтобы открыть короткий путь в обе стороны.':
+          'Пройди через воду и подключи зелёную кабинку слева в дальнем офисе. Тогда сюда можно будет вернуться сразу.';
+        panel.querySelector('p').textContent=text+(active&&!connected?' Связь до перезагрузки.':'');
+        call.textContent=(active?far?'В холл':'В дальний офис':far?'Подключить':'Показать путь')+(touch?'':' · E');
+        terminal.paint(far,active);redraw();
+      }
+      function dispose(){
+        terminal.dispose();call.onclick=hang.onclick=null;
+        delete root.dataset.line;panel.hidden=true;
+      }
+      function back(message){
+        dispose();studio=null;chapter=false;reset();fit();place();update();
+        if(message){
+          tip.textContent=message;tip.hidden=false;hintUntil=age+6;
+        }
+        root.focus({preventScroll:true});
+        frame=requestAnimationFrame(loop);
+      }
+      function answer(){
+        if(!connected&&!lineInMemory){
+          if(!far){
+            toBooth=show=true;
+            back('Держись стрелки. Сразу за водой слева — вторая кабинка.');
+            return;
+          }
+          try{localStorage.setItem(lineKey,'17');connected=true}catch{lineInMemory=true}
+          display();audio.chime(2);return;
+        }
+        // Only move to a guaranteed clear aisle, never a saved world
+        // position. Every new visit generates a different maze.
+        p.x=0;p.z=far?booths[0].z+.65:cz(farOffice);
+        yaw=far?PI:map.next[farOffice]*PI/2;pitch=pace=0;
+        if(far)show=false;
+        audio.chime(1);
+        back(far?'Холл. Лифт прямо по коридору.':'Дальний офис. Кабинка вернёт тебя в холл.');
+      }
+      call.onclick=answer;hang.onclick=()=>back();
+      studio={back:()=>back(),dispose,resize:redraw,key(e){
+        if(e.code==='Tab'||e.altKey||e.ctrlKey||e.metaKey)return;
+        e.stopImmediatePropagation();e.preventDefault();
+        if(e.repeat)return;
+        if(e.code==='Escape')back();
+        else if(e.code==='KeyE')answer();
+        else if(['Space','Enter','NumpadEnter'].includes(e.code)){
+          if(document.activeElement===hang)back();else answer();
+        }
+      }};
+      display();call.focus({preventScroll:true});audio.chime(0);
+    }
     async function readClock(){
       chapter=true;reset();audio.hide();cancelAnimationFrame(frame);
       leave.hidden=true;tip.hidden=false;tip.textContent='Подключение к ночной смене…';
@@ -1853,6 +2035,8 @@ window.iskraLiminal=(()=>{
       if(atWatch())return inspect();
       if(atClock())return readClock();
       if(atScreen())return playCity();
+      const booth=boothAt();
+      if(booth)return phone(booth);
       const star=station();
       if(star)return switchStar(star);
       if(gallery.landing(p)){
@@ -1922,14 +2106,20 @@ window.iskraLiminal=(()=>{
       const landing=gallery.landing(p);
       const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
-      const hideAction=!found&&!landing&&!monitor&&!star&&!city&&!watch&&where!==map.exit;
+      const booth=boothAt();
+      if(toBooth&&booth===booths[1]){
+        toBooth=show=aligning=false;update();
+        tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
+        tip.hidden=false;hintUntil=age+6;
+      }
+      const hideAction=!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
-        const target=found?lost:watch?watched:city?screen:star;
+        const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
         const action=found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
-          city?'Окно в Москву':
+          city?'Окно в Москву':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
         const label=arrow+action+(touch?'':' · E');
@@ -1940,7 +2130,8 @@ window.iskraLiminal=(()=>{
         pointer.style.transform='rotate('+(destination()-yaw)+'rad)';
         const j=where+step[map.next[where]];
         const meters=round(hypot(p.x-cx(j),p.z-cz(j))+map.distance[j]*size);
-        const label=lobby(where)&&abs(p.x)>gallery.span?'В холл':meters+' м';
+        const label=toBooth?'Линия 17 · '+round(hypot(p.x,p.z-cz(farOffice)))+' м':
+          lobby(where)&&abs(p.x)>gallery.span?'В холл':meters+' м';
         if(length.textContent!==label)length.textContent=label;
       }
       if(where===map.exit){

@@ -2139,7 +2139,7 @@
       shared.classList.remove('dWorld');previous.prepend(shared);
     }
     let status='garage',countdown=0,records={},pending=0;
-    let greenAt=0,greenShown=0,heldSince=null;
+    let greenAt=0,greenShown=0,heldSince=null,signalLeft=0;
     const saveKey='iskra.drift.v1';
     // Keep unsaved records across garage visits, like personal best laps.
     // Merge other tabs' scores before retrying a write.
@@ -2247,6 +2247,9 @@
     function pause(){
       if(status==='film'){runFilm(false);return}
       if(status!=='race')return;
+      // The lights also run without a countdown in reduced motion. Freeze
+      // the time left at the last frame, but require a fresh handbrake press.
+      signalLeft=max(0,greenAt-last);
       mode('paused');
       el('.dModal .dEyebrow').textContent='Этаж −'+(level+2)+' · '+car.track.name;
       el('.dModal h2').textContent='Пауза';
@@ -2260,7 +2263,7 @@
     function resume(){
       if(status!=='paused')return;
       mode('race');last=performance.now();
-      if(!car.school&&!car.trial&&countdown>.65&&!car.launchUntil&&!car.missed)greenAt=last+countdown*1000-400;
+      if(signalLeft)greenAt=last+signalLeft;
       show();audio?.update(sound()?car:null);
     }
     function finish(){
