@@ -1468,7 +1468,8 @@ function open(opts={}){
   act.onclick=run;
   // Browsers omit click for a second thumb on the controls and sometimes
   // for a tap immediately after aiming the chair. Commit only on release.
-  for(const button of [act,go]){
+  for(const button of [act,go,bump,el('Game'),el('Nav'),el('Lift')]){
+    const chairControl=button===act||button===go;
     let tap=null;
     button.addEventListener('touchstart',e=>{
       tap=e.touches.length>1&&(joystick!==null||look)
@@ -1478,11 +1479,12 @@ function open(opts={}){
     button.addEventListener('touchend',e=>{
       const t=e.changedTouches[0],start=tap;
       tap=null;
-      if(!e.cancelable||(!start&&!view?.horns?.phase))return;
+      if(!e.cancelable||(!start&&!(chairControl&&view?.horns?.phase)))return;
       e.preventDefault();
       // Walking while holding a button can put a different action under it.
       if(start&&(t.identifier!==start.id||here!==start.station||button.textContent!==start.label))return;
-      if(document.elementFromPoint(t.clientX,t.clientY)===button)button.click();
+      // The route label and lift icon are children of their buttons.
+      if(!button.hidden&&button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
     },{passive:false});
   }
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};

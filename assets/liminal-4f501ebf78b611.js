@@ -45,8 +45,10 @@ window.iskraLiminal=(()=>{
               if(first&&z===0&&row===-1){
                 const bit=i===start&&side===1?1:i===start-2&&side===1?2:i===start+2&&side===-1?4:0;
                 if(bit)fixtures[fixtures.length-1].star=bit;
+                if(i===start&&side===-1)fixtures[fixtures.length-1].panorama=true;
               }
-              add('seat',px,pz+.35,.34,.36);
+              // Adjacent chairs leave only an 18 cm slit between their wheels.
+              add('seat',px,pz+.35,first?.44:.34,.36);
               if(first?abs(px)<2&&!clock||abs(px)>8&&row<0:roll>.88)
                 add('plant',px-side*.966,pz,.206,.563);
             }
@@ -178,13 +180,17 @@ window.iskraLiminal=(()=>{
       }
       g.putImageData(image,0,0);
     }
-    const wall=art(T,512,320,(g,w,h)=>{
+    const wall=art(T,256,160,(g,w,h)=>{
       const wash=g.createLinearGradient(0,0,0,h);
       for(const [p,c] of [[0,'#777c84'],[.15,'#eeeef2'],[.4,'#fffef8'],[1,'#9a9690']])wash.addColorStop(p,c);
       g.fillStyle=wash;g.fillRect(0,0,w,h);
-      for(let x=0;x<w;x+=32){
-        g.fillStyle='#29303b28';g.fillRect(x,0,1,h);
-        g.fillStyle='#ffffff42';g.fillRect(x+1,0,1,h);
+      for(let x=0;x<w;x+=16){
+        g.fillStyle='#29303b21';g.fillRect(x,0,1,h);
+        g.fillStyle='#ffffff31';g.fillRect(x+1,0,1,h);
+        if(x%64===0){
+          g.fillStyle='#28324450';g.fillRect(x,0,1,h);
+          for(const y of [13,h-14])g.fillRect(x+3,y,1,1);
+        }
       }
       grain(g,w,h,12);
     });
@@ -216,17 +222,23 @@ window.iskraLiminal=(()=>{
       g.fillStyle=sheen;g.fillRect(0,0,w,h/2);g.translate(0,h/2);g.fillRect(0,0,w,h/2);
       grain(g,w,h,19);
     });
-    const tiles=art(T,512,512,(g,w,h)=>{
-      g.fillStyle='#86888b';g.fillRect(0,0,w,h);
-      for(let i=0;i<w;i+=128){
-        g.fillStyle='#b7b9bc';g.fillRect(i+2,0,112,h);
-        g.fillStyle='#686974';g.fillRect(i+6,0,4,h);
+    const tiles=art(T,256,256,(g,w,h)=>{
+      g.fillStyle='#5c6671';g.fillRect(0,0,w,h);
+      for(let x=0;x<w;x+=64){
+        const wash=g.createLinearGradient(x,0,x+57,0);
+        for(const [p,c] of [[0,'#7b858d'],[.12,'#b3b9c1'],[.8,'#c2c6c7'],[1,'#929aa2']])
+          wash.addColorStop(p,c);
+        g.fillStyle=wash;g.fillRect(x+1,0,56,h);
+        g.fillStyle='#363e4944';
+        for(let j=10;j<55;j+=4)g.fillRect(x+j,0,1,h);
+        g.fillStyle='#ced0d3';g.fillRect(x+60,0,1,h);
       }
-      for(let j=12;j<h;j+=64){
-        g.fillStyle='#6c7076';g.fillRect(0,j,w,9);
-        g.fillStyle='#c3c8ca';g.fillRect(0,j,w,3);
+      for(let j=6;j<h;j+=32){
+        g.fillStyle='#444956';g.fillRect(0,j,w,4);
+        g.fillStyle='#c3c8ca';g.fillRect(0,j,w,2);
+        for(let x=0;x<w;x+=64)g.fillRect(x+59,j-2,4,7);
       }
-      grain(g,w,h,15);
+      grain(g,w,h,12);
     });
     const halo=art(T,128,128,g=>{
       const glow=g.createRadialGradient(64,64,0,64,64,64);
@@ -555,6 +567,23 @@ window.iskraLiminal=(()=>{
       g.fillStyle=r;g.fillRect(0,0,256,128);
       g.fillStyle='#a2bac51f';g.fillRect(0,7,256,2);g.fillRect(0,14,256,1);
     });
+    const skyline=print('panorama',200,100,(g,w,h)=>{
+      const sky=g.createLinearGradient(0,0,0,h);
+      sky.addColorStop(0,'#1c184f');sky.addColorStop(.72,'#ff9760');sky.addColorStop(1,'#4a2967');
+      g.fillStyle=sky;g.fillRect(0,0,w,h);
+      g.fillStyle='#fff2a0';g.beginPath();g.arc(143,43,21,0,2*PI);g.fill();
+      g.fillStyle='#101d42';
+      for(let i=0;i<20;i++)g.fillRect(10*i,65+sin(i*4)*14,11,50);
+      for(const x of [41,55,70])g.fillRect(x,x===55?24:39,12,55);
+      for(const x of [39,79,119,159])g.fillRect(x,0,2,h);
+    },1);
+    function city(image){
+      for(const map of [materials.panorama,materials.sleep]){
+        const c=map.image;
+        c.getContext('2d').drawImage(image,0,0,c.width,c.height);
+        map.needsUpdate=true;
+      }
+    }
     const desktop=print('code',384,216,g=>{
       g.fillStyle='#141f30';g.fillRect(0,0,384,216);
       g.fillStyle='#303c51';g.fillRect(0,0,384,15);g.fillRect(0,17,64,200);
@@ -672,7 +701,7 @@ window.iskraLiminal=(()=>{
             box(x,.65,z-.2,1.27,.96,.065,0x899299);
           }
           if(dist<12||clock){
-            const display=clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):
+            const display=clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):f.panorama?skyline:
               style<.13?brand:style<.31?desktop:idle;
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
@@ -1068,7 +1097,7 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,build,thread,dispose,door,midnight,follow};
+    return {scene,camera,build,thread,dispose,door,midnight,follow,city};
   }
   function hum(sound){
     const enabled=()=>typeof sound==='function'?sound():sound;
@@ -1154,6 +1183,8 @@ window.iskraLiminal=(()=>{
     const T=window.iskraInteriorKit.T;
     const seed=Math.floor(Math.random()*4294967296),map=maze(seed);
     const touch=!!navigator.maxTouchPoints||matchMedia('(pointer:coarse)').matches;
+    let eco=false;
+    try{eco=localStorage.getItem('iskra.visual.1')==='0'}catch{}
     const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
     const view=environment(T,map,seed),{scene,camera}=view;
     const baths=gallery.open(T,scene,camera,reduce,touch),haze=new T.Color(0x9daab6);
@@ -1199,7 +1230,10 @@ window.iskraLiminal=(()=>{
   font-size:1.22em;font-weight:650;border-bottom:2px solid #fff3c9}
 #liminal .lStick:not([hidden]) ~ .lExit{left:50%;transform:translateX(-50%);bottom:55%;font-size:1.06em}
 @media(max-width:700px){#liminal .lExit{left:50%;transform:translateX(-50%);bottom:55%;font-size:1.06em}#liminal header p{font-size:14px}#liminal nav{flex-direction:column;align-items:end;gap:5px}}
-@media(max-width:700px) and (min-height:430px){#liminal .lGuide[hidden] ~ .lExit{bottom:66%}}
+@media(max-width:700px) and (min-height:431px){
+ #liminal .lGuide[hidden] ~ .lExit{bottom:66%}
+ #liminal .lGuide{top:calc(var(--top) + 80px)}
+}
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 </style>
 <header><p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
@@ -1228,7 +1262,7 @@ window.iskraLiminal=(()=>{
     }
     function close(){
       if(closed)return;
-      closed=true;events.abort();cancelAnimationFrame(frame);audio.dispose();baths.dispose();view.dispose();
+      closed=true;puzzle?.();events.abort();cancelAnimationFrame(frame);audio.dispose();baths.dispose();view.dispose();
       renderer.dispose();renderer.forceContextLoss();root.close();root.remove();done(escaped);
     }
     function destination(){
@@ -1265,6 +1299,39 @@ window.iskraLiminal=(()=>{
     const toClock=()=>atan2(clock.x-p.x,p.z-clock.z+.14);
     const atClock=()=>hypot(p.x-clock.x,p.z-clock.z)<2.56;
     const stars=[start,start-2,start+2].map(i=>map.office(i).find(f=>f.star));
+    const screen=map.office(start).find(f=>f.panorama);
+    const atScreen=()=>p.x<-.42&&hypot(p.x-screen.x,p.z-screen.z)<2.38;
+    const cityKey='iskra.liminal.moscow.1';
+    let best=0,puzzle;
+    try{
+      const n=Number(localStorage.getItem(cityKey));
+      if(Number.isSafeInteger(n)&&n>=4)best=n;
+    }catch{}
+    async function panorama(){
+      if(!window.iskraPanorama)await window.iskraFloors.load(window.iskraFloorFiles.panorama);
+      return window.iskraPanorama;
+    }
+    if(best)panorama().then(game=>{if(!closed)view.city(game.picture())}).catch(()=>{});
+    async function playCity(){
+      chapter=true;reset();cancelAnimationFrame(frame);leave.hidden=true;
+      tip.hidden=false;tip.textContent='Включаем монитор…';
+      function resume(won,message){
+        if(closed)return;
+        puzzle=null;chapter=false;reset();fit();
+        tip.textContent=message||(won?'Москва на всех спящих экранах!':'Найди освещённую дверь.');
+        tip.hidden=false;hintUntil=age+5;
+        root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+      }
+      try{
+        const game=await panorama();
+        if(closed)return;
+        puzzle=game.open({touch,best,done:resume,chime:audio.chime,win(moves,image){
+          best=best?min(best,moves):moves;
+          try{localStorage.setItem(cityKey,String(best))}catch{}
+          view.city(image);
+        }});
+      }catch(e){console.warn('Панорама',e);resume(false,'Нет сигнала. Попробуй ещё раз.')}
+    }
     const lightKey='iskra.liminal.lights.1';
     // Low three bits are the discovered stations. Only a completed row can be switched off.
     let lights=0,hintUntil=7;
@@ -1284,8 +1351,8 @@ window.iskraLiminal=(()=>{
     function clue(){
       const next=stars.find(f=>!(lights&f.star));
       if(!next)return 'Гирлянда 17 · 3/3. Управляй огнями у любой звезды.';
-      const side=next.x>p.x?'справа':'слева';
-      return 'Гирлянда 17 · '+collected()+'/3. Звезда '+side+' в первом ряду у лифта.';
+      const side=next.x>0?'справа':'слева';
+      return 'Гирлянда 17 · '+collected()+'/3. Звезда '+side+' от лифта.';
     }
     function switchStar(f){
       const complete=(lights&7)===7;
@@ -1324,6 +1391,7 @@ window.iskraLiminal=(()=>{
     function exit(){
       if(escaped||chapter)return;
       if(atClock())return readClock();
+      if(atScreen())return playCity();
       const star=station();
       if(star)return switchStar(star);
       if(gallery.landing(p)){
@@ -1387,12 +1455,14 @@ window.iskraLiminal=(()=>{
       place();
       view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt);
       const landing=gallery.landing(p);
-      const monitor=atClock(),star=!monitor&&station();
-      leave.hidden=!landing&&!monitor&&!star&&where!==map.exit;
+      const monitor=atClock(),city=!monitor&&atScreen(),star=!monitor&&!city&&station();
+      leave.hidden=!landing&&!monitor&&!star&&!city&&where!==map.exit;
       if(!leave.hidden){
-        const left=sin((star?atan2(star.x-p.x,p.z-star.z):toClock())-yaw);
-        const arrow=(!monitor&&!star)||abs(left)<.45?'':left<0?'← ':'→ ';
+        const target=city?screen:star;
+        const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
+        const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
         const action=monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+          city?'Окно в Москву':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
         const label=arrow+action+(touch?'':' · E');
@@ -1424,7 +1494,7 @@ window.iskraLiminal=(()=>{
     function fit(){
       mirrorAt=-1;
       const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;
-      renderer.setPixelRatio(min(devicePixelRatio,1.65,Math.sqrt(1760000/(w*h))));
+      renderer.setPixelRatio(min(devicePixelRatio,eco?1.25:1.65,Math.sqrt((eco?850000:1760000)/(w*h))));
       renderer.setSize(w,h,false);baths.fit(w,h);camera.aspect=w/h;
       camera.fov=clamp(74+19*(1-camera.aspect),65,87);
       camera.updateProjectionMatrix();
@@ -1484,7 +1554,7 @@ window.iskraLiminal=(()=>{
     on(pad,'lostpointercapture',releaseStick);
     on(canvas,'webglcontextlost',close);
     if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.';
-    else tip.textContent='Найди выход. '+clue();
+    else tip.textContent='Найди выход. Слева «Окно в Москву». '+clue();
     root.prepend(canvas);document.body.append(root);root.showModal();root.focus({preventScroll:true});
     fit();place();frame=requestAnimationFrame(loop);
   }
