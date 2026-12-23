@@ -788,7 +788,7 @@ window.iskraPromenade=async function(opts){
       // may still be on the joystick or canvas after reaching the lift.
       if(stickId==null&&!drag&&![...e.touches].some(t=>t.target===canvas||stick.contains(t.target)))return;
     }else if(mode!=='menu'&&mode!=='talk'&&mode!=='finch')return;
-    if(drag)drag.multitouch=true;
+    if(drag)drag.tap=false;
     walkTap={button,id:e.changedTouches[0].identifier,mode,near,target};
   });
   listen(panel,'touchcancel',()=>{walkTap=null});
@@ -849,20 +849,23 @@ window.iskraPromenade=async function(opts){
   stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
     if(stickId!==e.pointerId)return;stickId=null;axis.x=axis.z=0;stick.firstChild.style.transform='';
   };
+  const nearPress=e=>hypot(e.clientX-drag.x,e.clientY-drag.y)<8;
   canvas.onpointerdown=e=>{
     if(mode==='menu'){setMode('walk');return}
     if(mode!=='walk'||drag)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,tap:true};
   };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
+    // Looking around and returning to the starting point is still a drag.
+    if(!nearPress(e))drag.tap=false;
     yaw=drag.yaw+(drag.x-e.clientX)*.006;
     pitch=clamp(drag.pitch+(e.clientY-drag.y)*.003,-.27,.45);
   };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(drag?.id!==e.pointerId)return;
-    const click=!drag.multitouch&&e.type==='pointerup'&&hypot(e.clientX-drag.x,e.clientY-drag.y)<8;
+    const click=drag.tap&&e.type==='pointerup'&&nearPress(e);
     drag=null;
     if(!click)return;
     const x=e.clientX,y=e.clientY;

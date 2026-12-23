@@ -590,6 +590,13 @@ window.iskraAfterhours=(()=>{
       'Разбей четыре синих куба за четыре броска. Потяни шар влево и вниз, затем отпусти.',runner?'Бежать':'К броску');
     el('.ahExit').onclick=()=>shutdown();
     pause.onclick=suspend;main.onclick=begin;
+    // A second finger does not produce a click while the first holds
+    // the aim or lane. Allow sliding off the original button to cancel.
+    on(dialog,'pointerup',e=>{
+      if(e.pointerType!=='touch'||e.isPrimary)return;
+      const button=e.target.closest('button');
+      if(button?.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
+    });
     dialog.oncancel=e=>{e.preventDefault();shutdown()};
     on(window,'blur',e=>{if(e.target===window)suspend()});
     on(document,'visibilitychange',()=>{if(document.hidden)suspend()});
@@ -611,8 +618,10 @@ window.iskraAfterhours=(()=>{
       if(state!=='play'){if(state==='ready')begin();return}
       canvas.setPointerCapture(e.pointerId);game.down(...point(e));dirty=true;
     });
-    on(canvas,'pointermove',e=>{if(canvas.hasPointerCapture(e.pointerId)){game.move(...point(e));dirty=true}});
-    on(canvas,'pointerup',e=>{if(canvas.hasPointerCapture(e.pointerId)&&state==='play'){game.up(...point(e));dirty=true}});
+    // Touch implicitly captures even a pointer ignored by pointerdown.
+    const controlsGame=e=>e.isPrimary&&state==='play'&&canvas.hasPointerCapture(e.pointerId);
+    on(canvas,'pointermove',e=>{if(controlsGame(e)){game.move(...point(e));dirty=true}});
+    on(canvas,'pointerup',e=>{if(controlsGame(e)){game.up(...point(e));dirty=true}});
     on(canvas,'lostpointercapture',e=>{if(e.isPrimary){game.cancel();dirty=true}});
     on(canvas,'pointercancel',e=>{if(e.isPrimary){game.cancel();dirty=true}});
     let remaining=0;

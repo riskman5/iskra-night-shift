@@ -220,33 +220,42 @@ window.iskraLiminal=(()=>{
       }
       grain(g,w,h,12);
     });
-    // Staggered oak planks, with the light reflected below the linear pendants.
-    const boards=art(T,640,640,(g,w,h)=>{
-      g.fillStyle='#443933';g.fillRect(0,0,w,h);
-      for(let y=0;y<h;y+=32){
-        // Wrap each course at the tile boundary, including the grain around knots.
-        const offset=floor(random()*156);
-        for(let j=0;j<3;j++){
-          const x=round(j*w/3)-offset,k=floor(random()*23),knot=42+random()*116;
-          for(const left of [x,x+w]){
-            if(left>=w)continue;
-            g.fillStyle='rgb('+(89+k)+','+(74+k)+','+(64+k)+')';
-            g.fillRect(left,y,213,31);
-            g.fillStyle='#ffdfbe35';g.fillRect(left,y,213,1);g.fillRect(left,y,1,31);
-            for(let i=0;i<19;i++){
-              const v=y+2+i*1.48,b=(i-9)*exp(-((i-9)**2)/26);
-              g.strokeStyle=i%3?'#39251d37':'#ffe2b81f';g.lineWidth=.7;
-              g.beginPath();g.moveTo(left,v);
-              g.bezierCurveTo(left+42,v-2,left+knot-30,v+b*2.6,left+knot,v+b);
-              g.quadraticCurveTo(left+knot+24,v-b*.8,left+213,v);g.stroke();
+    // Staggered oak. Bend the long fibres around occasional knots, then
+    // wrap each course (including the bevels) across the tile boundary.
+    const boards=art(T,512,480,(g,w,h)=>{
+      const sheet=g.createImageData(w,h),pixels=sheet.data,rings=new Float32Array(320);
+      for(let row=0;row<h;row+=24){
+        let left=floor(random()*w);
+        for(let j=0,remaining=w;j<3;j++){
+          const length=j===2?remaining:144+floor(random()*52);
+          const tone=88+random()*26,warm=random()*6,phase=random()*6;
+          const knot=random()<.34,kx=24+random()*(length-48),ky=6+random()*12;
+          const slope=(random()-.5)*.049;
+          // Sample the growth rings once per plank. Eight spare rows
+          // either side cover the grain's drift along the longest piece.
+          for(let k=0;k<rings.length;k++){
+            const t=k/8-8;
+            rings[k]=7*sin(1.48*t+phase+1.18*sin(.59*t))+.65*warm*sin(3.21*t+phase)+5*sin(.43*t+phase);
+          }
+          for(let x=0;x<length;x++){
+            const dx=(x-kx)*(.28+.04*warm),bow=x*slope+1.14*sin(x*.043+phase)+.27*sin(x*.119);
+            let i=4*(row*w+(left+x)%w);
+            for(let y=0;y<24;y++,i+=4*w){
+              const dy=y-ky,r=dx*dx+dy*dy,flow=knot?1/(1+r*.055):0;
+              const v=y+bow*(1-flow)-dy*flow,noise=(random()-.5)*15;
+              let c=tone+noise+rings[round((v+8)*8)]-33*flow*flow;
+              if(!y||!x)c-=28;
+              else if(y===1||x===1)c+=14;
+              pixels[i]=c+warm;pixels[i+1]=c-15;pixels[i+2]=c-24-warm;pixels[i+3]=255;
             }
           }
+          left+=length;remaining-=length;
         }
       }
+      g.putImageData(sheet,0,0);
       const sheen=g.createLinearGradient(0,0,0,h/2);
       for(const [p,c] of [[0,'#b9d9ff00'],[.5,'#d4e6ff36'],[1,'#b9d9ff00']])sheen.addColorStop(p,c);
       g.fillStyle=sheen;g.fillRect(0,0,w,h/2);g.translate(0,h/2);g.fillRect(0,0,w,h/2);
-      grain(g,w,h,19);
     });
     const tiles=art(T,256,256,(g,w,h)=>{
       g.fillStyle='#5c6671';g.fillRect(0,0,w,h);
@@ -1123,7 +1132,10 @@ window.iskraLiminal=(()=>{
       if(previous===i&&lights===state&&staged===objects)return;
       previous=i;lights=state;staged=objects;
       lastView.identity();
-      batches.forEach((o,j)=>o.count=reserved[j]);
+      // From the lift aisle all office batches are on this side of the
+      // water. Restore them to the mirror as we approach the arch.
+      const layer=lobby(i)&&cz(i)===0?1:0;
+      batches.forEach((o,j)=>{o.count=reserved[j];o.layers.set(layer)});
       for(const group of furniture){group.count=0;group.indices.fill(-1)}
       for(let v=-5;v<=5;v++)for(let u=-5;u<=5;u++){
         if(i%N+u<0||i%N+u>=N||floor(i/N)+v<0||floor(i/N)+v>=N)continue;
