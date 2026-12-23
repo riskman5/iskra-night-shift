@@ -246,7 +246,8 @@ function journey(root,view,from,to,skin,cancel,sound){
   }
   pause.onpointerdown=skip.onpointerdown=e=>{
     handled=null;
-    if(finger===null||e.isPrimary||e.button!==0)return;
+    // Pausing removes the stick, but the first finger can still be down.
+    if((finger===null&&!paused)||e.isPrimary||e.button!==0)return;
     e.preventDefault();handled=e.pointerId;activate(e.currentTarget);
   };
   pause.onclick=skip.onclick=e=>{

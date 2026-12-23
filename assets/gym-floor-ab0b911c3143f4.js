@@ -382,10 +382,13 @@ window.iskraGymFloor=(()=>{
     // Intervals do not advance the workout or touch the wallet.
     const recordKey='iskra.gym.tempo.1';
     let toBelt=false,race=null,bestScore=0;
-    try{
-      const n=Number(localStorage.getItem(recordKey));
-      if(Number.isInteger(n)&&n>=0&&n<=100)bestScore=n;
-    }catch{}
+    // Another tab can finish a run while we walk or hold a split.
+    function syncBest(){
+      try{
+        const n=Number(localStorage.getItem(recordKey));
+        if(Number.isInteger(n)&&n>bestScore&&n<=100)bestScore=n;
+      }catch{}
+    }
     pad.hidden=!touch;
     const layout=matchMedia('(orientation: landscape)');
     function clearGesture(){
@@ -420,6 +423,7 @@ window.iskraGymFloor=(()=>{
         reset();toBelt=auto=true;return;
       }
       reset();p.running=true;p.belt=runTime=distance=0;speed=6;
+      syncBest();
       const plans=[[8,11,7,10],[9,7,10,13],[8,10,13,9]];
       race={targets:plans[Math.floor(Math.random()*plans.length)],index:0,elapsed:0,
         started:false,matched:0,score:0,done:false};
@@ -446,6 +450,7 @@ window.iskraGymFloor=(()=>{
           r.elapsed=r.matched=0;
           if(++r.index===r.targets.length){
             r.done=true;
+            syncBest();
             const record=r.score>bestScore;
             bestScore=max(bestScore,r.score);
             let note=record?'Новый рекорд':'Рекорд · '+bestScore;

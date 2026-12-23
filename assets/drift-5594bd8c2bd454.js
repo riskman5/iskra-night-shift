@@ -2411,7 +2411,14 @@
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);
     el('#driftTrial').onclick=()=>start(false,true);
-    go.onclick=()=>status==='paused'?resume():start(false,!!car.trial);
+    // The steering thumb can stay down between Pause and Continue.
+    listen(go,'pointerdown',e=>{
+      if(status==='paused'&&e.button===0&&!e.isPrimary){e.preventDefault();resume()}
+    });
+    go.onclick=()=>{
+      if(status==='paused')resume();
+      else if(status==='finish')start(false,!!car.trial);
+    };
     el('.dBack').onclick=()=>garage(level);
     el('.dClose').onclick=el('.dExit').onclick=exit;
     el('.dPause').onclick=pause;
