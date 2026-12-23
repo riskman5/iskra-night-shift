@@ -556,8 +556,25 @@ window.iskraLiminal=(()=>{
     }
     const desk=fixture(buildDesk,164),seat=fixture(buildSeat,56),planter=fixture(buildPlanter,80);
     const green=fixture(buildPod,40),pink=fixture((...tools)=>buildPod(...tools,true),40);
+    // Bake the pendant highlights into the glass once, including after
+    // the panorama wakes up. The rows still share the same screen maps.
+    function reflectLights(c){
+      const g=c.getContext('2d'),w=c.width,h=c.height;
+      g.save();g.scale(w,h);
+      const sheen=g.createLinearGradient(.04,0,.84,.64);
+      for(const [u,tint] of [[0,'#e5f8ff35'],[.28,'#b3d9f412'],[.29,'#aac5ec04'],[1,'#08132918']])
+        sheen.addColorStop(u,tint);
+      g.fillStyle=sheen;g.fillRect(0,0,1,1);
+      g.transform(1,-.065,.14,1,0,.035);
+      for(const x of [-.12,.45]){
+        g.fillStyle='#d3f6ff17';g.fillRect(x,.074,.51,.047);
+        g.fillStyle='#e1fbff42';g.fillRect(x,.09,.51,.012);
+      }
+      g.restore();
+    }
     function print(key,w,h,paint,n=164,alpha=false){
       materials[key]=art(T,w,h,paint);
+      if(['panorama','code','bank'].includes(key))reflectLights(materials[key].image);
       return batch(flat,n,materials[key],false,alpha);
     }
     function shield(g,x,y,r){
@@ -626,7 +643,7 @@ window.iskraLiminal=(()=>{
       for(const map of [materials.panorama,materials.sleep]){
         const c=map.image;
         c.getContext('2d').drawImage(image,0,0,c.width,c.height);
-        map.needsUpdate=true;
+        reflectLights(c);map.needsUpdate=true;
       }
     }
     const desktop=print('code',384,216,g=>{

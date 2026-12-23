@@ -378,7 +378,8 @@ window.iskraLatte=function(root,tone){
   });
   // Rotation can move the button without changing the backing pixel size.
   on(window,'resize',cancel);
-  on(window,'blur',e=>{if(e.target===window)cancel()});
+  // A key held across Tab belongs to the old control. Pointer pours use capture.
+  on(window,'blur',e=>{if(e.target===window||typeof holder==='string')cancel()});
   on(document,'visibilitychange',()=>{if(document.hidden)cancel()});
   const watch=new ResizeObserver(fit);
   function dispose(){

@@ -782,7 +782,7 @@ window.iskraPromenade=async function(opts){
     const button=e.target.closest('button');
     if(!button)return;
     if(mode==='walk'){
-      if(![action,pin,nav,bird].includes(button))return;
+      if(![action,pin,nav,bird,exit].includes(button))return;
       // Choosing a route resets the movement axes. The original thumb
       // may still be on the joystick or canvas after reaching the lift.
       if(stickId==null&&!drag&&![...e.touches].some(t=>t.target===canvas||stick.contains(t.target)))return;

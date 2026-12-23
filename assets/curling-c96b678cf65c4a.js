@@ -131,7 +131,30 @@ window.iskraCurlingPhysics=(()=>{
     best.power=clamp(best.power+(random()-.5)*6.4,0,100);
     return best;
   }
-  return {create,launch,step,plan,result,preview};
+  // One yellow stone left. Index parity matches the teams in the 3D rack.
+  const puzzles=[
+    {title:'Вынос',goal:'Выбей синий за круги. Оставь жёлтый внутри.',
+      layout:[[.7,-4.65]],
+      solved:b=>result(b).side===0&&!result([b[0]]).closest,
+      hint:b=>!b[0].hit?'Целься в синий справа. Для выноса нужна сила около 90%.':
+        result([b[0]]).closest?'Синий ещё в кругах. Ударь сильнее и точно по центру камня.':
+        'Жёлтый ушёл за круги. Попробуй прямой удар по центру синего.'},
+    {title:'Подбивка',goal:'Подтолкни жёлтый слева ближе всех к центру.',
+      layout:[[.76,-4.65],[-.48,-2.8],[.5,-2.14]],
+      solved:b=>b[1].hit&&result(b).closest===b[1],
+      hint:b=>!b[1].hit?'Направь бросок на жёлтый слева. Стрелка покажет, куда он поедет.':
+        b[1].z<button-.5?'Слишком далеко. Снизь силу примерно до 70%.':
+        'Поверни стрелку на жёлтом камне к центру кругов. Хватит силы 70%.'},
+    {title:'Обход',goal:'С подкруткой встань ближе всех без касаний.',
+      layout:[[.4,-4.75],[.15,-1.94],[.8,-2.1],[1.62,-4.52],[-1.23,-4.4]],
+      solved:b=>b.at(-1).curl&&!b.at(-1).hit&&result(b).closest===b.at(-1),
+      hint:b=>b.at(-1).hit?'Обойди заслон слева. Подкрутка вправо вернёт камень к центру.':
+        'Целься на 0,8 м левее, подкрути вправо. Проверь, где закончится пунктир.'}
+  ];
+  function setup(index){
+    return puzzles[index].layout.map(([x,z],i)=>({x,z,side:1-i%2,vx:0,vz:0,angle:0,curl:0,out:false}));
+  }
+  return {create,launch,step,plan,result,preview,puzzles,setup};
 })();
 
 // A compact curling sheet for the winter garden. All measurements are in metres.
@@ -447,6 +470,18 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
 #curling .cKicker:before{content:"";width:2em;height:2px;background:currentColor}
 #curling p{margin:0 0 1em;text-wrap:pretty;line-height:1.47;max-width:29em;font-size:1.05em}
 #curling section button{margin-right:1em}
+#curling .cStage{margin-right:auto;color:var(--gold);font-weight:650}
+#curling .cAlt{display:flex;flex-direction:column;align-items:flex-start;margin-top:.6em;padding:0;font-weight:630}
+#curling .cAlt small{font-size:.88em;font-weight:450;color:#c6defc}
+#curling[data-task] .cMessage{text-wrap:balance}
+@media(max-aspect-ratio:9/10),(max-width:499px) and (max-height:500px){
+  #curling section .cAlt{margin:.6em auto 0;align-items:center}
+}
+@media(max-height:370px){
+  #curling section .cAlt{margin-top:.2em}
+  #curling .cKicker{display:none}
+  #curling section h2{margin:.15em 0}
+}
 @media(max-aspect-ratio:9/10){
   #curling aside{align-items:flex-end;text-align:center;justify-content:center;padding-bottom:max(var(--cb),5vh);
     background:linear-gradient(0deg,#020b22f2,rgba(4,14,39,.8) 22%,transparent 59%)}
@@ -500,7 +535,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
 }
 </style>
 <canvas></canvas>
-<header><output aria-label="Счёт в доме"><span class="cOwn">Искра</span><b>0</b><i></i><b>0</b><span class="cOther">Павел</span></output>
+<header><output aria-label="Счёт в доме"><span class="cOwn">Искра</span><b>0</b><i></i><b>0</b><span class="cOther">Павел</span></output><span class="cStage" hidden></span>
   <button aria-label="Пауза" aria-keyshortcuts="P" title="Пауза (P)"></button><button aria-label="Выйти">×</button></header>
 <footer>
   <div class="cMessage" role="status"></div><div class="cTips"></div>
@@ -511,9 +546,9 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   </div>
   <div class="cBrush" hidden><span>Камень пойдёт дальше и прямее</span><button aria-label="Тереть лёд"></button></div>
 </footer>
-<aside><section><div class="cKicker"></div><h2></h2><p></p><button class="cMain"></button></section></aside>`;
+<aside><section><div class="cKicker"></div><h2></h2><p></p><button class="cMain"></button><button class="cAlt"><span></span><small></small></button></section></aside>`;
   const el=q=>root.querySelector(q);
-  const [pause,exit,left,right,spinButton,send,brush,start]=root.querySelectorAll('button');
+  const [pause,exit,left,right,spinButton,send,brush,start,alt]=root.querySelectorAll('button');
   const [yellow,blue]=root.querySelectorAll('header b');
   const controls=el('.cControls'),force=el('#cForce'),message=el('.cMessage'),tips=el('.cTips');
   const flatCanvas=el('canvas');
@@ -560,6 +595,43 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   };
   // A short arrow shows the initial direction of the stone being struck.
   const arrow=[[-.05,.35],[.05,.35],[.05,.7],[.15,.7],[0,.98],[-.15,.7],[-.05,.7]];
+  const seriesKey='iskra.curling.hammer.1';
+  const count=sim.puzzles.length;
+  let progress={stage:0,throws:0,best:0},saved,task=null,outcome=null;
+  try{
+    saved=localStorage.getItem(seriesKey);
+    const data=JSON.parse(saved);
+    if(data&&Number.isSafeInteger(data.stage)&&data.stage>=0&&data.stage<count&&
+       Number.isSafeInteger(data.throws)&&data.throws>=data.stage&&
+       Number.isSafeInteger(data.best)&&(data.best===0||data.best>=count))progress=data;
+  }catch{}
+  function beginTask(){
+    task=sim.puzzles[progress.stage];outcome=null;
+    board=sim.setup(progress.stage);side=0;impact=null;age=sweep=0;
+    el('.cStage').textContent=(progress.stage+1)+' / '+count+'  ·  '+task.title;
+    setMode('aim');
+  }
+  function finishTask(){
+    const won=!!task.solved(board),tries=progress.throws+1;
+    const finished=won&&progress.stage+1===count;
+    const record=finished&&(!progress.best||tries<progress.best);
+    progress={stage:finished?0:progress.stage+Number(won),throws:finished?0:tries,
+      best:record?tries:progress.best};
+    // Do not overwrite a series advanced in another tab.
+    let stored=false;
+    try{
+      if(localStorage.getItem(seriesKey)===saved){
+        const next=JSON.stringify(progress);
+        localStorage.setItem(seriesKey,next);saved=next;stored=true;
+      }
+    }catch{}
+    outcome={won,finished,title:finished?'Серия пройдена!':won?'Есть!':'Ещё попытка?',
+      text:finished?'Бросков за серию — '+tries+' · '+(record&&stored?'Новый рекорд!':'Лучший результат — '+progress.best):
+        won?'Бросков — '+tries+'. Дальше — «'+sim.puzzles[progress.stage].title+'».':task.hint(board)};
+    if(!stored)outcome.text+=' Прогресс только до выхода из кёрлинга.';
+    message.textContent=won?task.title+' · Готово!':'Задача пока не решена';
+    tone(won?523:392,won?784:330,.44,.05);
+  }
   let renders=world?view3d():view2d();
   function setMode(next){
     const resume=mode==='pause';
@@ -570,6 +642,9 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     controls.hidden=tips.hidden=mode!=='aim';
     brushIce();
     el('.cBrush').hidden=mode!=='throw'||!!side||!!board.at(-1)?.hit;
+    root.toggleAttribute('data-task',!!task);
+    el('header output').hidden=!!task;
+    el('.cStage').hidden=!task;
     if(overlay){
       const intro=mode==='intro',over=mode==='over';
       // Only a settled stone scores. Pausing must not count a moving stone.
@@ -586,13 +661,26 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
         intro?'У каждого по три камня. Твои — жёлтые. Подведи камень ближе к центру кругов или выбей синий. Павел начинает.':
         'Очки дают камни в кругах, которые ближе к центру, чем лучший камень соперника. Стрелка показывает, куда пойдёт задетый камень. Щётка продлевает скольжение.';
       start.textContent=intro?'Играть':over?'Реванш':'Продолжить';
+      alt.hidden=!intro&&!task;
+      el('.cAlt span').textContent=task?'К партии':'Последний камень';
+      el('.cAlt small').hidden=!!task;
+      el('.cAlt small').textContent=(progress.throws?'Продолжить · '+(progress.stage+1)+' из '+count:'Три задачи на льду')+
+        (progress.best?' · Рекорд — '+progress.best:'');
+      if(task){
+        el('.cKicker').textContent='Последний камень';
+        el('p').textContent=over?outcome.text:task.goal;
+        if(over){
+          el('h2').textContent=outcome.title;
+          start.textContent=outcome.finished?'Ещё серия':outcome.won?'Дальше':'Повторить';
+        }
+      }
       start.focus({preventScroll:true});
     }else{
       el('header output').style.visibility='';
       if(mode==='aim'){
         tips.textContent=touch?'Веди по льду для прицела и силы':
           '← →  Прицел    ·    ↑ ↓  Сила    ·    Q E  Подкрутка    ·    Пробел  Бросок';
-        if(resume)adjust(aim,power,curl);else adjust(0,70,0);
+        if(resume)adjust(aim,power,curl,true);else adjust(0,70,0,true);
       }
       root.focus({preventScroll:true});
     }
@@ -600,9 +688,13 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       cancelAnimationFrame(raf);raf=null;last=0;
     }else requestDraw();
   }
-  function adjust(x,p,spin){
-    aim=clamp(Math.round(x*20)/20,-2.5,2.5);
-    power=clamp(Math.round(p),0,100);curl=spin;
+  function adjust(x,p,spin,refresh=false){
+    x=clamp(Math.round(x*20)/20,-2.5,2.5);
+    p=clamp(Math.round(p),0,100);
+    // Several pointer samples can map to the same guide. Always rebuild
+    // when entering aim, including after switching to the fallback canvas.
+    if(!refresh&&x===aim&&p===power&&spin===curl)return;
+    aim=x;power=p;curl=spin;
     el('#cPower').textContent=power+'%';force.value=power;
     el('#cAim').textContent=aim?(aim<0?'← ':'→ ')+String(abs(aim)).replace('.',',')+' м':'Центр';
     spinButton.textContent=['Влево','Прямо','Вправо'][curl+1];
@@ -613,7 +705,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     const out=abs(target.x)+.222>=2.6||abs(target.z)+.222>=7.8;
     const hint=obstacle?(obstacle.side?'На пути синий':'На пути свой'):out?'За границу льда':'';
     marker=hint?'#bd4626':'#113e75';
-    message.textContent=['Первый бросок','Второй бросок','Последний бросок'][Math.floor(board.length/2)]+(hint?' · '+hint:'');
+    message.textContent=task?task.goal:['Первый бросок','Второй бросок','Последний бросок'][Math.floor(board.length/2)]+(hint?' · '+hint:'');
     renders.aim();requestDraw();
   }
   function launch(who){
@@ -626,6 +718,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   function play(){
     if(mode==='pause'){toggle();return}
     if(mode!=='intro'&&mode!=='over')return;
+    if(task){beginTask();return}
     unlock();board=sim.create();impact=null;score();launch(1);
   }
   function shoot(){
@@ -643,11 +736,13 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       if(!moving){
         const r=score();
         age=0;setMode('view');
+        if(task){finishTask();return}
         message.textContent=board.at(-1).out?'Камень за линией':r.side<0?'Пока без очков':
           (r.side?'Ближе Павел':'Ближе Искра')+'  ·  '+Math.round(100*hypot(r.closest.x,r.closest.z+4.65))+' см';
       }
     }else if(mode==='view'&&age>1.3){
       age=0;
+      if(task){setMode('over');return}
       if(board.length===6){
         setMode('over');
         if(score().side===0)window.iskraMilestone?.('curling');
@@ -691,6 +786,10 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     root.close();root.remove();leave?.(!!world&&canvas===flatCanvas);
   }
   pause.onclick=toggle;exit.onclick=close;start.onclick=play;send.onclick=shoot;
+  alt.onclick=()=>{
+    if(!task){unlock();beginTask();return}
+    task=outcome=null;board=sim.create();side=1;age=sweep=0;impact=null;score();setMode('intro');
+  };
   left.onclick=()=>adjust(aim-.1,power,curl);right.onclick=()=>adjust(aim+.1,power,curl);
   force.oninput=()=>adjust(aim,+force.value,curl);
   spinButton.onclick=()=>adjust(aim,power,curl===1?-1:curl+1);
@@ -918,6 +1017,14 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       camera.rotation.set(-tilt,0,0,'YXZ');
       const margin=portrait?min(.12,58/h)*(1-travel):0;
       if(offset||margin)camera.setViewOffset(w,h,portrait?0:-w*.19*offset,portrait?h*(offset?.108:margin):0,w,h);
+      if(task&&(waiting||phase==='view'||over)){
+        // Frame both the button and the guards above the controls.
+        camera.position.set(base.x,8,base.z-1.95);
+        camera.rotation.set(-1.31,0,0,'YXZ');
+        camera.fov=max(49,2*Math.atan(.36*h/w)*180/PI);
+        const lift=waiting?min(.115,45/h):portrait&&over?.15:0;
+        camera.setViewOffset(w,h,portrait?0:-w*.19*offset,h*lift,w,h);
+      }
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
       pose(phase,elapsed);
       if(travel>0){
@@ -993,8 +1100,9 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       }
       ctx.fill();
       const top=min(58,.125*h),bottom=waiting?(w<=675&&(h>500||w<500)?(h<=500?116:154):h<=500?78:110):68;
-      const unit=max(8,min((h-top-bottom)/15.7,w/6));
-      ctx.translate(offset?w*.68:w/2,top+7.82*unit);
+      const close=task&&(waiting||phase==='view'||phase==='over');
+      const unit=max(8,min((h-top-bottom)/(close?6.55:15.7),w/6));
+      ctx.translate(offset?w*.68:w/2,close?top+(h-top-bottom)/2+4.08*unit:top+7.82*unit);
       ctx.scale(unit,unit);
       ctx.fillStyle='#14274d';ctx.fillRect(-2.78,-7.97,5.56,15.94);
       ctx.drawImage(ice,-2.6,-7.8,5.2,15.6);

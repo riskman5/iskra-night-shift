@@ -203,6 +203,9 @@ window.iskraBaths=(()=>{
       arch(0,z,3.06,3.19,.44,false);
       for(const s of [-1,1])arch(s*6.525,z,2.485,3.19,.44,false);
     }
+    // Keep the entire outer shell contiguous so a side view from the
+    // office can submit just these walls, without duplicating buffers.
+    const shellStart=idx.length;
     for(const s of [-1,1]){
       const x=s*13.42;
       brick(x,3.8,-37.8,.22,7.6,48.6,0,.81);
@@ -230,6 +233,7 @@ window.iskraBaths=(()=>{
       brick(0,.026,z,4.28,.052,.5,1);
       brick(0,.041,z,4.15,.027,.29,0);
     }
+    const shellCount=idx.length-shellStart;
     // A flooded staircase climbs into a sealed wall. Its twin hangs upside down.
     for(let i=0;i<23;i++){
       const h=(i+1)*.177;
@@ -268,7 +272,9 @@ window.iskraBaths=(()=>{
     const geo=new T.BufferGeometry();
     for(const [key,data,n] of [['position',pos,3],['normal',norm,3],['uv',uv,2],['finish',finish,2]])
       geo.setAttribute(key,new T.Float32BufferAttribute(data,n));
-    geo.setIndex(idx);hall.add(new T.Mesh(geo,ceramic));
+    geo.setIndex(idx);
+    const shell=new T.Mesh(geo,ceramic);
+    scene.add(shell);
     // Stainless ladder rails bend back into the tile. The float provides a scale reference.
     const steel=new T.ShaderMaterial({
       vertexShader:`varying vec3 P,N;
@@ -516,10 +522,18 @@ window.iskraBaths=(()=>{
     // office even when the player is looking away from the entire gallery.
     // Include the outer tiles, shafts, mist planes and both raised thresholds.
     const bounds={min:new T.Vector3(-16,-1,far-2),max:new T.Vector3(16,9,near+2)};
+    const aperture=z=>({min:new T.Vector3(-2.3,-.1,z-.4),max:new T.Vector3(2.3,3.6,z+.4)});
+    const entrance=aperture(near),exit=aperture(far);
     // Reframing a still photo changes the frustum without moving the walker.
     let nearby=true;
     function inFrame(clip){
-      hall.visible=nearby&&clip.intersectsBox(bounds);
+      shell.visible=nearby&&clip.intersectsBox(bounds);
+      // Inside the rectangular hall keep everything. From either office
+      // the only sight line to the water must cross the corresponding arch.
+      const z=camera.position.z;
+      hall.visible=shell.visible&&(z>near+.6?clip.intersectsBox(entrance):
+        z<far-.6?clip.intersectsBox(exit):true);
+      geo.setDrawRange(hall.visible?0:shellStart,hall.visible?Infinity:shellCount);
       return hall.visible;
     }
     function render(renderer){
