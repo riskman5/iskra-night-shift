@@ -554,6 +554,25 @@ function open(floor,leave,sound,wire=false){
     score();controls([['Начать',begin]]);
   }
   el('Exit').onclick=close;
+  if(floor===5&&!wire){
+    // A lane may still be held when the other thumb pauses or resumes.
+    // Commit the control on release and suppress its compatibility click.
+    let tap=null;
+    dlg.addEventListener('touchstart',e=>{
+      const button=e.target.closest('#faActions button,#faExit');
+      if(button&&e.touches.length>1)tap={button,id:e.changedTouches[0].identifier};
+    },{passive:true});
+    dlg.addEventListener('touchcancel',()=>{tap=null});
+    dlg.addEventListener('touchend',e=>{
+      if(!tap)return;
+      const t=Array.from(e.changedTouches).find(t=>t.identifier===tap.id);
+      if(!t)return;
+      const {button}=tap;tap=null;
+      if(!e.cancelable)return;
+      e.preventDefault();
+      if(button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
+    },{passive:false});
+  }
   dlg.oncancel=e=>{e.preventDefault();close()};
   document.body.append(dlg);dlg.showModal();
   document.addEventListener('visibilitychange',hide);

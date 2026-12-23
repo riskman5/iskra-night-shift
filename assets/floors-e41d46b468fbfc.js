@@ -574,7 +574,7 @@ function open(opts={}){
     ]);
     else say('Долями   /   4 этаж','К кому заглянем?',[
       to('Мира · дизайн','mira'),to('Лев · разработка','lev'),
-      to('Ася · продукт','asya'),to('Мастерская · Снежинка','studio'),
+      to('Ася · продукт','asya'),to('Мастерская · Снежинка и авиапочта','studio'),
       to('Игра · Ровный счёт','splitGame'),...venueChoices(to),chair,back
     ]);
   }
@@ -786,10 +786,11 @@ function open(opts={}){
       ]);
     }else{
       const delivered=order?.picked;
-      say('Мастерская   /   Долями',delivered?'Напитки на столе. Украсим открытку или мастерскую?':
-        'Здесь можно вырезать снежинку. А если принесёшь ребятам напитки из Дринкита, сложим фигурку для открытки.',[
+      say('Мастерская   /   Долями',delivered?'Напитки на столе. Можно украсить открытку или отправить письма коллегам.':
+        'Запусти самолётик с письмом или вырежи снежинку. Принесёшь напитки из Дринкита — сложим фигурку для открытки.',[
         delivered?['Сложить фигурку для открытки',()=>coffee(true)]:['Спуститься за напитками',()=>travel(3,'drinkit')],
-        [window.iskraPaper?.saved?'Изменить снежинку':'Вырезать снежинку',paperStudio],back
+        [window.iskraPaper?.saved?'Изменить снежинку':'Вырезать снежинку',()=>paperStudio(false)],
+        ['Игра · Авиапочта',()=>paperStudio(true)],back
       ]);
     }
   }
@@ -813,24 +814,25 @@ function open(opts={}){
     }
     window.iskraPaper.draw(cutout,pattern);
   }
-  function paperStudio(){
-    if(!window.iskraPaper){
+  function paperStudio(mail){
+    const studio=mail?window.iskraAirMail:window.iskraPaper;
+    if(!studio){
       say('Мастерская','Достаём бумагу…',[back]);
       const waiting=choices[0];
-      load(files.paper).then(()=>{
-        if(!closed&&choices[0]===waiting){resume();paperStudio()}
+      load(mail?files.mail:files.paper).then(()=>{
+        if(!closed&&choices[0]===waiting){resume();paperStudio(mail)}
       },()=>{
-        if(!closed&&choices[0]===waiting)say('Мастерская','Не удалось загрузить узоры.',[['Повторить',paperStudio],back]);
+        if(!closed&&choices[0]===waiting)say('Мастерская','Не удалось открыть мастерскую.',[['Повторить',()=>paperStudio(mail)],back]);
       });
       return;
     }
     stop();nested=true;
-    window.iskraPaper.open(dlg,note=>{
-      if(note)decorate();
+    studio.open(dlg,note=>{
+      if(note&&!mail)decorate();
       nested=false;last=performance.now();resume();
       if(note)cue.textContent=note;
       act.focus({preventScroll:true});
-    },sound);
+    },sound,reduced);
   }
   function lunchGame(){
     if(!window.iskraTrays){

@@ -2411,9 +2411,14 @@
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);
     el('#driftTrial').onclick=()=>start(false,true);
-    // The steering thumb can stay down between Pause and Continue.
-    listen(go,'pointerdown',e=>{
-      if(status==='paused'&&e.button===0&&!e.isPrimary){e.preventDefault();resume()}
+    // With one thumb still steering, the second touch produces no click.
+    // Confirm on release over the same button, so sliding off cancels Exit.
+    listen(modal,'pointerup',e=>{
+      if(status!=='paused'||e.isPrimary||e.button!==0)return;
+      const button=e.target.closest('button');
+      if(button?.contains(document.elementFromPoint(e.clientX,e.clientY))){
+        e.preventDefault();button.click();
+      }
     });
     go.onclick=()=>{
       if(status==='paused')resume();

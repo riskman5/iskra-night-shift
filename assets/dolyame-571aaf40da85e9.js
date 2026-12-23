@@ -1,7 +1,18 @@
 /* Moscow, fourth floor — the Dolyame product studio. Dimensions are in metres. */
 window.iskraDolyame = function (a) {
   'use strict';
-  const { T, box, cyl, ball, sign, plane, sky, rounded, shadow } = a;
+  const { T, box, ball, sign, plane, sky, shadow, eco } = a;
+  // Fine trim shares the room's instanced box. Desks, cushions and
+  // other full-size silhouettes keep their own bevels.
+  function rounded(x,y,z,w,h,d,c,r=.025,angle=0){
+    return Math.min(r,.49*w,.49*h,.49*d)<(eco?.014:.006)?
+      box(x,y,z,w,h,d,c,angle):a.rounded(x,y,z,w,h,d,c,r,angle);
+  }
+  function cyl(x,y,z,top,bottom,h,color,n=16){
+    const r=Math.max(top,bottom);
+    const limit=r<.012?6:r<.056?10:eco&&r<.17?16:n;
+    return a.cyl(x,y,z,top,bottom,h,color,Math.min(n,limit));
+  }
   const pi = Math.PI;
   const ink = 0x25292e, frame = 0x383c40, steel = 0x747c80;
   const ivory = 0xe7dfd1, linen = 0xbab5a8, honey = 0xc49962;
@@ -16,6 +27,15 @@ window.iskraDolyame = function (a) {
     return sheet;
   }
 
+  // Keep the design coordinates while rasterising directly at the target
+  // resolution. The calendar is redrawn into the same canvas after a choice.
+  function print(w,h,sheet=document.createElement('canvas')){
+    const f=eco?.625:1;
+    sheet.width=Math.round(w*f);sheet.height=Math.round(h*f);
+    sheet.getContext('2d').scale(sheet.width/w,sheet.height/h);
+    return sheet;
+  }
+
   function panelPath(g,x,y,w,h,r) {
     g.beginPath();
     if(g.roundRect)g.roundRect(x,y,w,h,r);
@@ -24,7 +44,8 @@ window.iskraDolyame = function (a) {
 
   // Grain and board joints are baked into the surface, even on the low graphics setting.
   function timber(floor) {
-    const sheet = canvas(floor ? 1024 : 512, floor ? 1024 : 128);
+    const size=eco?768:1024;
+    const sheet = canvas(floor ? size : 512, floor ? size : 128);
     const g = sheet.getContext('2d');
     let seed = 41;
     const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -32,7 +53,7 @@ window.iskraDolyame = function (a) {
     for (let row = 0; row < n; row++) {
       let x = -random() * 140;
       while (x < sheet.width) {
-        const w = floor ? 118 + random() * 90 : sheet.width + 150;
+        const w = floor ? (118 + random() * 90)*size/1024 : sheet.width + 150;
         g.fillStyle = 'hsl(' + (25 + random() * 4) + ', ' + (floor ? 25 : 32) + '%, ' + ((floor ? 39 : 52) + random() * 7) + '%)';
         g.fillRect(x, row * h, w + 1, h + 1);
         for (let j = 0; j < 13; j++) {
@@ -45,6 +66,16 @@ window.iskraDolyame = function (a) {
         g.fillStyle = 'rgba(65,49,39,.32)';
         g.fillRect(x, row*h, w, 1);
         if (floor) g.fillRect(x, row*h, 1, h);
+        g.fillStyle = '#ffe3aa30';
+        g.fillRect(x+1,row*h+1,w-2,.8);
+        if(floor&&(row+Math.floor(x/53))%3===0){
+          const u=x+w*.57,v=(row+.5)*h;
+          g.lineWidth=.9;
+          for(let j=0;j<4;j++){
+            g.strokeStyle=j%2?'#ffd8923d':'#40271947';
+            g.beginPath();g.ellipse(u,v,4+j*5,1+j*1.45,0,0,Math.PI*2);g.stroke();
+          }
+        }
         x += w;
       }
     }
@@ -167,10 +198,11 @@ window.iskraDolyame = function (a) {
     g.fill();g.restore();
   }
   function carpet(x,z,w,d,c) {
-    const sheet=canvas(512,512),g=sheet.getContext('2d');
-    g.fillStyle=c;g.fillRect(0,0,512,512);
-    const h=512*d/w;
-    g.save();g.scale(1,w/d);
+    const runner=d>w,h=512*d/w;
+    const width=runner?(eco?320:448):(eco?320:512);
+    const sheet=canvas(width,Math.round(width*d/w)),g=sheet.getContext('2d');
+    g.save();g.scale(sheet.width/512,sheet.height/h);
+    g.fillStyle=c;g.fillRect(0,0,512,h);
     const edge=g.createRadialGradient(256,h*.5,0,256,h*.5,h*.72);
     edge.addColorStop(0,'#dfb8e219');edge.addColorStop(1,'#16062267');
     g.fillStyle=edge;g.fillRect(0,0,512,h);
@@ -187,15 +219,42 @@ window.iskraDolyame = function (a) {
       crystal(g,142,h-102,15,'#e9cde4b0');
       g.restore();
     }
-    g.restore();
-    for(let y=1;y<512;y+=3){
-      g.fillStyle='#15182d27';g.fillRect(0,y,512,1);
-      g.fillStyle='#e7e6ff0e';g.fillRect(y,0,1,512);
+    // Gold thread follows the folds of the plane on the workshop desk.
+    if(runner){
+      for(const side of [-1,1]){
+        g.save();g.translate(256,0);g.scale(side,1);
+        g.strokeStyle='#ffdc99a1';g.lineWidth=3;g.setLineDash([6,9]);
+        g.beginPath();g.moveTo(105,h-25);g.bezierCurveTo(246,h-196,78,763,137,568);
+        g.bezierCurveTo(180,419,198,225,50,125);g.stroke();g.setLineDash([]);
+        for(const [x,y,angle] of [[159,h-249,-.21],[151,444,.23]]){
+          g.save();g.translate(x,y);g.rotate(angle);
+          for(const s of [-1,1]){
+            g.beginPath();g.moveTo(0,-57);g.lineTo(s*40,43);g.lineTo(s*5,24);
+            g.lineTo(0,34);g.closePath();g.fillStyle=s===side?'#e7ac70':'#ffe2a6';g.fill();
+            g.fillStyle='#a66451';g.beginPath();g.moveTo(0,-57);g.lineTo(s*6,24);g.lineTo(0,34);g.fill();
+          }
+          g.restore();
+        }
+        g.restore();
+      }
     }
+    for(const x of [24,488]){
+      g.strokeStyle='#ffe8b48c';g.lineWidth=3;g.beginPath();
+      for(let y=36;y<h-28;y+=14){
+        g.moveTo(x-4,y-5);g.lineTo(x,y);g.lineTo(x+4,y-5);
+      }
+      g.stroke();
+    }
+    for(let y=1;y<h;y+=3){
+      g.fillStyle='#15182d27';g.fillRect(0,y,512,1);
+    }
+    g.fillStyle='#e7e6ff0e';
+    for(let x=1;x<512;x+=3)g.fillRect(x,0,1,h);
     for(let i=0;i<2;i++){
       g.strokeStyle=i===0?'#f7d4a5b0':'#ebc4e057';g.lineWidth=2;
-      panelPath(g,8+i*7,8+i*5,496-i*14,496-i*10,10);g.stroke();
+      panelPath(g,8+i*7,8+i*5,496-i*14,h-16-i*10,10);g.stroke();
     }
+    g.restore();
     const map=new T.CanvasTexture(sheet);map.colorSpace='srgb';map.anisotropy=8;
     const wool=new T.MeshLambertMaterial({map});
     const rug=new T.Mesh(new T.PlaneGeometry(w,d,Math.ceil(w*2),Math.ceil(d*2)),wool);
@@ -249,7 +308,7 @@ window.iskraDolyame = function (a) {
   // A punched paper lantern. The lit windows and cut-outs share one strip;
   // the folds narrow towards both brass end caps.
   function lanternPaper(){
-    const image=canvas(512,256),g=image.getContext('2d');
+    const image=print(512,256),g=image.getContext('2d');
     const light=g.createLinearGradient(0,0,0,256);
     for(const [at,c] of [[0,'#ad5942'],[.22,'#ffbc65'],[.49,'#fff5c5'],[.75,'#ffca74'],[1,'#a95235']]){
       light.addColorStop(at,c);
@@ -711,8 +770,8 @@ window.iskraDolyame = function (a) {
       const nose=[0,0,-1],fold=[0,.17,.7];
       for(const wing of [-1,1]){
         const edge=[wing*.88,.06,.75],tail=[wing*.13,0,.46];
-        facet(group,nose,edge,tail,paper[wing<0?4:0]);
-        facet(group,nose,tail,fold,paper[wing<0?5:1]);
+        facet(group,nose,edge,tail,paper[wing<0?2:0]);
+        facet(group,nose,tail,fold,paper[wing<0?3:1]);
       }
     }else if(kind==='fir'){
       for(let k=0;k<3;k++){
@@ -754,7 +813,7 @@ window.iskraDolyame = function (a) {
   }
 
   function cuttingMat(x,y,z) {
-    const sheet=canvas(720,384),g=sheet.getContext('2d');
+    const sheet=print(720,384),g=sheet.getContext('2d');
     g.fillStyle='#1b5651';g.fillRect(0,0,720,384);
     for(let i=0;i<60;i++){
       const d=i*12;
@@ -775,7 +834,7 @@ window.iskraDolyame = function (a) {
   }
 
   function pegboard(x,z) {
-    const sheet=canvas(1024,320),g=sheet.getContext('2d');
+    const sheet=print(1024,320),g=sheet.getContext('2d');
     const light=g.createLinearGradient(0,0,0,320);
     light.addColorStop(0,'#edb77f');light.addColorStop(.08,'#a27461');
     light.addColorStop(.37,'#674f5b');light.addColorStop(1,'#382c43');
@@ -797,7 +856,7 @@ window.iskraDolyame = function (a) {
     rounded(x,1.543,z,3.456,1.147,.111,oak,.055);
     plane(x,1.543,z+.057,3.318,1.035,sheet);
     // Four pinned diagrams show how a square becomes the paper plane.
-    const steps=canvas(920,268),d=steps.getContext('2d');
+    const steps=print(920,268),d=steps.getContext('2d');
     const facet=(color,...points)=>{
       d.beginPath();d.moveTo(...points[0]);
       for(let k=1;k<points.length;k++)d.lineTo(...points[k]);
@@ -999,8 +1058,8 @@ window.iskraDolyame = function (a) {
   a.scene.add(glowBatch);
   function projectDisplay(kind, focus = '', canvas = document.createElement('canvas'), launched = false) {
     const board = kind === 'board';
-    canvas.width = board ? 1536 : 768;
-    canvas.height = board ? 400 : 432;
+    const width=board?1536:768,height=board?400:432;
+    print(width,height,canvas);
     const g = canvas.getContext('2d');
     const ink = '#25242b', muted = '#625f6c', lilac = '#cebef4';
     const periods = ['31 дек', '14 янв', '28 янв', '11 фев'];
@@ -1035,7 +1094,7 @@ window.iskraDolyame = function (a) {
     }
 
     g.fillStyle = '#faf9f7';
-    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillRect(0, 0, width, height);
     if (board) {
       panel(52, 33, 248, 39, 19, launched ? '#ccebd8' : '#ece7f4');
       text(launched ? 'Показ для команды' : 'Проверка прототипа', 72, 59, 21, 600);
