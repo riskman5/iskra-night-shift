@@ -2155,6 +2155,9 @@
     function syncRecords(score=0){
       let raw,saved;
       try{raw=localStorage.getItem(saveKey);saved=JSON.parse(raw)}catch{}
+      // A successful read replaces the old snapshot, including deletions.
+      // Only scores still waiting for a write can outlive a cleared record.
+      if(raw!==undefined)records={};
       for(let i=0;i<layouts.length;i++){
         const value=saved?.[i],queued=pendingScores.get(i)||0;
         const stored=Number.isSafeInteger(value)?value:0;

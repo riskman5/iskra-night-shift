@@ -21,7 +21,7 @@ window.iskraLiminal=(()=>{
   let gallery;
   const wing=20,period=4;
   // A pair of real booths on the central aisle, one on each dry bank.
-  const hall=start-2*N,farOffice=start-12*N;
+  const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2;
   const lineKey='iskra.liminal.line.1';
   const skyKey='iskra.liminal.aurora.1';
   function skyRecord(){
@@ -49,7 +49,11 @@ window.iskraLiminal=(()=>{
       if(rooms.has(i))return rooms.get(i);
       const fixtures=[],x=cx(i),z=cz(i),first=lobby(i);
       const add=(kind,x,z,w,d)=>fixtures.push({kind,x,z,w,d});
-      if(i!==exit&&!(abs(x)<gallery.span&&z<gallery.near&&z>gallery.far)){
+      if(i===orbitRoom){
+        // Keep the two open centre lines clear, including the guide from the west.
+        add('meeting',x,z-1.51,1.66,1.08);
+        for(const side of [-1,1])add('pane',x+side*1.78,z+2.25,.89,.035);
+      }else if(i!==exit&&!(abs(x)<gallery.span&&z<gallery.near&&z>gallery.far)){
         const random=randomFrom(seed+Math.imul(pattern(i),95471));
         for(const side of [-1,1]){
           const link=doors[i]&(side===1?2:8);
@@ -177,7 +181,7 @@ window.iskraLiminal=(()=>{
   function occupied(map,i,a,b,eye){
     for(const f of map.office(i)){
       // A monitor or a chair back can hide the entire walker from the lens.
-      const pad=eye&&f.kind!=='pod'?0:.31;
+      const pad=eye&&f.kind!=='pod'&&f.kind!=='pane'?0:.31;
       if(abs(a-f.x)<f.w+pad&&abs(b-f.z)<f.d+pad)return true;
     }
     return false;
@@ -266,23 +270,38 @@ window.iskraLiminal=(()=>{
       for(const [p,c] of [[0,'#b9d9ff00'],[.5,'#d4e6ff36'],[1,'#b9d9ff00']])sheen.addColorStop(p,c);
       g.fillStyle=sheen;g.fillRect(0,0,w,h/2);g.translate(0,h/2);g.fillRect(0,0,w,h/2);
     });
-    const tiles=art(T,256,256,(g,w,h)=>{
-      g.fillStyle='#5c6671';g.fillRect(0,0,w,h);
-      for(let x=0;x<w;x+=64){
-        const wash=g.createLinearGradient(x,0,x+57,0);
-        for(const [p,c] of [[0,'#7b858d'],[.12,'#b3b9c1'],[.8,'#c2c6c7'],[1,'#929aa2']])
-          wash.addColorStop(p,c);
-        g.fillStyle=wash;g.fillRect(x+1,0,56,h);
-        g.fillStyle='#363e4944';
-        for(let j=10;j<55;j+=4)g.fillRect(x+j,0,1,h);
-        g.fillStyle='#ced0d3';g.fillRect(x+60,0,1,h);
+    // Suspended acoustic cassettes. Bake the service channels, return
+    // grilles and pools of light from the two strips into a single map.
+    const tiles=art(T,192,192,(g,w,h)=>{
+      g.fillStyle='#495160';g.fillRect(0,0,w,h);
+      const metal=g.createLinearGradient(0,0,44,0);
+      for(const [t,c] of [[0,'#4c5665'],[.06,'#858f99'],[.1,'#c1c8c9'],[.82,'#adb6bf'],[.95,'#8e99a4'],[1,'#515b6a']])
+        metal.addColorStop(t,c);
+      for(let x=0;x<w;x+=48){
+        g.save();g.translate(x,0);
+        g.fillStyle=metal;g.fillRect(0,0,44,h);
+        g.fillStyle='#38425250';
+        for(let j=7;j<=38;j+=3)g.fillRect(j,0,1,h);
+        g.fillStyle='#dfe2db';g.fillRect(47,0,1,h);
+        // One recessed louvred vent between adjacent runs of desks.
+        const y=x%96?108:12;
+        g.fillStyle='#d8dfe0';g.fillRect(4,y,36,28);
+        g.fillStyle='#3b4453';g.fillRect(4,y,36,26);
+        g.fillStyle='#8f99a4';g.fillRect(5,y+1,34,24);
+        g.fillStyle='#313849';
+        for(let v=3;v<24;v+=3)g.fillRect(8,y+v,28,2);
+        g.fillStyle='#ffd456';g.fillRect(35,y+23,4,2);
+        g.restore();
       }
-      for(let j=6;j<h;j+=32){
-        g.fillStyle='#444956';g.fillRect(0,j,w,4);
-        g.fillStyle='#c3c8ca';g.fillRect(0,j,w,2);
-        for(let x=0;x<w;x+=64)g.fillRect(x+59,j-2,4,7);
+      for(let y=0;y<h;y+=96){
+        const spill=g.createLinearGradient(0,y,0,y+96);
+        for(const [t,c] of [[0,'#1d273862'],[.31,'#31364910'],[.5,'#fff5cf52'],[.69,'#31364910'],[1,'#1d273862']])
+          spill.addColorStop(t,c);
+        g.fillStyle=spill;g.fillRect(0,y,w,96);
+        g.fillStyle='#414654';g.fillRect(0,y,w,3);
+        g.fillStyle='#afb8c4';g.fillRect(0,y,w,1);
+        for(let x=0;x<w;x+=48)g.fillRect(x+43,y,5,5);
       }
-      grain(g,w,h,12);
     });
     const halo=art(T,128,128,g=>{
       const glow=g.createRadialGradient(64,64,0,64,64,64);
@@ -355,8 +374,8 @@ window.iskraLiminal=(()=>{
     const ceiling=batch(flat,165,materials.tiles),shade=batch(flat,580,materials.ao,false,true);
     // Each of the 11×11 bays needs two lamps and at most two sign posts.
     // Only the inner 5×5 can have mugs (four desks, two cylinders each).
-    const glare=batch(flat,185,materials.halo,false,true),basic=batch(boxGeo,2*121+4);
-    const box=batch(boxGeo,8100,null,true),rod=batch(post,2*121+8*25+6,null,true);
+    const glare=batch(flat,185,materials.halo,false,true),basic=batch(boxGeo,2*121+10);
+    const box=batch(boxGeo,8100,null,true),rod=batch(post,2*121+8*25+12,null,true);
     const coal=0x292635,metal=0x8e8380;
     camera.layers.enable(1);
     const H=3.08;
@@ -653,6 +672,13 @@ window.iskraLiminal=(()=>{
         const y=10+sin(x)*5;g.beginPath();g.moveTo(13+x*6,y);g.lineTo(13+x*6,y+24);g.stroke();
       }
     },2);
+    const orbitPlate=print('orbitSign',192,48,(g,w,h)=>{
+      g.fillStyle='#ffdc39';g.fillRect(0,0,w,h);
+      g.strokeStyle=g.fillStyle='#122338';g.lineWidth=3;
+      g.beginPath();g.arc(29,24,11,0,2*PI);g.fill();
+      g.beginPath();g.ellipse(29,24,21,5,-.48,0,2*PI);g.stroke();
+      g.font='bold 32px Arial';g.fillText('Орбита',59,35);
+    },3);
     const idle=print('sleep',256,128,g=>{
       const r=g.createLinearGradient(0,0,256,46);
       for(const [p,c] of [[0,'#11161a'],[.22,'#313b45'],[.76,'#0f141b'],[1,'#181e25']])r.addColorStop(p,c);
@@ -902,6 +928,98 @@ window.iskraLiminal=(()=>{
       rod(x,.785,z,.066,.044,.066,0xfff3d8);
       shadowPatch(x,.763,z,.26,.24,1,0xffffff,0,-PI/2);
     }
+    // One boardroom off the second aisle. The room uses the same seats,
+    // floor and glass as the rest of T-Space, even with the projector off.
+    function meeting(x,z){
+      const back=z-1.02;
+      box(x,1.51,back,5.2,2.91,.095,0x282737);
+      for(const s of [-1,1]){
+        for(let i=0;i<6;i++)box(x+s*(1.94+i*.116),1.52,back+.07,.076,2.9,.093,0xbd9369);
+        box(x+s*1.11,.35,z,.17,.71,.75,0x363744);
+        for(let j=-1;j<=1;j++){
+          const u=x+j*1.08,v=z+s*.73;
+          seat(u,v,(s===1?0:PI)+j*s*.12);
+          shadowPatch(u,.006,v,1.3,1.1,1,0xffffff,0,-PI/2);
+        }
+      }
+      box(x,1.76,back+.079,3.66,1.65,.068,0x080f18);
+      brand(x,1.76,back+.116,3.57,1.56,1,0xffffff);
+      orbitPlate(x,2.8,back+.084,1.04,.26,1,0xffffff);
+      box(x,.69,z,3.29,.081,.954,0x423530);
+      box(x,.744,z,3.39,.043,1.02,0xe2c398);
+      rod(x,.786,z,.33,.043,.33,coal);
+      rod(x,.813,z,.258,.016,.258,0x9cbbcb);
+      mug(x-1.35,z+.23);
+      box(x+1.18,.78,z+.18,.39,.023,.28,coal,-.2);
+      box(x+1.18,.795,z+.18,.35,.009,.25,0x549ab6,-.2);
+    }
+    let planets,moon,projecting=false;
+    function planetarium(on){
+      projecting=on;
+      if(planets&&!on)planets.visible=false;
+    }
+    // The projector plugs into the main camera, photo mode and disposal
+    // path. Build it once on demand, without another render target.
+    function makeProjection(){
+      planets=new T.Group();scene.add(planets);
+      planets.position.set(cx(orbitRoom),1.62,cz(orbitRoom)-1.51);
+      function part(geo,settings,x,y,z){
+        const m=new T.Mesh(geo,new T.MeshBasicMaterial(settings));
+        // Fill depth before the display, panelling and tiled wall behind it.
+        if(!settings.transparent)m.renderOrder=settings.map?-1:-2;
+        m.position.set(x,y,z);m.layers.set(1);planets.add(m);return m;
+      }
+      materials.chart=art(T,192,80,(g,w,h)=>{
+        const rand=randomFrom(1702),sky=g.createLinearGradient(0,0,43,h);
+        sky.addColorStop(0,'#050b21');sky.addColorStop(.52,'#253c69');sky.addColorStop(1,'#110f2c');
+        g.fillStyle=sky;g.fillRect(0,0,w,h);
+        g.fillStyle='#ffffff';
+        for(let i=0;i<320;i++){
+          g.globalAlpha=.25+rand()*.75;g.fillRect(rand()*w,rand()*h,1,1);
+        }
+        g.globalAlpha=1;g.strokeStyle='#91deffc4';g.lineWidth=.65;
+        for(const a of [1,-1]){
+          g.beginPath();
+          for(const [u,v] of [[16,31],[35,47],[47,40],[58,57],[72,38],[47,40],[35,47],[25,65]]){
+            const x=a===1?u:w-u,y=a===1?v:h-v;
+            g.lineTo(x,y);g.fillRect(x-1,y-1,2.5,2.5);
+          }
+          g.stroke();
+        }
+      });
+      materials.chart.anisotropy=1;
+      part(flat,{map:materials.chart},0,.14,-.9).scale.set(3.57,1.56,1);
+      const glow=part(flat,{map:materials.halo,transparent:true,depthWrite:false,color:0x55eeff},0,-.79,0);
+      glow.scale.set(2.5,1.45,1);glow.rotation.x=-PI/2;
+      // Bake the bands and side lighting into the sphere. The ring gaps
+      // are real openings, so the far arc disappears behind the planet.
+      const sphere=new T.SphereGeometry(.52,32,40),normal=sphere.attributes.normal,rgb=[];
+      for(let i=0;i<normal.count;i++){
+        const x=normal.getX(i),y=normal.getY(i),z=normal.getZ(i);
+        const light=.034+.95*max(0,-.75*x+.48*y+.37*z);
+        const belt=.72+.14*sin(27*y)+.11*cos(73*y)+.22*cos(11*y);
+        rgb.push(light*belt+.024,light*belt*belt*.63+.053,light*belt**3*.36+.14);
+      }
+      sphere.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      const planet=part(sphere,{vertexColors:true},0,0,0);
+      planet.rotation.set(.34,0,.32,'ZXY');
+      const ring=new T.BufferGeometry(),vertices=[],indices=[],tones=[];
+      for(const [a,b,c] of [[.624,.687,.41],[.695,.817,1],[.824,.879,.73],[.91,.958,.95],[.968,.99,.56]]){
+        const first=vertices.length/3;
+        for(let j=0;j<=48;j++){
+          const t=j*PI/24,k=c*(sin(t)<0&&cos(t)>.72?.22:1);
+          for(const r of [a,b]){
+            vertices.push(r*cos(t),0,r*sin(t));tones.push(k,k*.79,k*.56);
+          }
+          const n=first+2*j;
+          if(j<48)indices.push(n,n+1,n+2,n+1,n+2,n+3);
+        }
+      }
+      ring.setIndex(indices);ring.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      ring.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+      part(ring,{vertexColors:true,side:T.DoubleSide},0,0,0).rotation.copy(planet.rotation);
+      moon=part(new T.SphereGeometry(.078,12,8),{color:0x9fefff},0,0,0);
+    }
     function furnish(id,rand){
       const u=cx(previous),v=cz(previous);
       for(const f of map.office(id)){
@@ -909,7 +1027,15 @@ window.iskraLiminal=(()=>{
         if(dist>22)continue;
         const close=dist<10,watched=id===start-N&&x>0&&z>-size;
         if(dist<15)shadowPatch(x,.005,z,f.w*3.4,f.d*3.7,1,0xffffff,0,-PI/2);
-        if(kind==='plant'){
+        if(kind==='meeting'){
+          meeting(x,z);
+        }else if(kind==='pane'){
+          for(const s of [-1,1]){
+            glass(x,1.51,z,1.78,3.02,1,0xffffff,s<0?PI:0);
+            box(x+s*.873,1.51,z,.043,3.02,.065,0x303e45);
+          }
+          box(x,1.13,z,1.78,.055,.05,0x989da5);
+        }else if(kind==='plant'){
           if(dist<13)planter(x,z);
           else{
             box(x,.47,z,.39,.33,1.1,0x34383a);
@@ -1243,6 +1369,12 @@ window.iskraLiminal=(()=>{
           if(lit&&dist<16&&!ribbon)glare(x,H-.257,line,size*1.6,.81,1,0xe0f5ff,0,PI/2);
         }
         if(id===start-N)guide(0,z-1.51,0);
+        if(id===start+2-N){
+          // The sign faces the lift aisle, clear of the camera in the room.
+          box(x,2.4,z+2.44,1.78,.46,.071,coal);
+          orbitPlate(x,2.4,z+2.48,1.72,.43,1,0xffffff);
+          for(const s of [-1,1])box(x+s*.68,2.85,z+2.44,.019,.46,.019,coal);
+        }
         if(lobby(id)&&z===0&&abs(x)>4&&round(x/size)%period===0)guide(x,.63,PI/2);
         if(id===start-2*N)glare(x,.009,z-half+.18,6.8,5.24,1,0xa9d7fe,0,-PI/2);
         if(lobby(id)&&abs(x)>14&&round(x/size)%period===0&&z===-size)
@@ -1544,7 +1676,15 @@ window.iskraLiminal=(()=>{
       camera.updateProjectionMatrix();
       cullFurniture();
     }
-    function follow(p,yaw,pitch,age,stride,depth,skin,dt){
+    function follow(p,yaw,pitch,age,stride,depth,skin,dt,reduce){
+      if(projecting){
+        if(abs(p.x-cx(orbitRoom))<8&&abs(p.z-cz(orbitRoom))<9&&lobby(previous)){
+          if(!planets)makeProjection();
+          planets.visible=true;
+          const t=reduce?.48:age*.71;
+          moon.position.set(1.29*cos(t),.49*sin(t+.52),.77*sin(t));
+        }else if(planets)planets.visible=false;
+      }
       hero.visible=true;
       const height=gallery.steps(p.x,p.z),wet=height?0:depth;
       const s=sin(yaw),c=cos(yaw),lift=height-wet*.51;
@@ -1585,7 +1725,7 @@ window.iskraLiminal=(()=>{
       dial(materials.crt.image.getContext('2d'),true);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,planetarium,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1744,6 +1884,8 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 #liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
+#liminal[data-orbit] .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
+#liminal[data-orbit] .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
 #liminal .lLine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
   padding:var(--top) var(--edge) var(--foot);text-align:center;
   background:linear-gradient(#091520cb,transparent 22%,transparent 54%,#071626dd 81%,#061120)}
@@ -1810,6 +1952,10 @@ window.iskraLiminal=(()=>{
       if(turn)return atan2(turn.x-p.x,p.z-turn.z);
       if(where===map.exit)return atan2(cx(where)+dx[map.wall]*half-p.x,p.z-cz(where)-dz[map.wall]*half);
       const d=map.next[where],j=where+step[d];
+      // The boardroom opens to the west. From the projector aim for the
+      // mouth of that aisle, not the chair just beyond the centre mark.
+      if(where===orbitRoom&&d===3&&p.x>cx(where)-1&&p.z>=cz(where)-.3)
+        return atan2(cx(where)-half+.4-p.x,p.z-cz(where));
       // A diagonal to the next room can cut straight through a desk.
       // Return to the clear centre line first, as drawn by the floor guide.
       if(abs(d%2?p.z-cz(where):p.x-cx(where))>.3)
@@ -1835,6 +1981,22 @@ window.iskraLiminal=(()=>{
       if(!show||where===map.exit||escaped)return;
       if(reduce){yaw=destination();pitch=0}
       else aligning=true;
+    }
+    const orbitKey='iskra.liminal.orbit.1';
+    const inOrbit=()=>!lost&&where===orbitRoom&&p.z<cz(orbitRoom)+1.96;
+    let projector=false,orbitHint=false;
+    try{projector=localStorage.getItem(orbitKey)==='on'}catch{}
+    view.planetarium(projector);
+    function project(){
+      projector=!projector;
+      view.planetarium(projector);
+      if(projector){
+        reset();yaw=atan2(cx(orbitRoom)-p.x,p.z-cz(orbitRoom)+1.51);pitch=.12;
+      }
+      let note=projector?'Сатурн и Титан · Переговорная «Орбита».':'Проектор выключен.';
+      try{localStorage.setItem(orbitKey,projector?'on':'off')}catch{note+=' До выхода с этажа.'}
+      hintUntil=age+5;tip.textContent=note;tip.hidden=false;
+      audio.chime(projector?2:0);
     }
     const clock=map.office(start-N).find(o=>o.kind==='clock');
     const toClock=()=>atan2(clock.x-p.x,p.z-clock.z+.14);
@@ -2167,6 +2329,7 @@ window.iskraLiminal=(()=>{
         if(inReach())findPass();
         return;
       }
+      if(inOrbit())return project();
       if(atWatch())return inspect();
       if(atClock())return readClock();
       if(atScreen())return playCity();
@@ -2234,7 +2397,7 @@ window.iskraLiminal=(()=>{
         if(baths.depth(p)>0&&!gallery.steps(p.x,p.z))baths.ripple(p);
       }
       place();
-      view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt);
+      view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt,reduce);
       if(lost&&!lobby(where))cancelSearch();
       if(lost)scan();
       const hideSearch=show||!lost&&!entrance();
@@ -2243,6 +2406,12 @@ window.iskraLiminal=(()=>{
       const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
       const pink=atPink(),booth=pink?pinkBooth:boothAt();
+      const orbit=inOrbit();
+      if(orbit!==root.hasAttribute('data-orbit'))root.toggleAttribute('data-orbit',orbit);
+      if(!orbitHint&&!lost&&!show&&p.x>3.5&&p.x<11.5&&abs(p.z)<2){
+        orbitHint=true;tip.hidden=false;hintUntil=age+6;
+        tip.textContent='«Орбита» · Планетарий во втором проходе справа от лифта.';
+      }
       if(booth&&!show&&!hinted&&!loadingSky&&abs(p.z-pinkBooth.z)<2.28){
         hinted=true;tip.hidden=false;hintUntil=age+5;
         tip.textContent='Слева «Линия 17». Шагни вправо к розовой кабинке, чтобы '+(sky.best?'настроить':'включить')+' северное сияние.';
@@ -2252,13 +2421,13 @@ window.iskraLiminal=(()=>{
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
         tip.hidden=false;hintUntil=age+6;
       }
-      const hideAction=!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
+      const hideAction=!orbit&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
         const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+        const action=orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';

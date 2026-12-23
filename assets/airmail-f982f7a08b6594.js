@@ -183,8 +183,10 @@ window.iskraAirMail=(()=>{
     g.scale(scale,scale);
     const launch=q('#mailLaunch'),keys=[...dlg.querySelectorAll('footer button')];
     const key='iskra.airmail.1',record=key+'.best';
-    const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+    // null means no saved entry, undefined means we could not check it.
+    const read=k=>{try{return localStorage.getItem(k)}catch{return undefined}};
     function write(k,v){
+      if(k===key&&!routeReadable)return;
       try{
         const raw=JSON.stringify(v);
         localStorage.setItem(k,raw);
@@ -193,14 +195,19 @@ window.iskraAirMail=(()=>{
     }
     const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000;
     function best(){
-      const n=read(record);
-      return valid(n)&&n>=3?n:null;
-    }
-    let stage=0,tries=0,lastRead;
-    function restore(){
+      const raw=read(record);
+      if(raw===undefined)return;
       try{
-        const raw=localStorage.getItem(key);
-        if(raw===lastRead)return false;
+        const n=JSON.parse(raw);
+        return valid(n)&&n>=3?n:null;
+      }catch{return null}
+    }
+    let stage=0,tries=0,lastRead=null,routeReadable=false;
+    function restore(){
+      const raw=read(key);
+      routeReadable=raw!==undefined;
+      if(!routeReadable||raw===lastRead)return false;
+      try{
         const saved=raw===null?[0,0]:JSON.parse(raw);
         if(!Array.isArray(saved)||![0,1,2].includes(saved[0])||!valid(saved[1])||saved[1]<saved[0])return false;
         [stage,tries]=saved;
@@ -242,6 +249,11 @@ window.iskraAirMail=(()=>{
         g.lineTo(d.x+38,d.y-59);g.lineTo(d.x+52,d.y-74);g.stroke();
       }
     }
+    function syncAim(){
+      q('.amPair b').textContent=pitch+'°';q('.amPair:last-child b').textContent=power;
+      const bounds=[pitch<=10,pitch>=45,power<=3,power>=9];
+      keys.forEach((k,i)=>k.disabled=phase!=='aim'||bounds[i]);
+    }
     function sync(note){
       const ready=phase==='aim',last=phase==='landed'&&stage===2;
       dlg.dataset.phase=phase;
@@ -249,9 +261,7 @@ window.iskraAirMail=(()=>{
       const high=best();
       q('.amStats span').textContent='Броски · '+tries+(high?'　Рекорд · '+high:'');
       if(note)q('#mailNote').textContent=note;
-      q('.amPair b').textContent=pitch+'°';q('.amPair:last-child b').textContent=power;
-      const bounds=[pitch<=10,pitch>=45,power<=3,power>=9];
-      keys.forEach((k,i)=>k.disabled=!ready||bounds[i]);
+      syncAim();
       launch.querySelector('span').textContent=ready?'Запустить':last?'Ещё раз':phase==='flying'?'В полёте…':'Следующее письмо';
       launch.setAttribute('aria-disabled',String(phase==='flying'));
     }
@@ -278,7 +288,7 @@ window.iskraAirMail=(()=>{
       // Several drag samples can fall in the same angle and power step.
       if(a===pitch&&p===power)return;
       pitch=a;power=p;lastFire=-Infinity;
-      path=flight(d,pitch,power);sync();draw();
+      path=flight(d,pitch,power);syncAim();draw();
     }
     function land(){
       if(refreshRoute())return;
@@ -290,10 +300,10 @@ window.iskraAirMail=(()=>{
           write(key,[stage+1,tries]);
           sync(d.reply);
         }else{
-          const high=best();
-          if(!high||tries<high)write(record,tries);
+          const high=best(),improved=high!==undefined&&(!high||tries<high);
+          if(improved)write(record,tries);
           write(key,[0,0]);
-          sync('Все три письма на месте! '+(tries===3?'Три из трёх с первой попытки.':!high||tries<high?'Новый рекорд!':'Команда передаёт спасибо.'));
+          sync('Все три письма на месте! '+(tries===3?'Три из трёх с первой попытки.':improved?'Новый рекорд!':'Команда передаёт спасибо.'));
         }
         sound('arrival');
       }else{
