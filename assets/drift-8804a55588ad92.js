@@ -177,23 +177,40 @@
   const pendingScores=new Map();
   const seconds=(ms,digits=3)=>(ms/1000).toFixed(digits).replace('.',',')+' с';
   const lapTime=path=>path[path.length-1][0];
-  function readLap(track){
-    const key=lapKey(track),local=sessionLaps.get(key);
+  function parseLap(raw,track){
+    if(!raw||raw.length>80000)return;
     try{
-      const raw=localStorage.getItem(key);
-      if(!raw||raw.length>80000)return local;
       const path=JSON.parse(raw);
       if(!Array.isArray(path)||path.length<2||path.length>1500||
           path[0][0]!==0||path[0][1]!==0||lapTime(path)>90000||
-          path[path.length-1][1]!==round(track.length*1000))return local;
+          path[path.length-1][1]!==round(track.length*1000))return;
       for(let i=0;i<path.length;i++){
         const f=path[i],prev=path[i-1];
         if(!Array.isArray(f)||f.length!==5||!f.every(Number.isSafeInteger)||
             abs(f[2])>5800||abs(f[3])>680||abs(f[4])>670||
-            (prev&&(f[0]<=prev[0]||f[1]<=prev[1])))return local;
+            (prev&&(f[0]<=prev[0]||f[1]<=prev[1])))return;
       }
-      return local&&lapTime(local)<lapTime(path)?local:path;
-    }catch{return local}
+      return path;
+    }catch{}
+  }
+  function writeLap(key,path){
+    try{localStorage.setItem(key,JSON.stringify(path));sessionLaps.delete(key);return true}
+    catch{sessionLaps.set(key,path);return false}
+  }
+  function readLap(track){
+    const key=lapKey(track),local=sessionLaps.get(key);
+    let raw;
+    try{raw=localStorage.getItem(key)}catch{return local}
+    const path=parseLap(raw,track);
+    if(!local)return path;
+    // Retry a failed write when the track opens again. Another tab may
+    // already have saved a faster ghost while storage was unavailable.
+    if(path&&lapTime(path)<=lapTime(local)){
+      sessionLaps.delete(key);
+      return path;
+    }
+    writeLap(key,local);
+    return local;
   }
   function saveLap(car){
     const key=lapKey(car.track),path=[];
@@ -206,8 +223,7 @@
       }
       path.push([t,mm,round(f.lane*1000),round(f.heading*1000),round(f.slip*1000)]);
     }
-    try{localStorage.setItem(key,JSON.stringify(path));sessionLaps.delete(key);return true}
-    catch{sessionLaps.set(key,path);return false}
+    return writeLap(key,path);
   }
   // Interpolate by time for the car, by distance for the live split.
   function sampleLap(path,value,axis){

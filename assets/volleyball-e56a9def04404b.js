@@ -51,9 +51,15 @@ window.iskraSports.volleyball={
       gradient(g,h,[[0,'#2b65b4'],[.46,'#49afdc'],[.69,'#9bdbeb'],[.89,'#ffdea3'],[1,'#ffae84']]);
       g.fillRect(0,0,w,h);
       const sx=1118,sy=459;
+      // Low bands of warm haze beneath the cool cloud tops.
+      gradient(g,h,[[0,'#d281f000'],[.68,'#e789ff00'],[.82,'#e993af59'],[.94,'#ffb86ca2'],[1,'#ffaf7d00']]);
+      g.fillRect(0,0,w,h);
       const shine=g.createRadialGradient(sx,sy,19,sx,sy,300);
       shine.addColorStop(0,'#fffcd7');shine.addColorStop(.24,'#ffe99399');shine.addColorStop(1,'#ffd7bc00');
       g.fillStyle=shine;g.fillRect(0,0,w,h);
+      const disk=g.createRadialGradient(sx,sy,20,sx,sy,73);
+      disk.addColorStop(0,'#fff9c7');disk.addColorStop(.33,'#ffe594a3');disk.addColorStop(1,'#ffcf7a00');
+      g.fillStyle=disk;g.fillRect(sx-74,sy-74,148,148);
       ellipse(g,sx,sy,21,21,0,'#fffef1');
       for(let i=0;i<36;i++){
         const x=370+random()*1300,y=220+random()*258,s=.26+random();
@@ -120,7 +126,10 @@ window.iskraSports.volleyball={
           sea=mix(sea,vec3(.11,.38,.61),smoothstep(10.,70.,d));
           sea+=ripple*.09*(1.-smoothstep(3.,35.,d));
           sea=mix(vec3(.91,.73,.51),sea,smoothstep(.15,1.8,swell));
-          float glint=normalize(world-cameraPosition).x-.161;
+          // Match the horizon glow to the actual solar disk, even when
+          // the camera slides to follow the player along the baseline.
+          vec3 sun=vec3(15.61,8.8,-100.);
+          float glint=normalize(world-cameraPosition).x-normalize(sun-cameraPosition).x;
           float glare=exp(-85.*glint*glint);
           sea=mix(sea,vec3(1.,.92,.68),glare*(.38+.58*smoothstep(.28,.65,ripple)));
           // Broad sun path with sharper broken facets in the foreground.
@@ -129,6 +138,18 @@ window.iskraSports.volleyball={
           sea+=vec3(.95,.82,.55)*broken*glare*(1.-smoothstep(9.,52.,d));
           sea+=.57*foam+.23*(1.-smoothstep(.03,.12,abs(swell-.23-.05*c)));
           sea=mix(sea,vec3(.92,.79,.61),.38*smoothstep(35.,86.,d));
+          // Broken sail reflections below the hulls, rippled by the
+          // same waves as the sun path. The boats sit several metres apart.
+          if(d>23.){
+            vec2 hull=p.x>0.?vec2(12.,-54.):p.x< -12.?vec2(-19.,-65.):vec2(-8.,-46.);
+            float depth=p.y-hull.y;
+            float scale=depth/(cameraPosition.z-p.y);
+            float u=p.x-hull.x+(p.x-cameraPosition.x)*scale+1.6*ripple;
+            float tail=smoothstep(-.5,1.,depth)*(1.-smoothstep(3.,19.,depth));
+            float band=tail*(1.-smoothstep(1.2,2.6,abs(u)+.18*scale*cameraPosition.y));
+            vec3 tint=hull.x>0.?vec3(.01,.32,.35):hull.x< -12.?vec3(.9,.3,.28):vec3(1.,.57,.09);
+            sea=mix(sea,mix(tint,vec3(.99,.92,.75),smoothstep(-.2,.2,u)),band*(.42+.35*b));
+          }
           gl_FragColor=vec4(sea,smoothstep(.0,.2,swell));
         }`,
       transparent:true
@@ -275,6 +296,15 @@ window.iskraSports.volleyball={
             ellipse(g,x+dx,dz+z,.42,.07,0,'#653d3575');
           }
         }
+        // The board tails are buried in the sand, the tips are lit from the right.
+        for(let j=0;j<2;j++){
+          const x=(6.71+j*.82)*s,z=-1.85-j*.28,slope=s*(j?.13:-.11);
+          ellipse(g,x+sin(slope),z,.42,.115,0,'#61374085');
+          g.save();g.translate(x+sin(slope),z);
+          g.transform(1,0,-.86-sin(slope),.69,0,0);
+          ellipse(g,0,1.12,.365,1.35,0,'#47345351');
+          g.restore();
+        }
         g.strokeStyle='#92482d63';g.lineWidth=.12;
         g.beginPath();g.moveTo(4.52*s,0);g.lineTo(4.52*s-2.22,1.78);g.stroke();
         ellipse(g,s*4.52,0,.31,.29,0,'#73403469');
@@ -320,7 +350,12 @@ window.iskraSports.volleyball={
       rod.updateMatrix();
       const geo=rods.get(sides),v=geo.attributes.position;
       tint.setHex(color);
-      for(const j of geo.index.array){
+      // The fine stays, sunshade ribs and trunk sections meet other
+      // surfaces at their ends. Skip both circular fans in those joins.
+      const open=r<=.025||r!==r2;
+      const count=open?sides*6:geo.index.count;
+      for(let i=0;i<count;i++){
+        const j=geo.index.array[i];
         axis.fromBufferAttribute(v,j);
         const radius=axis.y>0?r2:r;
         axis.x*=radius;axis.z*=radius;axis.applyMatrix4(rod.matrix);
@@ -367,7 +402,7 @@ window.iskraSports.volleyball={
         const band=(a,t)=>[x+1.52*t*cos(a*PI/6),2.481-t*(.54+.04*sin((a-i)*PI)),z+1.52*t*sin(a*PI/6)];
         for(const a of [i,i+.5]){
           const b=band(a,.84),d=band(a,.9),e=band(a+.5,.84),f=band(a+.5,.9);
-          const ink=i%2?c:foam;
+          const ink=i%2?foam:c;
           face(ink,b,d,f);face(ink,b,f,e);
         }
         // Curved canvas valance, cream piping and a shaded fold under each rib.
@@ -441,9 +476,16 @@ window.iskraSports.volleyball={
       box(x,.23,z+.56,4.28,.116,.02,navy);
       box(x-.49,.54,z,1.61,.3,.81,foam);
       box(x-.49,.56,z+.426,1.35,.17,.011,navy);
-      face(c,[x,5.41,z],[x,.97,z],[x-2.25,.97,z]);
-      face(foam,[x+.18,5.08,z],[x+.18,.97,z],[x+2.67,.97,z]);
-      face(c,[x+.18,2.18,z+.014],[x+.18,1.86,z+.014],[x+2.08,1.86,z+.014]);
+      // Taut panels bow out between the mast and the trailing edge.
+      for(const s of [-1,1]){
+        const panel=(u,v)=>[x+(s>0?.18:0)+s*(s>0?2.49:2.25)*u*(1-v),
+          .97+(s>0?4.11:4.44)*v,z+.67*sin(PI*u)*(1-v)];
+        for(let i=0;i<3;i++)for(const [v,w,ink] of [[0,.17,c],[.17,.26,foam],[.26,.35,c],[.35,1,s>0?foam:c]]){
+          const a=panel(i/3,v),b=panel((i+1)/3,v),d=panel(i/3,w);
+          face(ink,a,b,d);
+          if(w<1)face(ink,d,b,panel((i+1)/3,w));
+        }
+      }
       pole([x-2.28,.89,z],[x+.17,.89,z],.043,navy);
     }
     const set=new T.BufferGeometry();
@@ -719,8 +761,31 @@ window.iskraSports.volleyball={
     // From the end line the scarf is only a few pixels thick. Sample
     // its existing rings and the outer coat over the textured torso.
     // The office and the next match must get the full walker back.
-    const originalIndices=new Map();
-    const torso=hero.root.children[0].userData.torso;
+    const originalIndices=new Map(),coats=[];
+    const {torso,head,beard}=hero.root.children[0].userData;
+    // A hair is an independent triangle. An index alone still uploads
+    // every strand and every animated jaw pose. Pack whole strands for
+    // this distant camera and keep the shared walker intact on exit.
+    const step=eco?4:2;
+    function sparse(a){
+      const copy=new a.constructor(undefined,a.itemSize,a.normalized);
+      copy.count=3*Math.ceil(a.count/(step*3));
+      const stride=a.itemSize*3,src=a.array;
+      const dst=copy.array=new src.constructor(copy.count*a.itemSize);
+      for(let i=0,j=0;i<dst.length;i+=stride,j+=step*stride){
+        for(let k=0;k<stride;k++)dst[i+k]=src[j+k];
+      }
+      return copy;
+    }
+    for(const part of [...torso.children,...head.children]){
+      const src=part.geometry;
+      if(!src||src.index||part.renderOrder!==4||part===beard)continue;
+      const reduced=new T.BufferGeometry();
+      for(const [k,a] of Object.entries(src.attributes))reduced.setAttribute(k,sparse(a));
+      for(const [k,poses] of Object.entries(src.morphAttributes))reduced.morphAttributes[k]=poses.map(sparse);
+      reduced.morphTargetsRelative=src.morphTargetsRelative;
+      coats.push([part,src]);part.geometry=reduced;
+    }
     for(const part of torso.children){
       const g=part.geometry;
       if(!g||originalIndices.has(g))continue;
@@ -733,14 +798,12 @@ window.iskraSports.volleyball={
           const a=(j-2)*stride+i,b=j*stride+i;
           ix.push(b,a,b+4,a,a+4,b+4);
         }
-      }else if(part.renderOrder===4&&!g.index){
-        const step=eco?12:6;
-        for(let i=0;i+2<g.attributes.position.count;i+=step)ix.push(i,i+1,i+2);
       }else continue;
       originalIndices.set(g,g.index);g.setIndex(ix);
     }
     function dispose(){
       for(const [geo,ix] of originalIndices)geo.setIndex(ix);
+      for(const [part,src] of coats){part.geometry.dispose();part.geometry=src}
     }
     for(const p of players)p.shadow=patch(shade,1.27,.85,0,.01,0);
     function move(p,x,z){

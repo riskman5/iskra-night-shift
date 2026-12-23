@@ -9,6 +9,15 @@ window.iskraLiminal=(()=>{
   function randomFrom(seed){
     return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   }
+  const scoreKey='iskra.liminal.spot.1';
+  let sessionScore=0;
+  function bestScore(){
+    try{
+      const n=Number(localStorage.getItem(scoreKey));
+      if(Number.isInteger(n)&&n>0&&n<=3)sessionScore=max(sessionScore,n);
+    }catch{}
+    return sessionScore;
+  }
   let gallery;
   const wing=20,period=4;
   const lobby=i=>abs(cx(i))<=wing*size&&cz(i)<=0&&cz(i)>gallery.near;
@@ -272,7 +281,7 @@ window.iskraLiminal=(()=>{
     const light=new T.DirectionalLight(0xfff7ed,1.82);
     light.position.set(-1.6,4,1.7);
     scene.add(light,new T.HemisphereLight(0xeef6ff,0xb9b2ac,1.52));
-    const furniture=[],clip=new T.Frustum(),vp=new T.Matrix4();
+    const furniture=[],clip=new T.Frustum(),vp=new T.Matrix4(),lastView=new T.Matrix4();
     function upload(attr,count){
       attr.clearUpdateRanges();
       attr.addUpdateRange(0,count*attr.itemSize);
@@ -282,7 +291,10 @@ window.iskraLiminal=(()=>{
     // Cache bounds on a room change and repack only when the visible set changes.
     function cullFurniture(){
       camera.updateMatrixWorld();
-      clip.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+      if(lastView.equals(vp))return;
+      lastView.copy(vp);
+      clip.setFromProjectionMatrix(vp);
       for(const group of furniture){
         const {mesh,bounds,matrices,indices}=group;
         let visible=0,changed=false;
@@ -316,7 +328,7 @@ window.iskraLiminal=(()=>{
     // Each of the 11×11 bays needs two lamps and at most two sign posts.
     // Only the inner 5×5 can have mugs (four desks, two cylinders each).
     const glare=batch(flat,185,materials.halo,false,true),basic=batch(boxGeo,2*121+4);
-    const box=batch(boxGeo,8100,null,true),rod=batch(post,2*121+8*25,null,true);
+    const box=batch(boxGeo,8100,null,true),rod=batch(post,2*121+8*25+6,null,true);
     const coal=0x292635,metal=0x8e8380;
     camera.layers.enable(1);
     const H=3.08;
@@ -693,7 +705,7 @@ window.iskraLiminal=(()=>{
       g.stroke();
     }
     const unlitStar=print('star',192,108,g=>winter(g,false),3);
-    const litStar=print('litStar',192,108,g=>winter(g,true),3);
+    const litStar=print('litStar',192,108,g=>winter(g,true),4);
     // One texture and one draw for all strands, including the bloom around each bulb.
     const festoon=print('lights',512,112,g=>{
       const dip=x=>8+58*(1-((x-256)/256)**2);
@@ -741,12 +753,35 @@ window.iskraLiminal=(()=>{
       k.addColorStop(0,'#02060fd1');k.addColorStop(.52,'#02071089');k.addColorStop(1,'#05081a00');
       g.fillStyle=k;g.fillRect(0,0,128,128);
     },420,true);
+    // Camera 17 uses this actual workstation. Its mug and prize reuse the
+    // office batches, so they need no extra texture or mesh per frame.
+    function prize(x,z){
+      const gold=0xffc12e;
+      box(x,.785,z,.189,.048,.151,coal);
+      rod(x,.828,z,.056,.058,.056,gold);
+      rod(x,.877,z,.026,.075,.026,gold);
+      rod(x,.924,z,.072,.074,.072,gold);
+      rod(x,.992,z,.097,.075,.097,0xffd758);
+      rod(x,1.03,z,.083,.004,.083,0xc98220);
+      for(const s of [-1,1]){
+        box(x+s*.123,.99,z,.069,.018,.021,gold);
+        box(x+s*.148,.95,z,.019,.079,.021,gold);
+        box(x+s*.11,.91,z,.09,.018,.021,gold);
+      }
+    }
+    function mug(x,z){
+      rod(x,.845,z,.067,.165,.067,0xffba2a);
+      rod(x,.93,z,.074,.023,.074,coal);
+      rod(x,.951,z,.065,.021,.065,0x394252);
+      rod(x,.785,z,.066,.044,.066,0xfff3d8);
+      shadowPatch(x,.763,z,.26,.24,1,0xffffff,0,-PI/2);
+    }
     function furnish(id,rand){
       const u=cx(previous),v=cz(previous);
       for(const f of map.office(id)){
         const {x,z,kind}=f,dist=hypot(x-u,z-v),style=rand();
         if(dist>22)continue;
-        const close=dist<10;
+        const close=dist<10,watched=id===start-N&&x>0&&z>-size;
         if(dist<15)shadowPatch(x,.005,z,f.w*3.4,f.d*3.7,1,0xffffff,0,-PI/2);
         if(kind==='plant'){
           if(dist<13)planter(x,z);
@@ -759,7 +794,7 @@ window.iskraLiminal=(()=>{
           booth(x,z);
           glass(x,1.15,z+.437,1.094,2.194,1,0xffffff);
         }else if(kind==='seat'){
-          if(dist<9)seat(x,z,(style-.5)*.54);
+          if(dist<9)seat(x,z+(watched&&staged ? .115 : 0),watched&&staged?[0,-1.68,1.68][staged[1]]:(style-.5)*.54);
           else{
             box(x,.446,z,.49,.091,.45,coal);
             box(x,.83,z+.24,.454,.594,.072,coal,0,.13);
@@ -774,7 +809,7 @@ window.iskraLiminal=(()=>{
             box(x,.65,z-.2,1.27,.96,.065,0x899299);
           }
           if(dist<12||clock){
-            const display=clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):f.panorama?skyline:
+            const display=watched?(staged?[brand,desktop,litStar][staged[0]]:brand):clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):f.panorama?skyline:
               style<.13?brand:style<.31?desktop:idle;
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
@@ -785,7 +820,9 @@ window.iskraLiminal=(()=>{
               shadowPatch(x+.045,.762,z+.2,.675,.226,1,0xffffff,0,-PI/2);
               shadowPatch(x+.414,.762,z+.185,.12,.172,1,0xffffff,0,-PI/2);
               keycaps(x+.045,.797,z+.201,.463,.162,1,0xffffff,0,-PI/2);
-              if(style>.7){
+              if(watched&&staged)mug(x+(staged[2] ? .61 : -.58),z-.124);
+              else if(watched&&hasCup)prize(x-.484,z+.05);
+              else if(style>.7){
                 rod(x-.46,.83,z+.054,.043,.138,.043,0xfffbeb);
                 rod(x-.46,.903,z+.054,.047,.016,.047,coal);
               }
@@ -996,10 +1033,11 @@ window.iskraLiminal=(()=>{
     }
     terminal(start,2,false);terminal(map.exit,map.wall,true);
     const reserved=batches.map(o=>o.count);
-    let previous=-1,lights=0;
-    function build(i,state){
-      if(previous===i&&lights===state)return;
-      previous=i;lights=state;
+    let previous=-1,lights=0,staged=null,hasCup=bestScore()===3;
+    function build(i,state,objects=null){
+      if(previous===i&&lights===state&&staged===objects)return;
+      previous=i;lights=state;staged=objects;
+      lastView.identity();
       batches.forEach((o,j)=>o.count=reserved[j]);
       for(const group of furniture){group.count=0;group.indices.fill(-1)}
       for(let v=-5;v<=5;v++)for(let u=-5;u<=5;u++){
@@ -1182,13 +1220,29 @@ window.iskraLiminal=(()=>{
       hero.position.copy(saved.position);hero.rotation.copy(saved.rotation);
       hero.scale.copy(saved.scale);hero.visible=saved.visible;parent?.add(hero);
     }
+    // The walls and furniture are fixed. Idle animation still runs while
+    // the camera keeps the same boom limit, including its damped return.
+    let lastArm,armX,armZ,armSin,armCos;
     function clearance(p,s,c){
+      if(armX===p.x&&armZ===p.z&&armSin===s&&armCos===c)return lastArm;
       let arm=0;
       for(let d=.11;d<=2.37;d+=.11){
         if(!clear(map,p,p.x-s*d,p.z+c*d,.27,true))break;
         arm=d;
       }
+      armX=p.x;armZ=p.z;armSin=s;armCos=c;lastArm=arm;
       return arm;
+    }
+    function observe(desk,objects,angle,won){
+      if(won&&!hasCup){hasCup=true;previous=-1}
+      build(start-N,lights,objects);
+      hero.visible=foot.visible=false;
+      const offset=[-.28,.25,-.10][angle],rise=[1.53,1.56,1.64][angle];
+      camera.position.set(desk.x+offset,1+rise,desk.z+2.24);
+      camera.lookAt(desk.x,.845,desk.z+.30);
+      camera.fov=2*atan2(max(1.13,1.19/camera.aspect),2.23)*180/PI;
+      camera.updateProjectionMatrix();
+      cullFurniture();
     }
     function photograph(p,yaw,tilt,portrait){
       const s=sin(yaw),c=cos(yaw),base=hero.position.y;
@@ -1255,7 +1309,7 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,city,wearPass,lostPass,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,city,wearPass,lostPass,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1384,7 +1438,7 @@ window.iskraLiminal=(()=>{
 @media(max-width:700px){
  #liminal .lPhoto{position:absolute;right:0;top:47px;border-radius:50%;background:#09111ebb}
  #liminal .lPhoto span{display:none}
- #liminal .lPhoto + .lAbort{margin-left:auto}
+ #liminal .lPhoto + .lAbort{margin-left:auto;align-self:flex-start}
 }
 #liminal nav{margin-left:auto;display:flex;gap:1.55em}
 #liminal .lPath[aria-pressed=true]{color:#ffe49d}
@@ -1410,7 +1464,7 @@ window.iskraLiminal=(()=>{
 @media(max-width:700px){#liminal .lExit{left:50%;transform:translateX(-50%);bottom:55%;font-size:1.06em}#liminal header p{font-size:14px}#liminal nav{flex-direction:column;align-items:end;gap:5px}}
 @media(max-width:700px) and (min-height:431px){
  #liminal .lGuide[hidden] ~ .lExit{bottom:66%}
- #liminal .lGuide{top:calc(var(--top) + 80px)}
+ #liminal .lGuide{top:calc(var(--top) + 99px)}
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 </style>
@@ -1434,6 +1488,7 @@ window.iskraLiminal=(()=>{
     let frame,last=0,age=0,travel=0,closed=false,escaped=false,fade=0,where=-1,show=false;
     let yaw=0,pitch=gallery.depthZone(p)?.113:0,look=null,stick=null,ax=0,ay=0,aligning=false,pace=0;
     const photo=q('.lPhoto');
+    // Photos and Camera 17 share the still-frame controls and pause walking.
     let studio;
     if(!touch)photo.lastElementChild.textContent+=' · C';
     pad.hidden=!touch;
@@ -1471,7 +1526,7 @@ window.iskraLiminal=(()=>{
       view.thread(where,show,p);
     }
     function toggle(){
-      if(escaped||where===map.exit)return;
+      if(escaped||chapter||where===map.exit)return;
       if(lost)cancelSearch();
       show=!show;update();
       if(!show)aligning=false;
@@ -1517,6 +1572,41 @@ window.iskraLiminal=(()=>{
           view.city(image);
         }});
       }catch(e){console.warn('Панорама',e);resume(false,'Нет сигнала. Попробуй ещё раз.')}
+    }
+    const watched=map.office(start-N).find(f=>f.kind==='desk'&&f.x>0&&f.z>-size);
+    const atWatch=()=>p.x>.12&&p.z< -2.65&&hypot(p.x-watched.x,p.z-watched.z)<2.54;
+    async function inspect(){
+      chapter=true;reset();cancelAnimationFrame(frame);
+      leave.hidden=true;tip.hidden=false;tip.textContent='Камера 17 · Подключаемся…';
+      let best=bestScore();
+      function done(message){
+        if(closed)return;
+        studio?.dispose();studio=null;chapter=false;reset();fit();
+        view.build(where,litMask());update();mirrorAt=-1;
+        tip.textContent=typeof message==='string'?message:best===3?'Кубок на столе. Найди освещённую дверь.':'Найди освещённую дверь.';
+        tip.hidden=false;hintUntil=age+4;
+        root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+      }
+      try{
+        if(!window.iskraSpot)await window.iskraFloors.load(window.iskraFloorFiles.spot);
+        if(closed)return;
+        view.thread(where,false,p);
+        studio=window.iskraSpot({root,touch,reduce,best,done,chime:audio.chime,
+          draw(objects,angle){
+            view.observe(watched,objects,angle,best===3);
+            drawFrame();
+          },
+          win(score){
+            best=sessionScore=max(score,bestScore());
+            try{localStorage.setItem(scoreKey,String(best))}catch{}
+            return best;
+          }
+        });
+      }catch(e){
+        console.warn('Камера 17',e);
+        q('.spot')?.remove();delete root.dataset.spot;
+        done('Нет сигнала. Попробуй ещё раз.');
+      }
     }
     async function takePhoto(){
       if(escaped||chapter||photo.disabled)return;
@@ -1660,6 +1750,7 @@ window.iskraLiminal=(()=>{
         if(inReach())findPass();
         return;
       }
+      if(atWatch())return inspect();
       if(atClock())return readClock();
       if(atScreen())return playCity();
       const star=station();
@@ -1710,7 +1801,7 @@ window.iskraLiminal=(()=>{
       const forward=key('KeyW','ArrowUp')-key('KeyS','ArrowDown')+ay;
       const right=key('KeyD')-key('KeyA')+ax,v=speed*dt/max(1,hypot(forward,right));
       const oldX=p.x,oldZ=p.z,oldStep=floor(travel/1.49);
-      move(map,p,v*(forward*sin(yaw)+right*cos(yaw)),v*(right*sin(yaw)-forward*cos(yaw)));
+      if(forward||right)move(map,p,v*(forward*sin(yaw)+right*cos(yaw)),v*(right*sin(yaw)-forward*cos(yaw)));
       const d=hypot(oldX-p.x,oldZ-p.z);
       repeatWing(p);
       travel+=d;pace+=((d>.001?1:0)-pace)*(1-exp(-11*dt));
@@ -1729,14 +1820,15 @@ window.iskraLiminal=(()=>{
       const hideSearch=show||!lost&&!entrance();
       if(search.hidden!==hideSearch)search.hidden=hideSearch;
       const landing=gallery.landing(p);
-      const found=inReach(),monitor=!lost&&atClock(),city=!lost&&!monitor&&atScreen();
+      const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
-      leave.hidden=!found&&!landing&&!monitor&&!star&&!city&&where!==map.exit;
+      const hideAction=!found&&!landing&&!monitor&&!star&&!city&&!watch&&where!==map.exit;
+      if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
-        const target=found?lost:city?screen:star;
+        const target=found?lost:watch?watched:city?screen:star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=found?'Забрать пропуск':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+        const action=found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
@@ -1751,9 +1843,12 @@ window.iskraLiminal=(()=>{
         const label=lobby(where)&&abs(p.x)>gallery.span?'В холл':meters+' м';
         if(length.textContent!==label)length.textContent=label;
       }
-      if(where===map.exit){tip.hidden=false;tip.textContent='Нашлась дверь!'}
-      else if(age>hintUntil)tip.hidden=true;
-      help.hidden=age>8||show;
+      if(where===map.exit){
+        if(tip.hidden)tip.hidden=false;
+        if(tip.textContent!=='Нашлась дверь!')tip.textContent='Нашлась дверь!';
+      }else if(age>hintUntil&&!tip.hidden)tip.hidden=true;
+      const hideHelp=age>8||show;
+      if(help.hidden!==hideHelp)help.hidden=hideHelp;
     }
     let mirrorAt=-1,mirrorYaw=0,mirrorPitch=0;
     function drawFrame(){
@@ -1860,7 +1955,7 @@ window.iskraLiminal=(()=>{
     on(pad,'lostpointercapture',releaseStick);
     on(canvas,'webglcontextlost',close);
     if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.';
-    else tip.textContent='Найди выход. Слева «Окно в Москву». '+clue();
+    else tip.textContent='Найди выход. Слева «Окно в Москву». Второй стол справа — «Что изменилось?» '+clue();
     root.prepend(canvas);document.body.append(root);root.showModal();root.focus({preventScroll:true});
     fit();place();frame=requestAnimationFrame(loop);
   }

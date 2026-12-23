@@ -391,6 +391,7 @@ function open(opts={}){
       const change=document.createElement('button');change.id='floorBack';
       change.textContent='Изменить заказ';change.onclick=foodMenu;list.append(change);choices.push(change);
     }
+    for(const button of choices)touchControl(button,true);
     reply.scrollTop=0;choices[0]?.focus({preventScroll:true});
   }
   function resume(){
@@ -1492,23 +1493,34 @@ function open(opts={}){
   act.onclick=run;
   // Browsers omit click for a second thumb on the controls and sometimes
   // for a tap immediately after aiming the chair. Commit only on release.
-  for(const button of [act,go,bump,el('Game'),el('Nav'),el('Lift')]){
+  for(const button of [act,go,bump,el('Game'),el('Nav'),el('Lift'),el('Exit')])touchControl(button);
+  function touchControl(button,choice=false){
     const chairControl=button===act||button===go;
     let tap=null;
     button.addEventListener('touchstart',e=>{
-      tap=e.touches.length>1&&(joystick!==null||look)
-        ?{id:e.changedTouches[0].identifier,station:here,label:button.textContent}:null;
+      // Opening a route or a conversation resets the axes, but the
+      // thumb can still be resting on the stick or the world canvas.
+      const t=e.changedTouches[0];
+      const held=e.touches.length===2&&Array.from(e.touches).some(f=>f.target===canvas||el('Stick').contains(f.target));
+      tap=held?{id:t.identifier,x:t.clientX,y:t.clientY,station:here,label:button.textContent}:null;
     },{passive:true});
     button.addEventListener('touchcancel',()=>{tap=null});
     button.addEventListener('touchend',e=>{
       const t=e.changedTouches[0],start=tap;
       tap=null;
-      if(!e.cancelable||(!start&&!(chairControl&&view?.horns?.phase)))return;
-      e.preventDefault();
+      // After a swipe Chromium can keep touchend non-cancelable until
+      // both thumbs lift. A tracked second thumb still gets no click.
+      if(!start&&!(e.cancelable&&chairControl&&view?.horns?.phase))return;
+      if(e.cancelable)e.preventDefault();
       // Walking while holding a button can put a different action under it.
       if(start&&(t.identifier!==start.id||here!==start.station||button.textContent!==start.label))return;
       // The route label and lift icon are children of their buttons.
-      if(!button.hidden&&button.contains(document.elementFromPoint(t.clientX,t.clientY)))button.click();
+      const {clientX,clientY}=t;
+      if(button.hidden||button.disabled||!button.contains(document.elementFromPoint(clientX,clientY)))return;
+      if(choice&&Math.hypot(clientX-start.x,clientY-start.y)>8)return;
+      // Preserve touch coordinates for the payment / receipt double-tap
+      // guard and the T-Pay reader's press-time alignment.
+      button.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,detail:1,clientX,clientY}));
     },{passive:false});
   }
   dlg.oncancel=e=>{e.preventDefault();if(ride)ride.trip.key('Escape');else cancel()};
