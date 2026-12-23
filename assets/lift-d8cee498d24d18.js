@@ -129,14 +129,18 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
     if(held||nested||activeUI!==ui)return;
     dispose();fn();
   }
+  // Pointer activation can focus Pause before its click fires. Remember
+  // the actual cabin selection across either keyboard or touch pauses.
+  let selection;
+  inside.addEventListener('focusin',e=>{selection=e.target.closest('button')});
   function hold(value){
     clock();held=value;
     pause.setAttribute('aria-pressed',String(held));pause.textContent=held?'Продолжить':'Пауза';
     root.classList.toggle('held',held);
     inside.inert=id('callActions').inert=held;
     if(dialog.open){
-      const target=held?pause:!inside.hidden?first():!id('callActions').hidden&&!enter.hidden?enter:dialog;
-      (target||dialog).focus({preventScroll:true});
+      const target=held?pause:!inside.hidden?(selection||first()):!id('callActions').hidden&&!enter.hidden?enter:dialog;
+      (target||dialog).focus({preventScroll:target!==selection});
     }
   }
   hold(false);

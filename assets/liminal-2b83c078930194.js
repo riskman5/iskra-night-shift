@@ -185,8 +185,16 @@ window.iskraLiminal=(()=>{
       for(const [p,c] of [[0,'#777c84'],[.15,'#eeeef2'],[.4,'#fffef8'],[1,'#9a9690']])wash.addColorStop(p,c);
       g.fillStyle=wash;g.fillRect(0,0,w,h);
       for(let x=0;x<w;x+=16){
-        g.fillStyle='#29303b21';g.fillRect(x,0,1,h);
-        g.fillStyle='#ffffff31';g.fillRect(x+1,0,1,h);
+        // Recessed acoustic battens with slotted insets at the skirting
+        // and grazing light across the bevels.
+        const bevel=g.createLinearGradient(x,0,x+16,0);
+        for(const [u,c] of [[0,'#20243381'],[.09,'#1b263c50'],[.16,'#fdf7dc40'],[.35,'#fff4db0c'],[1,'#1a243316']])
+          bevel.addColorStop(u,c);
+        g.fillStyle=bevel;g.fillRect(x,0,16,h);
+        for(let y=h-26;y<h-11;y+=4){
+          g.fillStyle='#2321325e';g.fillRect(x+5,y,8,1);
+          g.fillStyle='#fff4c645';g.fillRect(x+5,y+1,8,1);
+        }
         if(x%64===0){
           g.fillStyle='#28324450';g.fillRect(x,0,1,h);
           for(const y of [13,h-14])g.fillRect(x+3,y,1,1);
@@ -313,18 +321,25 @@ window.iskraLiminal=(()=>{
     // Bake one copy of each piece. The banks share geometry and an instance
     // buffer instead of submitting every caster, leaf and key individually.
     function fixture(make,n){
-      const pos=[],rgb=[],v=new T.Vector3(),up=new T.Vector3(0,1,0);
+      const pos=[],rgb=[],indices=[],v=new T.Vector3(),up=new T.Vector3(0,1,0);
       function vertex(x,y,z){
         pos.push(x,y,z);rgb.push(color.r,color.g,color.b);
       }
       function face(c,a,b,d){
+        const j=pos.length/3;
+        indices.push(j,j+1,j+2);
         color.setHex(c);vertex(...a);vertex(...b);vertex(...d);
       }
       function bake(geo,c){
         obj.updateMatrix();color.setHex(c);
         const attr=geo.attributes.position;
-        for(let i=0;i<geo.index.count;i++){
-          v.fromBufferAttribute(attr,geo.index.getX(i)).applyMatrix4(obj.matrix);
+        // Keep the four distinct corners of each box face. Hard edges
+        // stay sharp; round tubing still uses separate flat facets.
+        const offset=pos.length/3,box=geo===boxGeo;
+        for(let i=0;i<geo.index.count;i++)indices.push(offset+(box?geo.index.getX(i):i));
+        const count=box?attr.count:geo.index.count;
+        for(let i=0;i<count;i++){
+          v.fromBufferAttribute(attr,box?i:geo.index.getX(i)).applyMatrix4(obj.matrix);
           vertex(v.x,v.y,v.z);
         }
       }
@@ -342,6 +357,7 @@ window.iskraLiminal=(()=>{
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
       geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geo.setIndex(indices);
       geo.computeVertexNormals();
       const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}),n);
       mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;
@@ -504,7 +520,7 @@ window.iskraLiminal=(()=>{
         block(s*.61,.56,0,.072,.34,.096,silver);
       }
       block(0,.651,-.18,1.19,.093,.127,0x616b73);
-      block(0,.738,0,1.474,.046,.796,0xfffffd);
+      block(0,.738,0,1.474,.046,.796,0xfff7eb);
       block(0,.954,-.362,1.456,.422,.029,0xb1b6bf);
       for(const s of [-1,1])block(s*.481,1.152,-.362,.068,.047,.039,0x535c66);
       block(.045,.77,-.147,.314,.018,.159,ink);
@@ -689,7 +705,13 @@ window.iskraLiminal=(()=>{
       const r=g.createLinearGradient(0,0,w,h);
       for(const [p,c] of [[0,'#e3f6ff66'],[.36,'#a5deff22'],[.37,'#e1ffff59'],[.49,'#bde2f530'],[1,'#6a9daf19']])r.addColorStop(p,c);
       g.fillStyle=r;g.fillRect(0,0,w,h);
-      g.fillStyle='#ffffff63';g.fillRect(0,191,w,3);g.fillRect(0,197,w,1);
+      // Frosted privacy stripe with a perforated edge, over the reflections.
+      g.fillStyle='#e8fbff4f';g.fillRect(0,154,w,43);
+      g.fillStyle='#ffffff8f';g.fillRect(0,154,w,2);g.fillRect(0,194,w,3);
+      for(let x=1;x<w;x+=8){
+        g.fillRect(x,146,4,4);g.fillRect(x,201,4,4);
+        g.fillRect(x+1,140,2,2);g.fillRect(x+1,209,2,2);
+      }
       g.fillRect(15,6,2,372);g.fillRect(46,6,1,372);
     },120,true);
     const shadowPatch=print('contact',128,128,g=>{
@@ -735,6 +757,11 @@ window.iskraLiminal=(()=>{
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
             if(close){
+              // Soft contact shadows on the oak desktop, reusing the
+              // floor decal batch rather than adding another texture.
+              shadowPatch(x+.045,.762,z-.15,.68,.27,1,0xffffff,0,-PI/2);
+              shadowPatch(x+.045,.762,z+.2,.675,.226,1,0xffffff,0,-PI/2);
+              shadowPatch(x+.414,.762,z+.185,.12,.172,1,0xffffff,0,-PI/2);
               keycaps(x+.045,.797,z+.201,.463,.162,1,0xffffff,0,-PI/2);
               if(style>.7){
                 rod(x-.46,.83,z+.054,.043,.138,.043,0xfffbeb);
@@ -1167,7 +1194,7 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,build,thread,dispose,door,midnight,follow,city,wearPass,lostPass,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,city,wearPass,lostPass,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1630,7 +1657,8 @@ window.iskraLiminal=(()=>{
       // Only a sliver of water is visible from deep in the office. Reuse
       // its reflection between updates, unless the player turns the camera.
       const far=max(p.z-gallery.near,gallery.far-p.z)>7;
-      if(!far||age>=mirrorAt||abs(yaw-mirrorYaw)+abs(pitch-mirrorPitch)>.085){
+      if(!baths.inFrame(view.clip))mirrorAt=-1;
+      else if(!far||age>=mirrorAt||abs(yaw-mirrorYaw)+abs(pitch-mirrorPitch)>.085){
         baths.render(renderer);
         mirrorAt=age+.18;mirrorYaw=yaw;mirrorPitch=pitch;
       }

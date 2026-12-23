@@ -3906,12 +3906,25 @@ body:is(.onDuty,.officeVisit,.toyUp,.dutyModal,.isTraining) #duelRoom,#duelRoom[
  #inside #deckswitch:has(#deck17){grid-template-columns:repeat(2,minmax(0,1fr))}
  #inside #deckswitch:has(#deck17) button{font-size:clamp(14px,1vw,17px);padding:7px;gap:8px}
 }
+/* Reserve space for Pause above the picker or to its left on short screens. */
 @media(max-width:680px),(max-aspect-ratio:4/5){
+ #inside{max-height:calc(100dvh - var(--top) - 56px - max(15px,env(safe-area-inset-bottom)))}
  #inside #deckswitch:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
- #inside #deckswitch button{min-width:0;overflow-wrap:anywhere}
+ #inside #deckswitch button{min-width:0;overflow-wrap:anywhere;font-size:clamp(12px,3.55vw,14px)}
 }
-@media(max-width:680px),(max-aspect-ratio:4/5){
- #inside #deckswitch button{font-size:clamp(12px,3.55vw,14px)}
+@media(max-height:560px) and (max-aspect-ratio:5/4){
+ #inside:has(#deck17){padding:9px 10px}
+ #inside #deckswitch:has(#deck17){gap:5px}
+ #inside #deckswitch button{padding-block:4px;gap:3px}
+ #inside #deckswitch button b{width:28px;height:28px;font-size:16px}
+ #inside .liftExtra{margin-top:5px}
+}
+@media(max-height:520px) and (min-aspect-ratio:5/4){
+ #elevate:has(#inside:not([hidden])) header{flex-direction:column;align-items:flex-start;right:auto;gap:6px}
+ #inside{max-height:calc(100dvh - 26px)}
+ #inside:has(.liftExtra){display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:6px}
+ #inside :is(.deckHead,#deckswitch){grid-column:1/-1}
+ #inside:has(.liftExtra) :is(.liftExtra,#eExit){min-height:44px;margin-top:6px;padding:4px}
 }
 @media(max-height:740px) and (min-aspect-ratio:5/4), (min-width:681px) and (max-height:740px){
  #inside:has(#deck17){right:12px;left:auto;top:auto;bottom:12px;width:min(410px,64%);transform:none;padding:10px 11px}
@@ -4056,7 +4069,7 @@ const iskraHeadReady = new Promise(ready=>{
 <script defer src="./assets/sauna-bf92ec83dc2dc6.js"></script>
 <script defer src="./assets/steam-pose-75435f82678bbf.js"></script>
 <script src="./assets/gym-floor-ab0b911c3143f4.js"></script>
-<script src="./assets/training-fb4663cc27ae9e.js"></script>
+<script src="./assets/training-3b9d649ab83ec8.js"></script>
 <style>
 /* Floor two — controls float over the playable scene. */
 #gymWalk{position:absolute;inset:0;touch-action:none;user-select:none;cursor:grab;
@@ -4153,7 +4166,7 @@ const iskraHeadReady = new Promise(ready=>{
 </style>
 <link rel="stylesheet" href="./assets/ops-1bc3d19037effb.css">
 <script src="./assets/sre-b510ddffefe935.js"></script>
-<script src="./assets/lift-13c64a17c5adb8.js"></script>
+<script src="./assets/lift-d8cee498d24d18.js"></script>
 <script src="./assets/district-2778fc1e7233bc.js"></script>
 <script>
 // Projecting light boxes at the doors and enamel floor markers on the columns.
@@ -12382,7 +12395,7 @@ window.iskraStartLite = function(deferredPosters){
    sportFrame:'./assets/sports-371fb1a2367c65.js',athletes:'./assets/actors-eafc903d08ad82.js',
    sports:{
      paintball:{title:'Пейнтбол',place:'Порт · 3 на 3',src:'./assets/paintball-1aebfe8ea89883.js'},
-     basketball:{title:'Баскетбол',place:'Крыша · Стенка с Никитой',src:'./assets/basketball-84fee8f744911e.js'},
+     basketball:{title:'Баскетбол',place:'Крыша · Стенка с Никитой',src:'./assets/basketball-2416c4d6575926.js'},
      volleyball:{title:'Волейбол',place:'Пляж · 2 на 2',src:'./assets/volleyball-5ac6065319405b.js'}
    },
    pixel:'./assets/pixel-3a836edbb327e7.js',
@@ -12463,7 +12476,7 @@ window.iskraStartLite = function(deferredPosters){
    lunch:['./assets/canteen-e5c5d02cbb51bb.js','./assets/corridor-3862d202aea439.js'],
    crew:'./assets/crew-0a33f990e3ae5a.js',arcades:'./assets/arcades-bd3fe97d51ce74.js',
    yoga:'./assets/yoga-210bfbe3c52cff.js',vending:'./assets/vending-74aa132f28ffea.js',wing:'./assets/wing-6f098c73767a1a.js',
-   kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-fcd3eeb5189574.js',pool:'./assets/pool-f55c807c3d42ce.js',baths:'./assets/baths-e615b340f3794f.js',liminal:'./assets/liminal-688c04de6ad159.js',
+   kadr:'./assets/kadr-138b47fefb8840.js',afterhours:'./assets/afterhours-fcd3eeb5189574.js',pool:'./assets/pool-f55c807c3d42ce.js',baths:'./assets/baths-cced460ce35640.js',liminal:'./assets/liminal-2b83c078930194.js',
    parallax:'./assets/parallax-811a9b9abcc871.js',echo:'./assets/echo-398a61a722fc60.js',link:'./assets/link-fedc7b44f3de14.js',
    panorama:'./assets/panorama-265383d247b2cf.js',
    aftertime:'./assets/aftertime-001b9f1267ac73.js'

@@ -512,6 +512,14 @@ window.iskraBaths=(()=>{
     function ripple(p){
       if(!reduce)waves[wave++%waves.length].set(p.x,p.z,clock.value);
     }
+    // The hall spans many rooms. Its bounding sphere can overlap an
+    // office even when the player is looking away from the entire gallery.
+    // Include the outer tiles, shafts, mist planes and both raised thresholds.
+    const bounds={min:new T.Vector3(-16,-1,far-2),max:new T.Vector3(16,9,near+2)};
+    function inFrame(clip){
+      hall.visible=hall.visible&&clip.intersectsBox(bounds);
+      return hall.visible;
+    }
     function render(renderer){
       if(!hall.visible)return;
       const t=clock.value;
@@ -550,7 +558,7 @@ window.iskraBaths=(()=>{
         if(hits[i])notes.setComponent(i,min(1,notes.getComponent(i)+dt*1.92));
       }
     }
-    return {depth,update,render,ripple,fit,dispose:()=>reflection.dispose()};
+    return {depth,update,inFrame,render,ripple,fit,dispose:()=>reflection.dispose()};
   }
   return {near,far,span,blocked,steps,landing,turn,depthZone,open};
 })();

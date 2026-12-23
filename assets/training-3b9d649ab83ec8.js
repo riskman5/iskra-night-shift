@@ -920,6 +920,7 @@ function createSaunaScene(canvas){
 window.iskraTraining=function(env){
       const {x,Bi,N0,zi,oa,Yt,Vr,pe,be,Xi,de,f0,makeTrainingRoom}=env;
       const locker="iskra.gym.round.1";
+      let lastRound;
       const stations=[
         ["curl","Сгибания с гантелями",3,1.04,.65,"Начнём с гантелей. Ты считай, а я буду делать вид, что мне легко."],
         ["press","Жим лёжа · 80 кг",3,0,0,"Восемьдесят килограммов. Искра, давай на выдохе вместе!"],
@@ -948,7 +949,8 @@ window.iskraTraining=function(env){
       const calm=()=>window.iskraDisco?.calm||reduced.matches;
       function load(){
         try{
-          const data=JSON.parse(localStorage.getItem(locker));
+          lastRound=localStorage.getItem(locker);
+          const data=JSON.parse(lastRound);
           if(Number.isInteger(data?.seq)&&data.seq>=0&&data.seq<=18){
             const n=data.seq;
             return {
@@ -962,10 +964,20 @@ window.iskraTraining=function(env){
         }catch{}
         return {seq:0,perfect:0,mask:0};
       }
+      // A newer tab may be partway through a repeat workout, so comparing
+      // only seq would also discard legitimate restarts and shaker steps.
+      function roundChanged(){
+        try{return localStorage.getItem(locker)!==lastRound}catch{return false}
+      }
       function persist(){
         if(practice)return;
+        if(roundChanged()){pauseForUpdate();return}
         prior={seq,perfect,mask,level:stopAt,shakes,mixed,spotted,rest};
-        try{localStorage.setItem(locker,JSON.stringify(prior));}catch{}
+        try{
+          const raw=JSON.stringify(prior);
+          localStorage.setItem(locker,raw);
+          lastRound=raw;
+        }catch{}
       }
       function label(){
         return prior.seq===18&&!prior.rest?"Повторить тренировку":prior.seq?"Продолжить тренировку":"В зал с Павлом";
@@ -1446,11 +1458,15 @@ window.iskraTraining=function(env){
         x("gymRest").hidden=true;
         x("gymLift").hidden=!env.canTrain(moscow);
         paused=false;state.hop=fx=0;state.side=1;
-        practice=false;restoreWorkout();
         document.body.classList.add("isTraining");
+        if(roundChanged())prior=load();
+        startWorkout(!samePlace);
+      }
+      function startWorkout(first){
+        practice=false;restoreWorkout();
         if(room.explore){
           walk??=window.iskraGymFloor.controller(root,Bi,calm,visit,Yt);
-          roam(!samePlace);
+          roam(first);
         }else if(seq<4)pack();
         else if(seq===4){
           if(!stopAt)water();else if(!mixed)powder();else mix();
@@ -1471,6 +1487,17 @@ window.iskraTraining=function(env){
         if(source==="play"){Xi(0,true);de(prior.seq===18&&!prior.rest?"Железные рога · Тренировка завершена":"Продолжить можно на карте или у Павла",2.8);}
         f0(0);
       }
+      const pauseNote=x("gymRest").querySelector("span"),usualNote=pauseNote.textContent;
+      function pauseForUpdate(){
+        pause(true);
+        pauseNote.textContent="Тренировка продолжилась в другой вкладке. Загрузим последний шаг.";
+      }
+      window.addEventListener("storage",event=>{
+        if((event.key===locker||event.key===null)&&roundChanged()){
+          if(env.mode==="gym")pauseForUpdate();
+          else{prior=load();refresh()}
+        }
+      });
       function pause(value=true){
         if(env.mode!=="gym"||value===paused)return;
         if(value&&phase==="charge")ready();
@@ -1478,6 +1505,10 @@ window.iskraTraining=function(env){
         paused=value;owner=swipe=null;x("gymRest").hidden=!value;
         x("gymRest").querySelector("strong").textContent="Передышка";
         x("gymBoard").hidden=value;x("gymPause").hidden=value;
+        pauseNote.textContent=usualNote;
+        if(!value&&roundChanged()){
+          prior=load();dismiss();startWorkout(false);return;
+        }
         if(value)x("gymResume").focus({preventScroll:true});else focusAction();env.resetClock();
       }
       function down(who){

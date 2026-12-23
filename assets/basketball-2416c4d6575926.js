@@ -1,10 +1,10 @@
 // The backboard faces +Z. One unit = one metre; origins are under the rim.
 window.iskraSports.basketball = {
   title:'Баскетбол', place:'Крыша · Москва',
-  intro:'Пять точек против Павла. После штрафного сыграй в стенку с Никитой или позови его на добивание после своего промаха.',
+  intro:'Пять точек против Павла. Никита поможет со стенкой и добиванием. На блоке отбей ему мяч, чтобы вернуть одну попытку.',
   controls:touch=>(touch?'Зажми экран':'Зажми пробел или кнопку мыши')+
     ' и отпусти на жёлтом. При сближении попробуй финт'+(touch?'.':' (F).')+
-    ' Для стенки дай пас'+(touch?'':' (R)')+' и на жёлтом выбери свободного игрока. В защите есть два блока'+(touch?'.':' (B).'),
+    ' Для стенки дай пас'+(touch?'':' (R)')+' и выбери свободного игрока. Для блока нажми '+(touch?'«Блок»':'B')+' на жёлтом, затем ← или → в сторону Никиты.',
   create({T,scene,camera,canvas,ui,options,style,touch,reduce,eco,score,finish,tone,person,goat}){
     const {sin,cos,min,max,hypot,abs,PI}=Math, tau=2*PI;
     const clamp=n=>max(0,min(1,n));
@@ -505,6 +505,12 @@ window.iskraSports.basketball = {
     #bbClock em,#bbSecond em{position:absolute;top:-7px;bottom:-7px;margin-left:-2px;width:4px;border-radius:3px;background:white;box-shadow:0 1px 5px #10172a}
     #sports :is(#bbBlock,#bbTip){padding:0 16px;min-height:44px;font:700 15px/1 Onest,sans-serif;letter-spacing:.01em;color:white;background:#0d1b32ae;border:1px solid #ffdc65;border-radius:4px}
     #sports :is(#bbBlock,#bbTip)[data-hot]{background:#ffdb46;color:#0d1728;box-shadow:0 0 17px #ffcf4552}
+    #bbOutlet{display:flex;align-items:center;gap:12px;max-width:370px;margin:6px auto 0}
+    #bbOutlet i{flex:1;height:5px;background:#a3fbf3;transform-origin:center;border-radius:4px}
+    #sports #bbOutlet button{display:flex;align-items:center;justify-content:center;gap:6px;min-width:87px;min-height:44px;
+      color:white;background:#0d1b32cd;border:1px solid #86ffef;border-radius:5px;padding:0 9px;font:650 15px/1 Onest,sans-serif}
+    #bbOutlet svg{width:21px;height:21px;stroke:#86ffef;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;fill:none}
+    #bbOutlet button:last-child svg{transform:rotate(180deg)}
     #bbMeter[data-stop] b,#bbMeter[data-open] span{color:#8fffff}
     #bbMeter[data-read] span{color:#ffb7a4}
     #bbAttack{display:flex;align-items:center;justify-content:center;gap:14px;max-width:390px;margin:6px auto 0}
@@ -539,6 +545,11 @@ window.iskraSports.basketball = {
         <button id="bbShoot" type="button" aria-keyshortcuts="Space" hidden></button></div>
       <div id="bbDefense" hidden><div id="bbClock"><i></i><em></em></div>
         <button id="bbBlock" type="button" aria-keyshortcuts="B"></button></div>
+      <div id="bbOutlet" hidden>
+        <button type="button" aria-keyshortcuts="ArrowLeft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3L10 5M3 12L10 19"/></svg>Влево</button>
+        <i></i>
+        <button type="button" aria-keyshortcuts="ArrowRight">Вправо<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3L10 5M3 12L10 19"/></svg></button>
+      </div>
       <div id="bbSecond" hidden><div><i></i><em></em></div>
         <button id="bbTip" type="button" aria-keyshortcuts="E">${touch?'Добить':'E · Добить'}</button></div></div>`;
     const meter=ui.firstChild,tag=meter.querySelector('span'),cue=meter.querySelector('b');
@@ -800,6 +811,58 @@ window.iskraSports.basketball = {
     }
     fake.onpointerdown=e=>{if(e.isPrimary&&e.button===0)pump()};
     fake.onclick=e=>{if(e.detail===0)pump()};
+    // An angled block can become a pass. There is time for one call on
+    // the way up. Merely jumping still gives the original free rebound.
+    const outletUI=meter.querySelector('#bbOutlet'),outletTime=reduce?2.8:touch?2.15:1.85;
+    const [leftCall,remaining,rightCall]=outletUI.children;
+    const catchAt=.65,receiverX=2.55,reachX=receiverX-.43;
+    let outlet,recovered;
+    function openLane(){
+      outlet={side:Math.random()<.5?-1:1,choice:0,elapsed:0,caught:false};
+      remaining.style.transform='scaleX(1)';
+      outletUI.hidden=false;
+      caption('Блок! · '+(outlet.side<0?'Никита слева':'Никита справа'),'Сбей мяч Никите');
+    }
+    function closeLane(){
+      outletUI.hidden=true;
+      if(outletUI.contains(document.activeElement))canvas.focus({preventScroll:true});
+    }
+    function direct(side){
+      if(ui.hidden||outletUI.hidden)return;
+      outlet.choice=side;
+      closeLane();
+      caption('Искра · Блок!',side<0?'Отбиваю влево':'Отбиваю вправо');
+    }
+    for(const [button,side] of [[leftCall,-1],[rightCall,1]]){
+      button.onpointerdown=e=>{if(e.isPrimary&&e.button===0)direct(side)};
+      button.onclick=e=>{if(!e.detail)direct(side)};
+    }
+    function redirect(){
+      // Start at the actual contact. The ball must descend into the
+      // receiver's hands in the rotated court, not just cross his lane.
+      const x=outlet.choice*reachX,z=dist-.63,p=ball.position;
+      velocity.set((cos(angle)*x+sin(angle)*z-p.x)/catchAt,
+        (1.29-p.y)/catchAt+G*catchAt/2,
+        (cos(angle)*z-sin(angle)*x-p.z)/catchAt);
+    }
+    function secure(){
+      const p=ball.position;
+      const x=cos(angle)*p.x-sin(angle)*p.z,z=sin(angle)*p.x+cos(angle)*p.z;
+      if(hypot(x-outlet.side*reachX,z-dist+.63,p.y-1.29)>ballR)return;
+      outlet.caught=recovered=true;attempts++;
+      stage='result';timer=0;
+      caption('Никита · Подбор','Мяч наш! +1 блок');
+      tone(784,.16);tone(1047,.25,'triangle');
+    }
+    function receiver(){
+      const side=outlet.side;
+      const run=smooth(outlet.elapsed/.63);
+      const x=side*(receiverX+1.55*(1-run)),z=dist-.63-.78*(1-run);
+      const hands=blocked&&outlet.choice===side?smooth(impactTime/.55):0;
+      playPose(2,x,0,z,-side*PI/2+.39*side*(1-run),'hold',.35+.65*hands,1-run);
+      placeAt(mark,x,.009,z);
+      mark.material.color.setHex(0x79ffdf);
+    }
     function defend(){
       // Free throws cannot be contested. A missed window costs nothing
       // unless Iskra actually left the floor.
@@ -830,7 +893,8 @@ window.iskraSports.basketball = {
       attempts--;leap=0;defense.hidden=true;
       if(blockBtn.hasAttribute('data-hot')){
         attempt='meet';wait=timer+.14;
-        caption('Искра','Прыжок!');
+        if(!recovered&&slot<marks.length-1)openLane();
+        else caption('Искра','Прыжок!');
       }else{
         attempt=timer<opens?'early':'late';
         caption('Искра',attempt==='early'?'Рано! Павел выждал':'Поздно! Павел уже бросает');
@@ -872,6 +936,7 @@ window.iskraSports.basketball = {
     }
     function place(){
       slot=Math.floor(turn/2);player=turn%2;
+      outlet=null;closeLane();
       follow=null;second.hidden=true;tipBtn.removeAttribute('data-hot');
       [dist,angle,value,ideal,width]=marks[slot];
       holder=null;timer=0;charge=0;netTime=-1;stage='ready';
@@ -888,7 +953,7 @@ window.iskraSports.basketball = {
       defend();
     }
     function reset(){
-      called=false;putbacks=0;
+      recovered=false;called=false;putbacks=0;
       if(buzzer)return resetBuzzer();
       assists=0;lastFinisher=1;fooled=baskets=0;turn=0;slot=0;attempts=2;blocks=0;points=[0,0];made=swishes=clock=spin=0;
       // Pavel's accuracy varies between matches. A close contest stays attainable
@@ -923,6 +988,10 @@ window.iskraSports.basketball = {
       meter.removeAttribute('data-hit');
     }
     function launch(){
+      if(outlet&&!outlet.choice){
+        closeLane();
+        caption('Искра','Блок!');
+      }
       timer=shotTime=0;stage='flight';
       if(attempt==='meet')leap=.4;
       const range=play?play.range:dist,axis=play?play.axis:angle;
@@ -973,6 +1042,14 @@ window.iskraSports.basketball = {
       if(holder===e.pointerId)cancel();
     });
     function key(code,down){
+      if(!outletUI.hidden){
+        if(down){
+          const accept=code==='Space'||code==='Enter';
+          if(code==='ArrowLeft'||accept&&document.activeElement===leftCall)direct(-1);
+          if(code==='ArrowRight'||accept&&document.activeElement===rightCall)direct(1);
+        }
+        return;
+      }
       if(stage==='second'){
         if(down&&(code==='KeyE'||document.activeElement===tipBtn&&(code==='Enter'||code==='Space')))tip();
         return;
@@ -1031,6 +1108,10 @@ window.iskraSports.basketball = {
           p.z-(cos(angle)*z-sin(angle)*x),ballR+.113,.66)){
           blocked=true;blocks++;impactTime=0;contact.copy(p);
           caption('Искра · Защита','Блок!');
+          if(outlet?.choice){
+            redirect();
+            if(outlet.choice!==outlet.side)caption('Блок!','Никита на другом фланге');
+          }
           meter.setAttribute('data-stop','');
           tone(170,.17,'triangle',.1);tone(950,.13);
         }
@@ -1080,10 +1161,17 @@ window.iskraSports.basketball = {
       stage='done';
       const [a,b]=points;
       finish({won:a>b,title:a>b?'Победа Искры!':a===b?'Ничья':'Павел победил',
-        detail:'Искра '+a+' · Павел '+b+'. Попадания '+(made+putbacks)+' из 5, чистых — '+swishes+'. Блоков — '+blocks+'. После финта — '+baskets+'. С передачи — '+assists+'.'+(putbacks?' Добивание Никиты · +2.':''),
+        detail:'Искра '+a+' · Павел '+b+'. Попадания '+(made+putbacks)+' из 5, чистых — '+swishes+'. Блоков — '+blocks+'. После финта — '+baskets+'. С передачи — '+assists+'.'+(putbacks?' Добивание Никиты · +2.':'')+(recovered?' Подбор Никиты · +1 блок.':''),
         value:a,unit:'очк.'});
     }
     function update(dt){
+      if(outlet){
+        outlet.elapsed+=dt;
+        if(!outletUI.hidden){
+          remaining.style.transform='scaleX('+clamp(1-outlet.elapsed/outletTime)+')';
+          dt*=(.14+hang)/outletTime;
+        }
+      }
       clock+=dt;timer+=dt;
       if(stage==='second')return secondChance(dt);
       if(buzzer&&updateBuzzer(dt))return;
@@ -1119,7 +1207,15 @@ window.iskraSports.basketball = {
         const stop=!reduce&&(attempt==='meet'||swat)&&shotTime<.18;
         const time=stop?dt*.32:close?dt*.42:dt;
         const steps=Math.max(1,Math.ceil(time*240));
-        for(let i=0;i<steps;i++)flight(time/steps);
+        for(let i=0;i<steps;i++){
+          flight(time/steps);
+          // Check at the physics step, even if the rendered frame
+          // straddles the catch by more than a ball diameter.
+          if(blocked&&outlet&&outlet.choice===outlet.side&&impactTime>=catchAt){
+            secure();
+            if(outlet.caught)return;
+          }
+        }
         shotTime+=time;
         if(follow&&!scored&&!bounce){
           if(!follow.checked)chaseBall(time);
@@ -1132,7 +1228,7 @@ window.iskraSports.basketball = {
         }
       }else if(stage==='result'){
         if(bounce||scored)flight(dt);
-        if(timer>.56)advance();
+        if(timer>(outlet?.caught?1.22:.56))advance();
       }
     }
     function placeAt(o,x,y,z){
@@ -1156,7 +1252,7 @@ window.iskraSports.basketball = {
       const guard=!player&&slot?(flying?1-smooth((shotTime-.18)/.6):after?0:1):0;
       tell.visible=!!guard&&stage==='ready'&&!feint;
       mark.visible=true;
-      actors[2].root.visible=shades[3].visible=!!slot&&!player;
+      actors[2].root.visible=shades[3].visible=!!slot&&!player||!!outlet;
       if(buzzer)drawBuzzer(lift,shot,flying,after);
       else if(play)drawPlay(lift,shot,flying,after);
       else{
@@ -1166,7 +1262,7 @@ window.iskraSports.basketball = {
           const facing=mix(Math.atan2(-wing,dist-spread(wing)),yaw<0?yaw+tau:yaw,smooth(shotTime/.36));
           const win=scored&&follow.good;
           playPose(2,x,.36*rise,z,facing,win?'win':'throw',win?smooth(netTime/.21):rise,run);
-        }else if(actors[2].root.visible)playPose(2,wing,0,spread(wing),Math.atan2(-wing,dist-spread(wing)),'hold',.62);
+        }else if(actors[2].root.visible&&!outlet)playPose(2,wing,0,spread(wing),Math.atan2(-wing,dist-spread(wing)),'hold',.62);
         for(let i=0;i<2;i++){
           const active=player===i,actor=actors[i],awaiting=!active;
           const jumping=i===0&&reach>0;
@@ -1178,6 +1274,7 @@ window.iskraSports.basketball = {
           let lateral=mix(waiting*(i?off:-off),-.24,approach);
           let z=dist-mix(waiting*.42,.86,approach);
           let yaw=mix(PI+waiting*(i?.37:-.37),.97,approach);
+          if(jumping&&outlet?.choice)yaw+=outlet.choice*.42*approach*smooth((leap-.38)/.23);
           const holding=active&&!shot&&!after&&!flying;
           const winning=stage==='done'?points[i]>points[1-i]:active&&scored;
           let action=jumping?'throw':winning?'win':holding?'hold':active&&preparing&&i?'launch':'throw';
@@ -1212,7 +1309,8 @@ window.iskraSports.basketball = {
           placeAt(shades[i],lateral,.006,z);shades[i].rotation.order='YXZ';shades[i].rotation.y=angle;
           shades[i].material.opacity=max(.26,1-liftY*.6);
         }
-        placeAt(mark,0,.009,dist);
+        if(outlet)receiver();
+        else placeAt(mark,0,.009,dist);
         const bringing=smooth(charge/.38);
         if(!flying&&!after){
           // Iskra pops the ball up off her horns, Pavel releases above his head.
@@ -1235,7 +1333,7 @@ window.iskraSports.basketball = {
       if(buzzer)return buzzerCamera();
       const dolly=reduce||blocked?0:flying?smooth((shotTime/travel-.2)/.8):after?1-setBack:0;
       const up=reduce||blocked?0:flying?sin(PI*clamp(shotTime/travel)):0;
-      const pair=actors[2].root.visible;
+      const pair=actors[2].root.visible||reduce&&player&&slot&&slot<marks.length-1&&!recovered;
       const sideView=pair&&camera.aspect>=1;
       const rear=max(pair?4.82:camera.aspect<.85?4.22:4.15,(pair?5.22:2.52)/camera.aspect),side=player?-.59:pair?.06:.59;
       const camSide=mix(after&&!player&&!reduce?mix(side,-.59,setBack):side,follow?1.76:.64,dolly);
@@ -1243,7 +1341,7 @@ window.iskraSports.basketball = {
       camera.position.set(cos(angle)*camSide+sin(angle)*camZ,
         mix(sideView?1.28:pair?1.82:1.28,2.61,dolly)+1.2*up,cos(angle)*camZ-sin(angle)*camSide);
       const angleY=mix(sideView?.76:1.16,3.04,dolly)+1.88*up;
-      const stop=reduce||play?0:max(cut,.69*chase);
+      const stop=reduce||play||outlet?0:max(cut,.69*chase);
       if(stop){
         const x=-3.24,z=dist+rear*.76;
         camera.position.x=mix(camera.position.x,cos(angle)*x+sin(angle)*z,stop);
@@ -1262,11 +1360,13 @@ window.iskraSports.basketball = {
     let buzzer=false,tries=0,streakWins=0,stayBack,lob,decision,reason;
     const limit=5,gather=.2,lobTime=1.03,meeting=gather+lobTime;
     function help(){
+      if(!outletUI.hidden)return 'Никита открылся '+(outlet.side<0?'слева':'справа')+'. Сбей мяч ему в руки. Удачный подбор вернёт одну попытку блока за матч.';
       if(stage==='second')return 'Никита под кольцом. В жёлтой зоне нажми '+(touch?'«Добить»':'E')+', чтобы добить мяч в прыжке. Одна попытка за матч. За попадание команда получит два очка.';
       if(!buzzer)return;
       return 'Вы с Никитой уступаете Павлу 9:10. До сирены пять секунд. Следи за Павлом и выбери свободного игрока. Сколько атак подряд вы выиграете?';
     }
     function controls(){
+      if(!outletUI.hidden)return touch?'Коснись стрелки со стороны Никиты.':'Нажми ← или → в сторону Никиты.';
       if(!buzzer)return;
       return 'В жёлтой зоне нажми один раз. Павел вышел к Искре — '+(touch?'«Навес»':'R (навес Никите)')+
         '. Остался у кольца — '+(touch?'«Бросок»':'пробел (трёшка Искры)')+'.';
