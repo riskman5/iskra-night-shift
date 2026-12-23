@@ -174,6 +174,7 @@
   // Sample the existing film at ~15 Hz, in ms, mm and milliradians.
   const lapKey=track=>'iskra.drift.ghost.v1.'+track.level;
   const sessionLaps=new Map();
+  const pendingScores=new Map();
   const seconds=(ms,digits=3)=>(ms/1000).toFixed(digits).replace('.',',')+' с';
   const lapTime=path=>path[path.length-1][0];
   function readLap(track){
@@ -2124,15 +2125,23 @@
     let status='garage',countdown=0,records={},pending=0;
     let greenAt=0,greenShown=0,heldSince=null;
     const saveKey='iskra.drift.v1';
-    // A second tab can finish a race while this garage is still open.
-    function syncRecords(){
-      try{
-        const saved=JSON.parse(localStorage.getItem(saveKey));
-        for(let i=0;i<layouts.length;i++){
-          const score=saved?.[i];
-          if(Number.isSafeInteger(score)&&score>(records[i]||0))records[i]=score;
-        }
+    // Keep unsaved records across garage visits, like personal best laps.
+    // Merge other tabs' scores before retrying a write.
+    function syncRecords(score=0){
+      let raw,saved;
+      try{raw=localStorage.getItem(saveKey);saved=JSON.parse(raw)}catch{}
+      for(let i=0;i<layouts.length;i++){
+        const value=saved?.[i],queued=pendingScores.get(i)||0;
+        const stored=Number.isSafeInteger(value)?value:0;
+        if(queued&&stored>=queued)pendingScores.delete(i);
+        if(stored>0||queued)records[i]=max(records[i]||0,stored,queued);
+      }
+      const best=score>(records[level]||0);
+      if(best){records[level]=score;pendingScores.set(level,score)}
+      if(raw!==undefined&&pendingScores.size)try{
+        localStorage.setItem(saveKey,JSON.stringify(records));pendingScores.clear();
       }catch{}
+      return best;
     }
     // Remember a press until physics has sampled it, even if it was
     // released between frames. Key codes and numeric pointer IDs are distinct.
@@ -2256,13 +2265,9 @@
       }
       const score=floor(car.score),won=car.rival<car.finish&&score>=car.track.goal;
       if(!car.school&&won)window.iskraMilestone?.('drift');
-      if(!car.school)syncRecords();
-      const best=score>(records[level]||0);
-      if(!car.school&&best){
-        records[level]=score;
-        try{localStorage.setItem(saveKey,JSON.stringify(records))}catch{}
-      }
-      el('.dModal .dEyebrow').textContent=car.track.name+'  ·  '+car.time.toFixed(1).replace('.',',')+' с  ·  '+racePoints(score)+(!car.school&&best?'  ·  Новый рекорд':'');
+      const best=!car.school&&syncRecords(score);
+      const badge=best?'  ·  Новый рекорд'+(pendingScores.has(level)?' до перезагрузки':''):'';
+      el('.dModal .dEyebrow').textContent=car.track.name+'  ·  '+car.time.toFixed(1).replace('.',',')+' с  ·  '+racePoints(score)+badge;
       el('.dModal .dEyebrow').textContent+='  ·  Арки '+car.hits+'/'+car.crossed+(car.bonus?' (+'+car.bonus+')':'');
       el('.dModal h2').textContent=car.school?'Круг пройден':won?'Искра победила!':car.rival>=car.finish?'Никита быстрее':'Искра впереди!';
       el('.dModal p').textContent='Никита: «'+(car.school?

@@ -1651,7 +1651,7 @@ window.iskraTraining=function(env){
       x("gymResume").onclick=()=>pause(false);
       // A second thumb gets pointer events but no click while the first
       // holds the weights or steers. Sliding off the button cancels the tap.
-      for(const button of [x("gymPause"),x("gymResume")]){
+      for(const button of [x("gymPause"),x("gymResume"),x("gymExit")]){
         button.onpointerup=e=>{
           if(e.pointerType==="touch"&&!e.isPrimary&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
         };

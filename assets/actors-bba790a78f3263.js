@@ -404,13 +404,14 @@ window.iskraSports.actors = ({T,scene,kit,skin,id,eco})=>{
     function pose({time=0,run=0,action='',amount=0}={}){
       const t=time*11.7+offset,bounce=cos(2*t);
       const airborne=min(1,max(0,root.position.y*5));
-      const guard=action==='block'?(1-amount)*.8:action==='pass'?.82:
+      const wipe=action==='wipe'?sin(PI*amount):0;
+      const guard=action==='wipe'?.64+.36*wipe:action==='block'?(1-amount)*.8:action==='pass'?.82:
         paint&&(action==='aim'||action==='relay')?.64:0;
       const crouch=(1-airborne)*guard*(1-run*.7);
       const pelvis=.927-run*(.061-.024*bounce)-.083*crouch+.004*sin(time*3+offset)*(1-run);
       const focus=action==='aim'||action==='pass'||action==='hold';
       body.position.y=pelvis*body.scale.y;
-      body.rotation.x=.145*crouch+.126*run;
+      body.rotation.x=.145*crouch+.126*run+.47*wipe;
       body.rotation.z=.025*run*sin(t);
       body.rotation.y=.096*run*cos(t);
       if(gear){
@@ -437,6 +438,10 @@ window.iskraSports.actors = ({T,scene,kit,skin,id,eco})=>{
           const dy=(gear.position.y-body.position.y)/body.scale.y;
           reach.set(s<0?-.098:-.069,.349+dy,s<0?.38:.527).applyQuaternion(unitRotation);
           w=1;x=reach.x;y=reach.y;z=reach.z;
+          // Reach down to the teammate's vest with the free hand.
+          if(wipe&&s>0){
+            x+=((.11+.12*cos(PI*amount))-x)*wipe;y-=(y+.21)*wipe;z+=(.4-z)*wipe;
+          }
           if(action==='relay'&&s>0){
             // Keep the other hand on the marker. The flag staff is in
             // player space, so undo the torso lean and the player scale.

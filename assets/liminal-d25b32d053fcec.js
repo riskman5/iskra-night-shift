@@ -313,8 +313,10 @@ window.iskraLiminal=(()=>{
     }
     const wall=batch(boxGeo,600,materials.wall),ground=batch(flat,165,materials.boards);
     const ceiling=batch(flat,165,materials.tiles),shade=batch(flat,580,materials.ao,false,true);
-    const glare=batch(flat,185,materials.halo,false,true),basic=batch(boxGeo,1550);
-    const box=batch(boxGeo,8100,null,true),rod=batch(post,950,null,true);
+    // Each of the 11×11 bays needs two lamps and at most two sign posts.
+    // Only the inner 5×5 can have mugs (four desks, two cylinders each).
+    const glare=batch(flat,185,materials.halo,false,true),basic=batch(boxGeo,2*121+4);
+    const box=batch(boxGeo,8100,null,true),rod=batch(post,2*121+8*25,null,true);
     const coal=0x292635,metal=0x8e8380;
     camera.layers.enable(1);
     const H=3.08;
@@ -322,8 +324,8 @@ window.iskraLiminal=(()=>{
     // buffer instead of submitting every caster, leaf and key individually.
     function fixture(make,n){
       const pos=[],rgb=[],indices=[],v=new T.Vector3(),up=new T.Vector3(0,1,0);
-      function vertex(x,y,z){
-        pos.push(x,y,z);rgb.push(color.r,color.g,color.b);
+      function vertex(x,y,z,light=1){
+        pos.push(x,y,z);rgb.push(color.r*light,color.g*light,color.b*light);
       }
       function face(c,a,b,d){
         const j=pos.length/3;
@@ -360,6 +362,8 @@ window.iskraLiminal=(()=>{
       geo.setIndex(indices);
       geo.computeVertexNormals();
       const mesh=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}),n);
+      // Single leaf surfaces share their vertices with the reverse side.
+      if(make===buildPlanter)mesh.material.side=T.DoubleSide;
       mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;
       mesh.layers.set(1);
       geo.computeBoundingSphere();
@@ -543,13 +547,14 @@ window.iskraLiminal=(()=>{
       for(let j=0;j<34;j++){
         const z=(rand()-.5)*.914,a=j*2.4,r=.14+.19*rand(),y=.724+rand()*.33;
         const c=[0x407756,0x779734,0x497143,0x2f6640,0x789c52][j%5];
-        const p=(u,h,w)=>[u*sin(a)+w*cos(a),h,z+u*cos(a)-w*sin(a)];
-        const stem=p(.012,.615,0),ridge=p(r*.6,y,.0),tip=p(r,y-.041-rand()*.124,0);
+        // Dark stems, raised midribs and light tips in the office light.
+        const p=(u,h,w,light)=>[u*sin(a)+w*cos(a),h,z+u*cos(a)-w*sin(a),light];
+        const stem=p(.012,.615,0,.24),ridge=p(r*.6,y,0,1.58),tip=p(r,y-.041-rand()*.124,0,1.2);
         for(const s of [-1,1]){
-          const base=p(r*.32,y-.083,s*.049),edge=p(r*.64,y-.034,s*.068);
-          const lip=p(r*.89,(tip[1]+y)*.5,s*.038);
+          const base=p(r*.32,y-.083,s*.049,.58),edge=p(r*.64,y-.034,s*.068,.82);
+          const lip=p(r*.89,(tip[1]+y)*.5,s*.038,.96);
           for(const [a,b,d] of [[stem,ridge,base],[base,ridge,edge],[edge,ridge,lip],[lip,ridge,tip]]){
-            face(c,a,b,d);face(c,d,b,a);
+            face(c,a,b,d);
           }
         }
       }
@@ -1101,12 +1106,26 @@ window.iskraLiminal=(()=>{
     hero.scale.setScalar(.475);hero.visible=true;scene.add(hero);
     // The office needs only a thin fringe over the textured coat. Keep
     // uniformly spaced strands and leave the original rig intact on return.
-    const fringes=[],parts=[];
+    const fringes=[],parts=[],scarves=[];
     let inGallery=false,reach=2.31;
     hero.traverse(o=>{
       if(!o.isMesh)return;
       parts.push([o,o.layers.mask]);
       o.layers.set(1);
+      // At walking distance a scarf loop spans only a few dozen pixels.
+      // Sample the original transformed rings, including the woven band's
+      // custom UVs. Keep the full-resolution mesh for the lift and office.
+      const source=o.geometry,ring=source.parameters;
+      if(source.type==='TorusGeometry'&&ring.radialSegments===18&&ring.tubularSegments===148){
+        const stride=4,columns=ring.tubularSegments/stride;
+        const slim=new T.TorusGeometry(ring.radius,ring.tube,ring.radialSegments,columns);
+        for(const [key,attr] of Object.entries(slim.attributes)){
+          const original=source.attributes[key];
+          for(let row=0;row<=ring.radialSegments;row++)for(let col=0;col<=columns;col++)
+            attr.copyAt(row*(columns+1)+col,original,row*(ring.tubularSegments+1)+col*stride);
+        }
+        scarves.push([o,source]);o.geometry=slim;
+      }
       if(o.renderOrder!==4||o.geometry.index)return;
       const geo=o.geometry,indices=[];
       for(let k=0;k+2<geo.attributes.position.count;k+=15)indices.push(k,k+1,k+2);
@@ -1158,6 +1177,7 @@ window.iskraLiminal=(()=>{
       if(pass)scene.add(pass);
       hero.removeFromParent();
       for(const geo of fringes)geo.setIndex(null);
+      for(const [part,source] of scarves){part.geometry.dispose();part.geometry=source}
       for(const [part,mask] of parts)part.layers.mask=mask;
       hero.position.copy(saved.position);hero.rotation.copy(saved.rotation);
       hero.scale.copy(saved.scale);hero.visible=saved.visible;parent?.add(hero);
