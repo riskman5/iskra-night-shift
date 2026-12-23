@@ -1145,7 +1145,36 @@ window.iskraLiminal=(()=>{
       hero.position.copy(saved.position);hero.rotation.copy(saved.rotation);
       hero.scale.copy(saved.scale);hero.visible=saved.visible;parent?.add(hero);
     }
+    function clearance(p,s,c){
+      let arm=0;
+      for(let d=.11;d<=2.37;d+=.11){
+        if(!clear(map,p,p.x-s*d,p.z+c*d,.27,true))break;
+        arm=d;
+      }
+      return arm;
+    }
+    function photograph(p,yaw,tilt,portrait){
+      const s=sin(yaw),c=cos(yaw),base=hero.position.y;
+      hero.visible=portrait;
+      foot.visible=portrait&&!gallery.depthZone(p);
+      if(portrait){
+        // The walker faces the lens. Lift the camera in cramped aisles
+        // instead of pushing its near plane through a screen or partition.
+        const arm=min(2,clearance(p,s,c)),rise=max(0,1.55-arm);
+        hero.rotation.y=-yaw;
+        camera.position.set(p.x-s*arm,base+1.07+rise*.79+tilt*.44,p.z+c*arm);
+        camera.lookAt(p.x,base+.65,p.z);
+        camera.fov=64+min(22,26*rise);
+      }else{
+        camera.position.set(p.x,base+1.45,p.z);
+        camera.rotation.set(tilt,-yaw,0,'YXZ');
+        camera.fov=clamp(78+18*(1-camera.aspect),68,87);
+      }
+      camera.updateProjectionMatrix();
+      cullFurniture();
+    }
     function follow(p,yaw,pitch,age,stride,depth,skin,dt){
+      hero.visible=true;
       const height=gallery.steps(p.x,p.z),wet=height?0:depth;
       const s=sin(yaw),c=cos(yaw),lift=height-wet*.51;
       // Only draw the walker in the water mirror while in the gallery.
@@ -1160,12 +1189,7 @@ window.iskraLiminal=(()=>{
       foot.position.set(p.x,height+.008,p.z);foot.visible=!wet;foot.rotation.z=yaw;
       // Stop before glass, tall furniture or an arch. In tight spaces
       // raise the sight line above the monitors and look down at Искра.
-      let arm=0;
-      for(let d=.11;d<=2.37;d+=.11){
-        const x=p.x-s*d,z=p.z+c*d;
-        if(!clear(map,p,x,z,.27,true))break;
-        arm=d;
-      }
+      let arm=clearance(p,s,c);
       // Retract immediately. Damp the return as a wall clears the lens.
       arm=reach=min(arm,reach+dt*5.8);
       const tilt=atan2(1.52,arm)-min(.278,arm*.265);
@@ -1194,7 +1218,7 @@ window.iskraLiminal=(()=>{
       for(let y=0;y<310;y+=4)g.fillRect(0,y,420,1.4);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,city,wearPass,lostPass,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,city,wearPass,lostPass,
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1316,6 +1340,15 @@ window.iskraLiminal=(()=>{
 #liminal button:focus-visible{outline:2px solid #fff9da;outline-offset:3px}
 #liminal button:hover{color:#ffdc94;filter:none}
 #liminal .lAbort{white-space:nowrap;margin-left:auto}
+#liminal .lPhoto{display:flex;align-items:center;justify-content:center;gap:7px;margin-left:auto;white-space:nowrap}
+#liminal .lPhoto svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;filter:drop-shadow(0 1px 2px #111)}
+#liminal .lPhoto:disabled{opacity:.5;cursor:progress}
+#liminal .lPhoto + .lAbort{margin-left:0}
+@media(max-width:700px){
+ #liminal .lPhoto{position:absolute;right:0;top:47px;border-radius:50%;background:#09111ebb}
+ #liminal .lPhoto span{display:none}
+ #liminal .lPhoto + .lAbort{margin-left:auto}
+}
 #liminal nav{margin-left:auto;display:flex;gap:1.55em}
 #liminal .lPath[aria-pressed=true]{color:#ffe49d}
 #liminal .lSearch{color:#ffde65;display:flex;align-items:center;gap:.5em;font-weight:640}
@@ -1346,7 +1379,9 @@ window.iskraLiminal=(()=>{
 </style>
 <header><div class="lMeter" hidden><b></b><span></span><i></i></div>
 <p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
-<button class="lAbort">Прервать</button></header>
+<button class="lPhoto" aria-label="Фоторежим" aria-keyshortcuts="C" title="Фоторежим">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h4L9 3h6l2 3.5h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1v-12q0-1 1-1Z"/><circle cx="12" cy="13" r="4.2"/></svg>
+<span>Фото</span></button><button class="lAbort">Прервать</button></header>
 <div class="lGuide" hidden><span class="lArrow"></span><p></p></div>
 <div class="lStick" hidden><b></b></div>
 <footer><p></p><nav><button class="lSearch" hidden aria-keyshortcuts="R"></button>
@@ -1361,6 +1396,9 @@ window.iskraLiminal=(()=>{
     if(returned)view.midnight();
     let frame,last=0,age=0,travel=0,closed=false,escaped=false,fade=0,where=-1,show=false;
     let yaw=0,pitch=gallery.depthZone(p)?.113:0,look=null,stick=null,ax=0,ay=0,aligning=false,pace=0;
+    const photo=q('.lPhoto');
+    let studio;
+    if(!touch)photo.lastElementChild.textContent+=' · C';
     pad.hidden=!touch;
     help.textContent=touch?'':'WASD · Идти     Мышь · Обзор';
     if(!touch){
@@ -1372,7 +1410,7 @@ window.iskraLiminal=(()=>{
     }
     function close(){
       if(closed)return;
-      closed=true;puzzle?.();events.abort();cancelAnimationFrame(frame);audio.dispose();baths.dispose();view.dispose();
+      closed=true;studio?.dispose();puzzle?.();events.abort();cancelAnimationFrame(frame);audio.dispose();baths.dispose();view.dispose();
       renderer.dispose();renderer.forceContextLoss();root.close();root.remove();done(escaped);
     }
     function destination(){
@@ -1442,6 +1480,34 @@ window.iskraLiminal=(()=>{
           view.city(image);
         }});
       }catch(e){console.warn('Панорама',e);resume(false,'Нет сигнала. Попробуй ещё раз.')}
+    }
+    async function takePhoto(){
+      if(escaped||chapter||photo.disabled)return;
+      photo.disabled=true;
+      let paused=false;
+      try{
+        if(!window.iskraSnapshot)await window.iskraFloors.load(window.iskraFloorFiles.snapshot);
+        if(closed||chapter||escaped)return;
+        paused=chapter=true;reset();cancelAnimationFrame(frame);
+        view.thread(where,false,p);
+        studio=window.iskraSnapshot({root,canvas,touch,yaw,water:gallery.depthZone(p),
+          draw(angle,tilt,portrait){
+            view.photograph(p,angle,tilt,portrait);
+            mirrorAt=-1;drawFrame();
+          },
+          snap:()=>audio.chime(1),
+          done(){
+            studio.dispose();studio=null;
+            chapter=false;reset();fit();update();
+            root.focus({preventScroll:true});
+            frame=requestAnimationFrame(loop);
+          }
+        });
+      }catch(e){
+        if(closed||escaped||chapter&&!paused)return;
+        if(paused){chapter=false;reset();fit();update();frame=requestAnimationFrame(loop)}
+        tip.textContent='Камера недоступна. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+4;
+      }finally{photo.disabled=false}
     }
     const lightKey='iskra.liminal.lights.1';
     // Low three bits are the discovered stations. Only a completed row can be switched off.
@@ -1680,6 +1746,7 @@ window.iskraLiminal=(()=>{
       frame=requestAnimationFrame(loop);
     }
     on(window,'keydown',e=>{
+      if(studio){studio.key(e);return}
       if(chapter||e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
       e.stopImmediatePropagation();audio.unlock();
       if((e.code==='Enter'||e.code==='NumpadEnter')&&e.target.tagName==='BUTTON')return;
@@ -1687,6 +1754,7 @@ window.iskraLiminal=(()=>{
       if(e.repeat||escaped)return;
       if(e.code==='Escape')close();
       else if(e.code==='KeyF')toggle();
+      else if(e.code==='KeyC')takePhoto();
       else if(e.code==='KeyR')startSearch();
       else if(e.code==='Space')orient();
       else if(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')exit();
@@ -1694,9 +1762,18 @@ window.iskraLiminal=(()=>{
     });
     on(window,'keyup',e=>{if(chapter)return;e.stopImmediatePropagation();held.delete(e.code)});
     on(window,'blur',e=>{if(e.target===window)reset()});
-    on(document,'visibilitychange',()=>{if(chapter)return;reset();if(document.hidden)audio.hide();else audio.show()});
-    on(window,'resize',()=>{if(!chapter)fit()});
-    on(root,'cancel',e=>{e.preventDefault();close()});
+    on(document,'visibilitychange',()=>{
+      if(chapter&&!studio)return;
+      reset();
+      if(document.hidden)audio.hide();
+      else{audio.show();studio?.resize()}
+    });
+    on(window,'resize',()=>{
+      if(!chapter||studio)fit();
+      studio?.resize();
+    });
+    on(photo,'click',takePhoto);
+    on(root,'cancel',e=>{e.preventDefault();if(studio)studio.back();else close()});
     on(root,'pointerdown',audio.unlock);
     on(search,'click',startSearch);
     // Touch can lose its native click during or immediately after a stick
@@ -1704,11 +1781,11 @@ window.iskraLiminal=(()=>{
     let tap;
     on(root,'touchstart',e=>{
       const button=e.target.closest('button');
-      if(button&&!chapter)tap={button,id:e.changedTouches[0].identifier,label:button.textContent};
+      if(button&&(!chapter||studio))tap={button,id:e.changedTouches[0].identifier,label:button.textContent};
     });
     on(root,'touchcancel',()=>{tap=null});
     on(root,'touchend',e=>{
-      if(!tap||chapter||!e.cancelable)return;
+      if(!tap||chapter&&!studio||!e.cancelable)return;
       const touch=Array.from(e.changedTouches).find(t=>t.identifier===tap.id);
       if(!touch)return;
       const {button,label}=tap;tap=null;e.preventDefault();

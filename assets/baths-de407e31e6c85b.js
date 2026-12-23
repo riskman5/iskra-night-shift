@@ -516,8 +516,10 @@ window.iskraBaths=(()=>{
     // office even when the player is looking away from the entire gallery.
     // Include the outer tiles, shafts, mist planes and both raised thresholds.
     const bounds={min:new T.Vector3(-16,-1,far-2),max:new T.Vector3(16,9,near+2)};
+    // Reframing a still photo changes the frustum without moving the walker.
+    let nearby=true;
     function inFrame(clip){
-      hall.visible=hall.visible&&clip.intersectsBox(bounds);
+      hall.visible=nearby&&clip.intersectsBox(bounds);
       return hall.visible;
     }
     function render(renderer){
@@ -544,7 +546,7 @@ window.iskraBaths=(()=>{
     }
     function update(p,age,dt,audio){
       const d=min(span-abs(p.x),p.z-far,near-p.z);
-      hall.visible=depthZone(p)||abs(p.x)<span+21&&(abs(p.z-near)<22||abs(p.z-far)<22);
+      nearby=depthZone(p)||abs(p.x)<span+21&&(abs(p.z-near)<22||abs(p.z-far)<22);
       const w=max(0,min(1,(d+7)/8));
       scene.background.copy(dry).lerp(mist,w);
       scene.fog.color.copy(scene.background);

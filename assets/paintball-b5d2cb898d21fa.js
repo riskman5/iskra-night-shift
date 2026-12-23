@@ -56,9 +56,13 @@ window.iskraSports.paintball=(()=>{
         lists.get(key).push(m);
       }
       for(const [material,objects] of lists)if(objects.length>1){
+        // Keep the shared corners of each box face. Only groups mixing
+        // indexed meshes and the non-indexed rounded bumpers need expansion.
+        const indexed=objects.every(o=>o.geometry.index);
         const bits=objects.map(o=>{
           o.updateMatrix();root.remove(o);
-          const part=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);
+          const part=(!indexed&&o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix);
+          if(!material.map)part.deleteAttribute('uv');
           if(material===painted){
             const color=new T.Float32BufferAttribute(part.attributes.position.count*3,3);
             const {r,g,b}=o.material.color;
@@ -115,6 +119,16 @@ window.iskraSports.paintball=(()=>{
           g.beginPath();g.ellipse(x+rnd()*75,y+j*.49,9+rnd()*44,1+rnd()*3,0,0,tau);g.fill();
         }
       }
+      // Thin backlit clouds, with an amber halo centred on the port sun.
+      // Reuse the sky map and leave the match random sequence untouched.
+      const halo=g.createRadialGradient(717,225,5,717,225,92);
+      halo.addColorStop(0,'#fff2a8ba');halo.addColorStop(.39,'#ffae495c');halo.addColorStop(1,'#ff909000');
+      g.fillStyle=halo;g.fillRect(625,133,184,184);
+      for(let i=0;i<43;i++){
+        const x=48+i*109%926,y=192+i*33%49,r=7+i*29%38;
+        g.fillStyle='#724c822a';g.beginPath();g.ellipse(x,y,r,1.1+i%3,0,0,tau);g.fill();
+        g.fillStyle='#ffdf9d8f';g.beginPath();g.ellipse(x,y+.94+i%3,r*.76,.74,0,0,tau);g.fill();
+      }
     },eco?.5:1);
     const dome=mesh(scene,new T.SphereGeometry(119,eco?24:36,eco?16:24),basic(0xffffff,{side:1,fog:false,map:sky}),0,0,0);
     const sun=decal((g)=>{
@@ -150,9 +164,27 @@ window.iskraSports.paintball=(()=>{
     const siding=new T.MeshLambertMaterial({map:texture(512,256,(g,w,h)=>{
       g.fillStyle='#718499';g.fillRect(0,0,w,h);
       for(let i=0;i<w;i+=10){g.fillStyle='#546579';g.fillRect(i,0,2,h);g.fillStyle='#8893a1';g.fillRect(i+2,0,2,h)}
+      // Skylight reflections and the steel framing are baked into the siding.
+      const glass=['#344265','#ba6949'].map((top,i)=>{
+        const tint=g.createLinearGradient(0,28,0,69);
+        tint.addColorStop(0,top);tint.addColorStop(.46,i?'#ffe196':'#cb8780');
+        tint.addColorStop(1,i?'#eb8b49':'#545071');return tint;
+      });
+      g.fillStyle='#24334e9c';g.fillRect(0,0,w,12);g.fillRect(0,75,w,10);
+      g.fillStyle='#dac0a1';g.fillRect(0,12,w,2);g.fillRect(0,72,w,3);
       for(let i=0;i<12;i++){
-        g.fillStyle='#2e3b51';g.fillRect(i*42+6,25,40,47);
-        for(let j=0;j<4;j++){g.fillStyle=rnd()>.5?'#ffcd82':'#465471';g.fillRect(i*42+8+j*9,28,8,41)}
+        const x=i*42+6;
+        g.fillStyle='#1b2a43';g.fillRect(x,25,40,47);
+        for(let j=0;j<4;j++){
+          g.fillStyle=glass[rnd()>.5?1:0];g.fillRect(x+2+j*9,28,8,41);
+        }
+        g.fillStyle='#1b2a43';g.fillRect(x,40,40,2);g.fillRect(x,57,40,2);
+        g.fillStyle='#ffead49c';g.fillRect(x,69,38,1);
+        g.fillStyle='#263951';g.fillRect(x,115,36,141);
+        for(let y=119;y<256;y+=9){
+          g.fillStyle='#5e7384';g.fillRect(x+2,y,32,6);
+          g.fillStyle='#ad9c98';g.fillRect(x+2,y,32,1);
+        }
       }
     })});
     for(const s of [-1,1]){
@@ -274,6 +306,14 @@ window.iskraSports.paintball=(()=>{
         g.fillStyle='#fff4d8c4';g.font='900 1.64px Unbounded,sans-serif';g.textAlign='center';
         g.fillText('17',0,.56,2.22);
         g.fillStyle='#253346ac';g.fillRect(-1.25,-.08,2.5,.056);
+        for(const x of [-2.32,2.32]){
+          const shade=g.createRadialGradient(x,0,.13,x,0,.6);
+          shade.addColorStop(0,'#080f26bf');shade.addColorStop(1,'#080f2600');
+          g.fillStyle=shade;g.fillRect(x-.6,-.6,1.2,1.2);
+          g.fillStyle='#2e3b50';g.fillRect(x-.215,-.215,.43,.43);
+          g.fillStyle='#abaa9e';g.fillRect(x-.215,-.215,.43,.028);
+          for(const dx of [-.153,.153])for(const dz of [-.153,.153])dot(g,x+dx,dz,.025,'#dad3b4');
+        }
         g.fillStyle=c;
         for(const x of [-1,1]){
           g.save();g.scale(x,1);
@@ -355,12 +395,21 @@ window.iskraSports.paintball=(()=>{
           for(const i of [7,21])dot(g,u+i,y+7,2,'#283247');
         }
       }
-      g.fillStyle='#ffbd49';g.fillRect(141,32,81,37);
-      g.fillStyle='#19263c';g.font='900 25px monospace';g.fillText('P–17',150,58);
-      g.fillStyle='#f6ead3';g.fillRect(19,224,69,42);
-      for(let j=0;j<15;j++)g.fillRect(19+j*4,271,1+j%3,12);
-      g.fillStyle='#28334a';g.font='bold 16px monospace';g.fillText('MSK',25,243);
-      g.fillRect(25,249,45,3);g.fillRect(25,256,29,2);
+      // The two plated rods sit outside the shipping labels.
+      for(const x of [39,217]){
+        g.fillStyle='#0918317d';g.fillRect(x-2,9,12,302);
+        for(const y of [18,92,221,290]){
+          g.fillStyle='#121f33';g.fillRect(x-10,y,21,13);
+          g.fillStyle='#adada3';g.fillRect(x-10,y,21,7);
+          g.fillStyle='#eedab6';g.fillRect(x-10,y,21,2);
+        }
+      }
+      g.fillStyle='#ffbd49';g.fillRect(137,32,69,37);
+      g.fillStyle='#19263c';g.font='900 25px monospace';g.fillText('P–17',142,58,58);
+      g.fillStyle='#f6ead3';g.fillRect(53,224,64,42);
+      for(let j=0;j<15;j++)g.fillRect(53+j*4,271,1+j%3,12);
+      g.fillStyle='#28334a';g.font='bold 16px monospace';g.fillText('MSK',59,243);
+      g.fillRect(59,249,45,3);g.fillRect(59,256,29,2);
       for(let i=0;i<550;i++){
         g.fillStyle=i%2?'#101a34a1':'#c9a8874a';
         g.fillRect(256*rnd(),320*rnd(),.6+rnd()*1.4,1+8*rnd()**5);
@@ -369,7 +418,11 @@ window.iskraSports.paintball=(()=>{
     })});
     const bumper=new T.RoundedBoxGeometry(1,1,1,eco?1:2,.14);
     const archSign=basic(0xffffff,{map:texture(384,64,ctx=>{
-      ctx.fillStyle='#144454';ctx.fillRect(0,0,384,64);
+      const tint=ctx.createLinearGradient(0,0,0,64);
+      tint.addColorStop(0,'#46767f');tint.addColorStop(.4,'#1a525b');tint.addColorStop(1,'#0b3247');
+      ctx.fillStyle=tint;ctx.fillRect(0,0,384,64);
+      ctx.fillStyle='#6affe4';ctx.fillRect(0,0,384,3);ctx.fillRect(0,61,384,3);
+      for(let i=0;i<5;i++)for(const x of [4,364])ctx.fillRect(x,11+i*9,16,4);
       ctx.fillStyle='#cbfff1';ctx.font='800 44px Onest,sans-serif';
       ctx.textAlign='center';ctx.fillText('↓   ИСКРА   ↓',192,47);
     })});
@@ -394,8 +447,9 @@ window.iskraSports.paintball=(()=>{
           plane(o,panels[k],0,h/2,(b/2+.006)*s,a-.09,h-.12,s>0?0:PI);
           for(const j of [0,h])box(o,ink,0,j,s*b/2,a+.04,.105,.086);
           for(let i=-1;i<=1;i+=2){
-            box(o,0x596573,s*a/2,h/2,i*b*.24,.06,h,.048);
-            box(o,0xc0ad8e,s*(a/2+.02),h*.41,i*b*.24,.064,.071,.33);
+            const rod=i*(b-.06)*89/256;
+            box(o,0x788799,s*a/2,h/2,rod,.06,h,.048);
+            box(o,0xc0ad8e,s*(a/2+.02),h*.41,rod-i*.09,.064,.071,.27);
             box(o,ink,s*a/2,h/2,i*b/2,.095,h,.095);
           }
         }
@@ -409,11 +463,20 @@ window.iskraSports.paintball=(()=>{
     const zone=group(),bases=[0,1].map((side)=>{
       const g=group();g.position.z=side?-12.3:12.3;
       const light=basic(team[side]);
+      // Both beacons share two draws, including the metal sockets and
+      // the tinted edges around each illuminated section.
+      const rim=side?0xaf2344:0xcc8117;
       for(const x of [-2.32,2.32]){
-        box(g,ink,x,1,0,.12,2,.12);
-        box(g,light,x,1.48,0,.15,1.1,.15);
+        box(g,0x34445c,x,1,0,.12,2,.12);
+        box(g,ink,x,.125,0,.234,.25,.234);
+        box(g,0x687383,x,.258,0,.198,.038,.198);
+        box(g,ink,x,.88,0,.198,.098,.198);
+        box(g,0x8f969c,x,2.044,0,.19,.05,.19);
+        box(g,rim,x,1.48,0,.15,1.1,.15);
+        for(let i=0;i<5;i++)box(g,light,x,1.04+i*.22,0,.156,.19,.156);
+        for(const s of [-1,1])for(const z of [-.077,.077])box(g,ink,x+s*.077,1.48,z,.019,1.1,.019);
       }
-      return g;
+      batch(g);return g;
     });
     const pennant=group();
     box(pennant,ink,0,1,0,.058,2,.058);

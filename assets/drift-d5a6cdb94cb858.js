@@ -2122,7 +2122,7 @@
       shared.classList.remove('dWorld');previous.prepend(shared);
     }
     let status='garage',countdown=0,records={},pending=0;
-    let greenAt=0,heldSince=null;
+    let greenAt=0,greenShown=0,heldSince=null;
     const saveKey='iskra.drift.v1';
     // A second tab can finish a race while this garage is still open.
     function syncRecords(){
@@ -2140,7 +2140,7 @@
     function listen(target,name,fn){target.addEventListener(name,fn,{capture:true,signal})}
     function sound(){return typeof opts.sound==='function'?opts.sound():opts.sound}
     function reset(){
-      greenAt=0;heldSince=null;lights.hidden=true;
+      greenAt=greenShown=0;heldSince=null;lights.hidden=true;
       keys.clear();pointers.clear();taps.clear();buttons.forEach(b=>b.classList.remove('down'));audio?.update(null);
     }
     function mode(s){
@@ -2291,20 +2291,24 @@
     function releaseStart(e){
       if(heldSince===null||pressed('drift',false))return;
       const now=startTime(e);
-      if(now>=greenAt&&now<=greenAt+600&&now-heldSince>=200&&!pressed('slow')){
+      if(greenShown&&now>=greenShown&&now<=greenShown+600&&!pressed('slow')){
         car.launchUntil=car.time+1.15;
-      }else car.missed=now<greenAt?'Рано':now>greenAt+600?'Поздно':pressed('slow')?'Отпусти тормоз':'Держи дольше';
-      heldSince=null;greenAt=0;
+      }else car.missed=now<greenAt?'Рано':now-heldSince<200?'Держи дольше':
+        !greenShown||now<greenShown?'Рано':now>greenShown+600?'Поздно':'Отпусти тормоз';
+      heldSince=null;greenAt=greenShown=0;
     }
     function startLights(now){
-      // With reduced motion the car still moves off immediately.
-      if(greenAt&&(now>greenAt+600||now>=greenAt&&heldSince===null)){
+      // A slow frame can span the entire signal. Give the player 600 ms
+      // from the first green frame without delaying either car.
+      const armed=heldSince!==null;
+      if(greenAt&&armed&&!greenShown&&now>=greenAt&&now-heldSince>=200)greenShown=now;
+      if(greenAt&&(greenShown&&now>greenShown+600||now>=greenAt&&!armed)){
         if(heldSince!==null)car.missed='Поздно';
-        heldSince=null;greenAt=0;
+        heldSince=null;greenAt=greenShown=0;
       }
       flag(lights,'hidden',!greenAt);
       if(greenAt){
-        const armed=heldSince!==null,go=armed&&now>=greenAt&&now-heldSince>=200;
+        const go=!!greenShown;
         flag(lights,'data-armed',armed);flag(lights,'data-go',go);
         text(hint,go?'Отпусти!':armed?'Жди зелёный':'Быстрый старт');
         text(sub,(go?'':armed?'Держи ':'Зажми ')+brakeLabel);flag(sub,'hidden',false);

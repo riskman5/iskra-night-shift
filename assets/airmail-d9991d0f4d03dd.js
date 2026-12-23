@@ -271,9 +271,13 @@ window.iskraAirMail=(()=>{
       start('Авиапочту продолжили в другой вкладке.');
       return true;
     }
+    let lastFire=-Infinity;
     function aim(a,p){
       if(phase!=='aim')return;
-      pitch=clamp(a,10,45);power=clamp(p,3,9);
+      a=clamp(a,10,45);p=clamp(p,3,9);
+      // Several drag samples can fall in the same angle and power step.
+      if(a===pitch&&p===power)return;
+      pitch=a;power=p;lastFire=-Infinity;
       path=flight(d,pitch,power);sync();draw();
     }
     function land(){
@@ -301,8 +305,13 @@ window.iskraAirMail=(()=>{
         sync((low?'Ниже лотка. ':'Выше лотка. ')+hint);
       }
     }
-    function fire(){
+    function fire(e){
       if(phase==='flying'||!dlg.open)return;
+      // Without flight animation the launch control is instantly live
+      // after a miss or a change of desk. Ignore the second tap unless
+      // the player has actually adjusted the trajectory.
+      if(phase==='aim'&&e.timeStamp-lastFire<190)return;
+      lastFire=e.timeStamp;
       drag=null;
       if(refreshRoute())return;
       if(phase==='landed'){
@@ -332,7 +341,7 @@ window.iskraAirMail=(()=>{
       else if(!e.repeat){
         if(e.code==='Escape')close();
         else if(enter&&e.target.closest('button'))e.target.closest('button').click();
-        else fire();
+        else fire(e);
       }
     }
     function close(){
