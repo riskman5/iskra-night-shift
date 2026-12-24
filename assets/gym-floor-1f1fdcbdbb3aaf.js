@@ -381,13 +381,23 @@ window.iskraGymFloor=(()=>{
     let speed=6,runTime=0,distance=0,age=0,report="",turnTo=null;
     // Intervals do not advance the workout or touch the wallet.
     const recordKey='iskra.gym.tempo.1';
-    let toBelt=false,race=null,bestScore=0;
+    let toBelt=false,race=null,bestScore=0,pending=false;
     // Another tab can finish a run while we walk or hold a split.
-    function syncBest(){
+    function syncBest(score=0){
+      let stored;
       try{
         const n=Number(localStorage.getItem(recordKey));
-        if(Number.isInteger(n)&&n>bestScore&&n<=100)bestScore=n;
+        stored=Number.isInteger(n)&&n>0&&n<=100?n:0;
+        bestScore=max(bestScore,stored);
       }catch{}
+      const record=score>bestScore;
+      if(record){bestScore=score;pending=true}
+      // Never overwrite an unseen record. Retry on the next start or finish.
+      if(pending&&stored!==undefined)try{
+        if(bestScore>stored)localStorage.setItem(recordKey,String(bestScore));
+        pending=false;
+      }catch{}
+      return record;
     }
     pad.hidden=!touch;
     const layout=matchMedia('(orientation: landscape)');
@@ -435,11 +445,12 @@ window.iskraGymFloor=(()=>{
     const settle=1.6,hold=2.4,duration=settle+hold;
     function interval(dt){
       const r=race;
-      if(r.done)return;
+      // Speed changes and starts refresh labels via update(0). While a
+      // reduced-motion split waits for a match, its display stays fixed.
+      if(r.done||dt>0&&(!r.started||speed!==r.targets[r.index]&&calm()))return;
       if(r.started){
         const prev=r.elapsed,aligned=speed===r.targets[r.index];
         r.elapsed=min(duration,prev+dt);
-        if(calm()&&!aligned)r.elapsed=prev;
         if(aligned)r.matched+=max(0,r.elapsed-max(prev,settle));
         const bar=bars[r.index];
         bar.style.setProperty('--fill',Math.floor(100*r.elapsed/duration)+'%');
@@ -450,12 +461,8 @@ window.iskraGymFloor=(()=>{
           r.elapsed=r.matched=0;
           if(++r.index===r.targets.length){
             r.done=true;
-            syncBest();
-            const record=r.score>bestScore;
-            bestScore=max(bestScore,r.score);
-            let note=record?'Новый рекорд':'Рекорд · '+bestScore;
-            if(record)try{localStorage.setItem(recordKey,String(bestScore))}
-            catch{note='Рекорд до перезагрузки'}
+            const record=syncBest(r.score);
+            const note=pending?'Рекорд до перезагрузки':record?'Новый рекорд':'Рекорд · '+bestScore;
             label(heading,'Темп Павла');
             label(splits.firstElementChild,r.score+' / 100');
             label(coach,r.score===100?'Павел · Шаг в шаг!':r.score>=70?'Павел · Отличный финиш!':'Павел · Давай ещё круг!');
@@ -471,7 +478,8 @@ window.iskraGymFloor=(()=>{
       label(coach,delta?(delta>0?'↑ Прибавь ':'↓ Сбавь ')+abs(delta)+' км/ч':'В темпе · держи!');
       label(stats,r.started?
         (r.score+Math.round(25*r.matched/hold))+' / 100　'+(next?'Дальше · '+next+' км/ч':'Финиш'):
-        (touch?'Нажми +, чтобы начать':'W / S · меняй скорость')+(bestScore?'　Рекорд · '+bestScore:''));
+        (touch?'Нажми +, чтобы начать':'W / S · меняй скорость')+
+        (pending?'　До перезагрузки · '+bestScore:bestScore?'　Рекорд · '+bestScore:''));
     }
     function interact(){
       if(!active)return;

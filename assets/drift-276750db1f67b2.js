@@ -2335,7 +2335,10 @@
     function gripStart(e){
       // A slow frame can leave the red lights on past the nominal deadline.
       // Accept a grip until startLights actually turns them green or off.
-      if(greenAt&&!greenShown&&heldSince===null)heldSince=startTime(e);
+      if(greenAt&&!greenShown&&heldSince===null){
+        heldSince=startTime(e);
+        paintLights();
+      }
     }
     function releaseStart(e){
       if(heldSince===null||pressed('drift',false))return;
@@ -2345,6 +2348,9 @@
       }else car.missed=now<greenAt?'Рано':now-heldSince<gripMs?'Держи дольше':
         !greenShown||now<greenShown?'Рано':now>greenShown+600?'Поздно':'Отпусти тормоз';
       heldSince=null;greenAt=greenShown=0;
+      // A slow 3D frame must not leave "Отпусти!" on screen after release.
+      // Refresh just the HUD, without advancing the car or drawing the map.
+      show(false);
     }
     function startLights(now){
       // A slow frame can span the entire signal. Give the player 600 ms
@@ -2355,9 +2361,12 @@
         if(heldSince!==null)car.missed='Поздно';
         heldSince=null;greenAt=greenShown=0;
       }
+      paintLights();
+    }
+    function paintLights(){
       flag(lights,'hidden',!greenAt);
       if(greenAt){
-        const go=!!greenShown;
+        const go=!!greenShown,armed=heldSince!==null;
         flag(lights,'data-armed',armed);flag(lights,'data-go',go);
         text(hint,go?'Отпусти!':armed?'Жди зелёный':'Быстрый старт');
         text(sub,(go?'':armed?'Держи ':'Зажми ')+brakeLabel);flag(sub,'hidden',false);
