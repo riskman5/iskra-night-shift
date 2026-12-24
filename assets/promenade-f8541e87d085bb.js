@@ -806,6 +806,7 @@ window.iskraPromenade=async function(opts){
   });
   find('.pPrimary').onclick=()=>go(layout.spots[0]);find('.pBack').onclick=()=>setMode('walk');
   panel.oncancel=e=>{e.preventDefault();dismiss()};
+  const steering=['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
   listen(window,'keydown',e=>{
     if(!panel.open||mode==='game')return;
     e.stopImmediatePropagation();
@@ -823,7 +824,8 @@ window.iskraPromenade=async function(opts){
       e.preventDefault();if(!e.repeat)use(near||target);return;
     }
     if(e.code==='KeyL'||e.code==='KeyJ'){if(!e.repeat)choices();return}
-    if(['KeyW','KeyS','KeyA','KeyD','KeyQ','KeyR','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight'].includes(e.code)){
+    if(steering.includes(e.code)||e.code==='ShiftLeft'||e.code==='ShiftRight'){
+      if(drag&&steering.includes(e.code))drag.tap=false;
       e.preventDefault();keys.add(e.code);walking=[];
     }
   });
@@ -843,6 +845,7 @@ window.iskraPromenade=async function(opts){
   }
   stick.onpointerdown=e=>{
     if(mode!=='walk'||stickId!=null)return;
+    if(drag)drag.tap=false;
     stickId=e.pointerId;walking=[];stick.setPointerCapture(stickId);stickMove(e);
   };
   stick.onpointermove=stickMove;
@@ -854,7 +857,10 @@ window.iskraPromenade=async function(opts){
     if(mode==='menu'){setMode('walk');return}
     if(mode!=='walk'||drag)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,tap:true};
+    // While steering, the other hand controls the camera. A short drag
+    // must not start an auto-walk and release the stick or held keys.
+    const tap=stickId==null&&!steering.some(code=>keys.has(code));
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,tap};
   };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
@@ -961,6 +967,20 @@ window.iskraPromenade=async function(opts){
       p.body.position.set(p.x,.02,p.z);p.shadow.position.set(p.x,.036,p.z);
     }
   }
+  // Walls are fixed for a whole visit to a deck. Only cache the obstacle
+  // distance, never the camera motion or the interpolated boom length.
+  const ray={};
+  function boomLimit(dx,dz,radius){
+    const {x,z}=player;
+    if(ray.walls===layout.walls&&ray.x===x&&ray.z===z&&ray.dx===dx&&ray.dz===dz&&ray.radius===radius)
+      return ray.limit;
+    let limit=radius;
+    for(let d=.1;d<=radius+.12;d+=.1)if(!inside(x+dx*d,z+dz*d,.09)){
+      limit=max(.06,d-.14);break;
+    }
+    ray.walls=layout.walls;ray.x=x;ray.z=z;ray.dx=dx;ray.dz=dz;ray.radius=radius;ray.limit=limit;
+    return limit;
+  }
   function view(dt,zoom=0){
     const portrait=camera.aspect<.87;
     hero.visible=shade.visible=mode!=='talk';
@@ -994,10 +1014,7 @@ window.iskraPromenade=async function(opts){
     }else{
       const dx=-sin(yaw),dz=cos(yaw);
       const radius=(portrait?3.6:3.12)-zoom*.92;
-      let clear=radius;
-      for(let d=.1;d<=radius+.12;d+=.1)if(!inside(player.x+dx*d,player.z+dz*d,.09)){
-        clear=max(.06,d-.14);break;
-      }
+      const clear=boomLimit(dx,dz,radius);
       boom=min(clear,boom+(clear-boom)*(1-Math.exp(-dt*9)));
       const height=(portrait?1.95:1.68)+pitch*2.1;
       const lift=max(0,1.8-boom);

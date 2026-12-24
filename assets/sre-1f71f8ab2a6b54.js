@@ -429,11 +429,14 @@
       win:'Успела переключить трансляцию. Салют увидят оба офиса!'}
   ];
   const pagerKey = 'iskra.sre.pager.1';
+  let pendingPager = null;
   const firstPing = (call,value) => call.lag.findIndex(n=>n>=value);
   const onTime = (call,i) => i>=call.window[0] && i<=call.window[1];
   function readPager(){
+    let raw;
+    try{raw=localStorage.getItem(pagerKey)}catch{return null}
     try{
-      const values = JSON.parse(localStorage.getItem(pagerKey));
+      const values = JSON.parse(raw);
       if(Array.isArray(values) && values.length<=calls.length && values.every((v,i)=>
         Number.isInteger(v) && v>=5 && v<=60 && v%5===0 && onTime(calls[i],firstPing(calls[i],v))))return values;
     }catch{}
@@ -536,6 +539,7 @@
 
     function leave(){
       if(!dlg.isConnected) return;
+      if(pager && pendingPager)pagerProgress();
       active = false;
       window.removeEventListener('keydown',keys,true);
       dlg.close();
@@ -561,12 +565,28 @@
           <path d="M7 5V2m-1 8h12v3H6zm0 6h3m2 0h2m2 0h3"/></svg>Пейджер<small>3</small>
       </button>`);
     const pager=dlg.querySelector('.srePagerOpen');
-    let saved = [];
+    let saved = pendingPager?.values || [];
     // Another tab may have solved more queues since the duty or this
     // attempt began. Replays start empty but keep the furthest checkpoint.
-    function pagerProgress(){
+    function pagerProgress(next){
       const latest=readPager();
-      if(latest.length>saved.length)saved=latest;
+      // A replay can change the thresholds without changing the count.
+      // Retry a tie only if the previous settings are still in storage.
+      if(latest && (latest.length>saved.length ||
+          latest.length===saved.length && pendingPager?.before!==JSON.stringify(latest))){
+        saved=latest;
+        pendingPager=null;
+      }
+      if(next && next.length>=saved.length){
+        saved=next;
+        pendingPager={values:next,before:JSON.stringify(latest)};
+      }
+      // A failed read says nothing about the other tab's progress. Keep the
+      // checkpoint in memory and compare again before retrying the write.
+      if(latest && pendingPager)try{
+        localStorage.setItem(pagerKey,JSON.stringify(pendingPager.values));
+        pendingPager=null;
+      }catch{}
       return saved;
     }
     function showPager(values){
@@ -616,9 +636,12 @@
       let ping=-1;
       function preview(){
         const v=slider.valueAsNumber;
-        bars[ping]?.classList.remove('firstPing');
-        ping=firstPing(call,v);
-        bars[ping]?.classList.add('firstPing');
+        const next=firstPing(call,v);
+        if(next!==ping){
+          bars[ping]?.classList.remove('firstPing');
+          ping=next;
+          bars[ping]?.classList.add('firstPing');
+        }
         threshold.textContent=v+' с';
         slider.style.setProperty('--fill',100*(v-5)/55+'%');
         rule.style.bottom=v*100/65+'%';
@@ -627,6 +650,7 @@
         if(line.textContent!==task)line.textContent=task;
       }
       tune=delta=>{
+        if(slider.value===(delta>0?slider.max:slider.min))return;
         if(delta>0)slider.stepUp();else slider.stepDown();
         preview();
       };
@@ -642,16 +666,13 @@
           return;
         }
         values=values.concat(slider.valueAsNumber);
-        if(values.length>=pagerProgress().length){
-          saved=values;
-          try{localStorage.setItem(pagerKey,JSON.stringify(values))}catch{}
-        }
+        pagerProgress(values);
         tune=null;
         slider.disabled=buttons[0].disabled=buttons[1].disabled=true;
         line.textContent=call.win;
         ring?.();
         signal.style.color='var(--mint)';
-        counter.textContent='Вовремя · '+values.length+'/3';
+        counter.textContent=(pendingPager?'В памяти':'Вовремя')+' · '+values.length+'/3';
         choices.replaceChildren();
         choose(values.length===calls.length?'Посмотреть итог':'Следующая очередь',()=>showPager(values));
         choose('К дежурству',returnToDuty);

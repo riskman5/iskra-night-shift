@@ -31,7 +31,14 @@ window.iskraLiminal=(()=>{
   }
   const wing=20,period=4;
   // A pair of real booths on the central aisle, one on each dry bank.
-  const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2;
+  const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2,garden=hall-2;
+  const gardenKey='iskra.liminal.sakura.1';
+  function gardenBest(){
+    try{
+      const n=Number(localStorage.getItem(gardenKey));
+      return Number.isSafeInteger(n)&&n>=6?n:0;
+    }catch{return null}
+  }
   const lineKey='iskra.liminal.line.1';
   const santaKey='iskra.liminal.santa.1';
   function savedGifts(){
@@ -66,9 +73,10 @@ window.iskraLiminal=(()=>{
       if(rooms.has(i))return rooms.get(i);
       const fixtures=[],x=cx(i),z=cz(i),first=lobby(i);
       const add=(kind,x,z,w,d)=>fixtures.push({kind,x,z,w,d});
-      if(i===orbitRoom){
-        // Keep the two open centre lines clear, including the guide from the west.
-        add('meeting',x,z-1.51,1.66,1.08);
+      if(i===orbitRoom||i===garden){
+        // Keep both centre lines clear past the two glass doors.
+        if(i===garden)add('garden',x,z-1.51,2.32,1.07);
+        else add('meeting',x,z-1.51,1.66,1.08);
         for(const side of [-1,1])add('pane',x+side*1.78,z+2.25,.89,.035);
       }else if(i!==exit&&!(abs(x)<gallery.span&&z<gallery.near&&z>gallery.far)){
         const random=randomFrom(seed+Math.imul(pattern(i),95471));
@@ -705,6 +713,16 @@ window.iskraLiminal=(()=>{
       g.beginPath();g.ellipse(29,24,21,5,-.48,0,2*PI);g.stroke();
       g.font='bold 32px Arial';g.fillText('Орбита',59,35);
     },3);
+    const gardenPlate=print('gardenSign',192,48,(g,w,h)=>{
+      g.fillStyle='#193e3c';g.fillRect(0,0,w,h);
+      g.fillStyle='#ffafbf';
+      for(let j=0;j<5;j++){
+        g.save();g.translate(28,24);g.rotate(j*PI*.4);
+        g.beginPath();g.ellipse(0,-10,5.6,9,0,0,PI*2);g.fill();g.restore();
+      }
+      g.fillStyle='#ffdf62';g.beginPath();g.arc(28,24,4,0,2*PI);g.fill();
+      g.fillStyle='#ffefe4';g.font='bold 32px Arial';g.fillText('Сакура',57,34);
+    },2);
     const santaPlate=print('santa',192,108,(g,w,h)=>{
       const glow=g.createRadialGradient(96,90,5,96,50,115);
       glow.addColorStop(0,'#254459');glow.addColorStop(1,'#081523');
@@ -981,18 +999,31 @@ window.iskraLiminal=(()=>{
       g.fillStyle='#f9f6ed';g.beginPath();g.arc(48,48,43,0,2*PI);g.fill();
       g.fillStyle='#13171d';g.font='bold 51px Arial';g.textAlign='center';g.fillText('17',48,66);
     },144,true);
-    const glass=print('glass',192,384,(g,w,h)=>{
-      const r=g.createLinearGradient(0,0,w,h);
-      for(const [p,c] of [[0,'#e3f6ff66'],[.36,'#a5deff22'],[.37,'#e1ffff59'],[.49,'#bde2f530'],[1,'#6a9daf19']])r.addColorStop(p,c);
+    const glass=print('glass',160,256,(g,w,h)=>{
+      // Laminated glass. Both sides and all bays share one translucent map.
+      const r=g.createLinearGradient(0,0,148,53);
+      for(const [p,c] of [[0,'#e5faff60'],[.27,'#9ce1f01d'],[.28,'#e1ffff47'],
+        [.43,'#caeff623'],[.48,'#e3ffff37'],[.49,'#7daebb19'],[1,'#43798929']])r.addColorStop(p,c);
       g.fillStyle=r;g.fillRect(0,0,w,h);
-      // Frosted privacy stripe with a perforated edge, over the reflections.
-      g.fillStyle='#e8fbff4f';g.fillRect(0,154,w,43);
-      g.fillStyle='#ffffff8f';g.fillRect(0,154,w,2);g.fillRect(0,194,w,3);
-      for(let x=1;x<w;x+=8){
-        g.fillRect(x,146,4,4);g.fillRect(x,201,4,4);
-        g.fillRect(x+1,140,2,2);g.fillRect(x+1,209,2,2);
+      // Reflected light rails, and a fine green tint along the exposed edges.
+      g.save();g.transform(1,-.13,0,1,0,17);
+      for(const y of [11,32,48]){
+        g.fillStyle='#ccf4ff1d';g.fillRect(0,y-3,w,9);
+        g.fillStyle='#ecffff6b';g.fillRect(0,y,w,2);
       }
-      g.fillRect(15,6,2,372);g.fillRect(46,6,1,372);
+      g.restore();
+      for(const x of [2,w-5]){
+        g.fillStyle='#0b615e63';g.fillRect(x,0,3,h);
+        g.fillStyle='#eaffffb5';g.fillRect(x+1,0,1,h);
+      }
+      // A band of opaque and frosted slats with alternating cuts.
+      g.fillStyle='#c1e7ee3b';g.fillRect(0,101,w,36);
+      g.fillStyle='#efffff96';g.fillRect(0,101,w,1);g.fillRect(0,136,w,1);
+      g.transform(1,0,-.29,1,0,106);
+      for(let x=0;x<w+8;x+=8){
+        const y=x%40?5:0;
+        g.fillRect(x,y,4,26-2*y);
+      }
     },120,true);
     const shadowPatch=print('contact',128,128,g=>{
       const k=g.createRadialGradient(64,64,0,64,64,64);
@@ -1053,6 +1084,108 @@ window.iskraLiminal=(()=>{
           }
         }
       }
+    }
+    // One static canopy. The second range contains only the flowering tips.
+    // Both states share the trunk, the branches and the young leaves.
+    let cherry,best=gardenBest()||0;
+    function growTree(x,z){
+      const points=[],tints=[],faces=[],buds=[],rng=randomFrom(1725);
+      function point(x,y,z,c,k){
+        color.setHex(c);points.push(x,y,z);
+        tints.push(color.r*k,color.g*k,color.b*k);
+        return points.length/3-1;
+      }
+      function branch(a,b,r,t){
+        const u=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize();
+        const v=new T.Vector3(-u.y,u.x,0).normalize(),w=new T.Vector3().crossVectors(u,v);
+        const base=points.length/3;
+        for(let j=0;j<6;j++){
+          const angle=j*PI/3,s=sin(angle),c=cos(angle);
+          const X=c*v.x+s*w.x,Y=c*v.y+s*w.y,Z=s*w.z;
+          const light=.56+.53*Y+.47*Z-.32*X;
+          point(a[0]+r*X,a[1]+r*Y,a[2]+r*Z,0x744538,max(.24,light));
+          point(b[0]+t*X,b[1]+t*Y,b[2]+t*Z,0x754433,max(.32,light+.18));
+          const i=base+j*2,h=base+(j+1)%6*2;
+          faces.push(i,h,i+1,i+1,h,h+1);
+        }
+      }
+      function spray(a,b,r,depth){
+        branch(a,b,r,r*.64);
+        if(!depth){buds.push(b);return}
+        const side=b[0]>a[0]?1:-1;
+        for(let j=0;j<3;j++){
+          const dx=side*(.37-.24*j+rng()*.11)*depth*.67;
+          const dy=(.06+.13*j+rng()*.065)*depth*.67;
+          spray(b,[b[0]+dx,b[1]+dy,b[2]+(rng()-.5)*.58],r*.54,depth-1);
+        }
+      }
+      const root=[-.04,.53,.02],fork=[-.25,1.08,-.04],top=[.14,1.64,0];
+      branch(root,fork,.15,.104);branch(fork,top,.11,.063);
+      spray(fork,[-.87,1.35,.04],.073,2);
+      spray([-.11,1.29,-.01],[.78,1.41,.16],.064,2);
+      spray(top,[.43,1.97,-.14],.054,2);
+      spray(top,[-.4,1.93,.03],.051,2);
+      for(const [a,b,c] of buds)for(let j=0;j<6;j++){
+        const t=j*2.4,S=sin(t),C=cos(t),r=.12+.11*rng(),y=b+rng()*.18-.10;
+        const leaf=j%2?0x84b15c:0x3c8f75;
+        const i=point(a,b,c,leaf,.53);
+        point(a+S*.11+C*.048,y,c+C*.11-S*.048,leaf,.87);
+        point(a+S*r,y-.035,c+C*r,leaf,1.25);
+        point(a+S*.11-C*.048,y+.042,c+C*.11+S*.048,leaf,1.24);
+        faces.push(i,i+1,i+2,i+2,i+3,i);
+      }
+      const bare=faces.length;
+      // Five lobes around a pink centre. Tilt each flower independently.
+      for(const [a,b,c] of buds)for(let j=0;j<5;j++){
+        const t=j*2.4,r=.078+.06*rng(),u=a+.17*cos(t),v=b+rng()*.21-.03,w=c+.17*sin(t);
+        const angle=rng()*2.6-1.3,s=sin(angle),k=cos(angle);
+        const i=point(u,v,w,0xf87295,1);
+        const tint=[0xffb8cd,0xffd5d7,0xf97eac,0xffeeee][j%4];
+        for(let n=0;n<10;n++){
+          const m=t+n*PI/5,l=n%2?r*.69:r,dx=l*cos(m),dy=l*sin(m);
+          point(u+k*dx,v+dy,w+s*dx+l*.28,tint,n%2?.62:1.15);
+          faces.push(i,i+1+n,i+1+(n+1)%10);
+        }
+      }
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      geo.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+      geo.setIndex(faces);geo.setDrawRange(0,best?faces.length:bare);
+      cherry=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+      cherry.layers.set(1);cherry.position.set(x,0,z);scene.add(cherry);
+    }
+    function greenhouse(x,z,dist){
+      const rear=z-1.02;
+      box(x,1.51,rear,5.21,2.94,.095,0x153d3d);
+      if(dist>16)return;
+      for(const s of [-1,1]){
+        for(let n=0;n<8;n++)box(x+s*(1.56+n*.13),1.51,rear+.078,.069,2.89,.083,0xc49565);
+        box(x+s*1.48,1.51,rear+.059,.032,2.6,.03,0xffda98);
+        planter(x+s*2.09,z+.08);
+        box(x+s*1.32,.336,z+.18,.76,.61,.82,0x294a45);
+        for(let k=-2;k<=2;k++)box(x+s*1.32,.674,z+.18+k*.169,.82,.056,.14,0xd7ae81);
+      }
+      gardenPlate(x+2.02,2.84,rear+.132,.96,.24,1,0xffffff);
+      box(x,.28,z,1.91,.52,1.48,0x234749);
+      box(x,.548,z,1.97,.086,1.54,0xeaaf70);
+      box(x,.592,z,1.83,.029,1.39,0x34392c);
+      shadowPatch(x,.608,z,1.7,1.25,1,0xffffff,0,-PI/2);
+      for(const s of [-1,1])box(x+s*.85,.28,z+.75,.038,.5,.037,0xc18958);
+      box(x,.46,z+.75,1.91,.043,.036,0x132e30);
+      if(!cherry)growTree(x,z);
+      cherry.visible=true;
+    }
+    function gardenView(score){
+      if(score){
+        best=score;
+        cherry.geometry.setDrawRange(0,cherry.geometry.index.count);
+      }
+      hero.visible=foot.visible=false;
+      const x=cx(garden),z=cz(garden)-1.51;
+      camera.position.set(x,1.63,z+3.45);
+      camera.lookAt(x,score?1.46:1.05,z);
+      camera.fov=2*atan2(max(score?2.1:2.48,2.34/camera.aspect),3.45)*180/PI;
+      camera.updateProjectionMatrix();cullFurniture();
     }
     // One boardroom off the second aisle. The room uses the same seats,
     // floor and glass as the rest of T-Space, even with the projector off.
@@ -1153,7 +1286,9 @@ window.iskraLiminal=(()=>{
         if(dist>22)continue;
         const close=dist<10,watched=id===start-N&&x>0&&z>-size;
         if(dist<15)shadowPatch(x,.005,z,f.w*3.4,f.d*3.7,1,0xffffff,0,-PI/2);
-        if(kind==='meeting'){
+        if(kind==='garden'){
+          greenhouse(x,z,dist);
+        }else if(kind==='meeting'){
           meeting(x,z);
         }else if(kind==='pane'){
           for(const s of [-1,1]){
@@ -1358,7 +1493,7 @@ window.iskraLiminal=(()=>{
           }`
       });
       const mesh=new T.InstancedMesh(geo,mat,121);
-      mesh.name='Перевёрнутые кресла';mesh.frustumCulled=false;mesh.count=0;scene.add(mesh);batches.push(mesh);
+      mesh.name='Перевёрнутые кресла';mesh.count=0;scene.add(mesh);batches.push(mesh);
       materials.chairShadow=art(T,192,192,(g,w,h)=>{
         g.translate(w/2,h/2);g.scale(w/1.35,h/1.35);
         function shade(x,z,r,alpha){
@@ -1372,6 +1507,9 @@ window.iskraLiminal=(()=>{
       const shadow=batch(flat,121,materials.chairShadow,false,true);
       return (x,z,a)=>{
         if(hypot(x-cx(previous),z-cz(previous))>19)return;
+        // A room change repopulates the batch. Let both cameras test the
+        // new bounds, including after a long stretch with no ceiling chairs.
+        mesh.boundingSphere=null;
         obj.position.set(x,H,z);obj.rotation.set(0,a,PI,'YXZ');obj.scale.setScalar(1.055);obj.updateMatrix();
         mesh.setMatrixAt(mesh.count++,obj.matrix);
         shadow(x,H-.003,z,1.424,1.424,1,0xffffff,a,PI/2);
@@ -1463,6 +1601,7 @@ window.iskraLiminal=(()=>{
     function build(i,state,objects=null){
       if(previous===i&&lights===state&&staged===objects)return;
       previous=i;lights=state;staged=objects;
+      if(cherry)cherry.visible=false;
       lastView.identity();
       // From the lift aisle all office batches are on this side of the
       // water. Restore them to the mirror as we approach the arch.
@@ -1507,10 +1646,10 @@ window.iskraLiminal=(()=>{
           if(id===start-1)signScreen(x,2.47,-2.775,1.55,.87,1,0xffffff);
           else santaPlate(x,2.47,-2.775,1.55,.87,1,gifts===7?0x70ffce:0xffdb52);
         }
-        if(id===start+2-N){
+        if(id===start+2-N||id===start-2-N){
           // The sign faces the lift aisle, clear of the camera in the room.
           box(x,2.4,z+2.44,1.78,.46,.071,coal);
-          orbitPlate(x,2.4,z+2.48,1.72,.43,1,0xffffff);
+          (x>0?orbitPlate:gardenPlate)(x,2.4,z+2.48,1.72,.43,1,0xffffff);
           for(const s of [-1,1])box(x+s*.68,2.85,z+2.44,.019,.46,.019,coal);
         }
         if(lobby(id)&&z===0&&abs(x)>4&&round(x/size)%period===0)guide(x,.63,PI/2);
@@ -1891,7 +2030,7 @@ window.iskraLiminal=(()=>{
       materials.crt.needsUpdate=true;
     }
     return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,planetarium,showSign,
-      get design(){return design},showGift,get gifts(){return gifts},
+      get design(){return design},showGift,get gifts(){return gifts},gardenView,get gardenBest(){return best},
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -2050,8 +2189,8 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 #liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
-#liminal:is([data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
-#liminal:is([data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
+#liminal:is([data-garden],[data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
+#liminal:is([data-garden],[data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
 #liminal .lLine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
   padding:var(--top) var(--edge) var(--foot);text-align:center;
   background:linear-gradient(#091520cb,transparent 22%,transparent 54%,#071626dd 81%,#061120)}
@@ -2118,10 +2257,10 @@ window.iskraLiminal=(()=>{
       if(turn)return atan2(turn.x-p.x,p.z-turn.z);
       if(where===map.exit)return atan2(cx(where)+dx[map.wall]*half-p.x,p.z-cz(where)-dz[map.wall]*half);
       const d=map.next[where],j=where+step[d];
-      // The boardroom opens to the west. From the projector aim for the
-      // mouth of that aisle, not the chair just beyond the centre mark.
-      if(where===orbitRoom&&d===3&&p.x>cx(where)-1&&p.z>=cz(where)-.3)
-        return atan2(cx(where)-half+.4-p.x,p.z-cz(where));
+      // Aim at the side exit without cutting through a chair or the planter.
+      if((where===orbitRoom&&d===3||where===garden&&d===1)&&
+         (p.x-cx(where))*dx[d]<1&&p.z>=cz(where)-.3)
+        return atan2(cx(where)+dx[d]*(half-.4)-p.x,p.z-cz(where));
       // A diagonal to the next room can cut straight through a desk.
       // Return to the clear centre line first, as drawn by the floor guide.
       if(abs(d%2?p.z-cz(where):p.x-cx(where))>.3)
@@ -2531,6 +2670,40 @@ window.iskraLiminal=(()=>{
       if(lost||p.x<size-.88||p.x>size+1)return;
       return desks.find(d=>abs(p.z-d.z-1.57)<=size/4);
     }
+    const inGarden=()=>!lost&&where===garden&&p.z<cz(garden)+1.96;
+    let loadingGarden=false,gardenHint=false;
+    async function water(){
+      if(loadingGarden)return;
+      if(!window.iskraSakura){
+        loadingGarden=true;
+        try{await window.iskraFloors.load(window.iskraFloorFiles.sakura)}
+        catch{
+          if(!closed&&!chapter){
+            tip.textContent='Не удалось открыть оранжерею. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+5;
+          }
+          return;
+        }finally{loadingGarden=false}
+      }
+      if(closed||chapter||escaped||!inGarden())return;
+      chapter=true;reset();cancelAnimationFrame(frame);
+      view.thread(where,false,p);
+      studio=window.iskraSakura({root,touch,best:view.gardenBest,
+        draw(score){view.gardenView(score);drawFrame()},
+        win(moves){
+          const stored=gardenBest(),best=min(moves,view.gardenBest||Infinity,stored||Infinity);
+          let saved=false;
+          if(stored!==null)try{
+            if(stored!==best)localStorage.setItem(gardenKey,String(best));
+            saved=true;
+          }catch{}
+          return {best,saved};
+        },
+        done(){
+          studio.dispose();studio=null;chapter=false;reset();fit();update();
+          root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+        }
+      });
+    }
     let loadingSanta=false,giftsSaved=true;
     async function openGift(desk){
       if(loadingSanta)return;
@@ -2576,6 +2749,7 @@ window.iskraLiminal=(()=>{
         if(inReach())findPass();
         return;
       }
+      if(inGarden())return water();
       if(inOrbit())return project();
       if(atWatch())return inspect();
       if(atClock())return readClock();
@@ -2656,7 +2830,7 @@ window.iskraLiminal=(()=>{
       const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
       const pink=atPink(),booth=pink?pinkBooth:boothAt();
-      const orbit=inOrbit();
+      const orbit=inOrbit(),inside=inGarden();
       const sign=atSign();
       const desk=giftDesk();
       if(!!desk!==root.hasAttribute('data-present')){
@@ -2671,6 +2845,11 @@ window.iskraLiminal=(()=>{
         }
       }
       if(orbit!==root.hasAttribute('data-orbit'))root.toggleAttribute('data-orbit',orbit);
+      if(inside!==root.hasAttribute('data-garden'))root.toggleAttribute('data-garden',inside);
+      if(!gardenHint&&!lost&&!show&&p.x< -size-1&&p.x> -11.5&&abs(p.z)<2){
+        gardenHint=true;tip.hidden=false;hintUntil=age+6;
+        tip.textContent='«Сакура» · Оранжерея во втором проходе слева от лифта.';
+      }
       if(!orbitHint&&!lost&&!show&&p.x>size+1&&p.x<11.5&&abs(p.z)<2){
         orbitHint=true;tip.hidden=false;hintUntil=age+6;
         tip.textContent='«Орбита» · Планетарий во втором проходе справа от лифта.';
@@ -2684,13 +2863,14 @@ window.iskraLiminal=(()=>{
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
         tip.hidden=false;hintUntil=age+6;
       }
-      const hideAction=!desk&&!sign&&!orbit&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
+      const hideAction=!desk&&!sign&&!orbit&&!inside&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
         const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
+        const action=inside?(view.gardenBest?'Сакура · Ещё раз':'Полить сакуру'):
+          orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':sign?'Заставка':desk?'Санта · '+['Маша','Никита','Павел'][desk.santa]:pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
