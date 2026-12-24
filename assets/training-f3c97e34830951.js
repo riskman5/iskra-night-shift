@@ -920,7 +920,7 @@ function createSaunaScene(canvas){
 window.iskraTraining=function(env){
       const {x,Bi,N0,zi,oa,Yt,Vr,pe,be,Xi,de,f0,makeTrainingRoom}=env;
       const locker="iskra.gym.round.1";
-      let lastRound;
+      let lastRound=null,pendingRound=false;
       const stations=[
         ["curl","Сгибания с гантелями",3,1.04,.65,"Начнём с гантелей. Ты считай, а я буду делать вид, что мне легко."],
         ["press","Жим лёжа · 80 кг",3,0,0,"Восемьдесят килограммов. Искра, давай на выдохе вместе!"],
@@ -936,7 +936,7 @@ window.iskraTraining=function(env){
       const state={mode:"sip",t:0,side:1,item:0,hop:0};
       const root=x("gym"),act=x("gymAct"),meter=x("gymGauge"),pin=x("gymPin");
       let moscow=false,room=null,source="play",phase="off",stage=-1,rep=0,perfect=0,seq=0,miss=0,
-        paid=!!zi.gymMedal,prior=load(),owner=null,paused=false,offerTime=0,early=false,
+        paid=!!zi.gymMedal,prior=load(readRound()),owner=null,paused=false,offerTime=0,early=false,
         elapsed=0,rise=0,level=0,target=.66,ok=false,prize=false,fx=0;
       // Values 5–18 still count completed reps in old saves. Only store stable steps.
       const canvas=x("workScene"),choices=x("workChoices");
@@ -947,9 +947,14 @@ window.iskraTraining=function(env){
       let scene="",draw=null,clock=0,centres=[],shakeAt=null,dirty=true;
       const reduced=matchMedia("(prefers-reduced-motion: reduce)");
       const calm=()=>window.iskraDisco?.calm||reduced.matches;
-      function load(){
+      // A failed read can conceal a new checkpoint from the other tab.
+      // Only a successful read can authorise a write, including retries.
+      function readRound(){
+        try{return localStorage.getItem(locker)}catch{return undefined}
+      }
+      function load(raw){
+        lastRound=raw??null;pendingRound=false;
         try{
-          lastRound=localStorage.getItem(locker);
           const data=JSON.parse(lastRound);
           if(Number.isInteger(data?.seq)&&data.seq>=0&&data.seq<=18){
             const n=data.seq;
@@ -966,17 +971,26 @@ window.iskraTraining=function(env){
       }
       // A newer tab may be partway through a repeat workout, so comparing
       // only seq would also discard legitimate restarts and shaker steps.
-      function roundChanged(){
-        try{return localStorage.getItem(locker)!==lastRound}catch{return false}
+      function refreshRound(){
+        const raw=readRound();
+        if(raw===undefined)return false;
+        if(raw!==lastRound){prior=load(raw);return true}
+        if(pendingRound)writeRound();
+        return false;
       }
       function persist(){
         if(practice)return;
-        if(roundChanged()){pauseForUpdate();return}
+        const current=readRound();
+        if(current!==undefined&&current!==lastRound){pauseForUpdate();return}
         prior={seq,perfect,mask,level:stopAt,shakes,mixed,spotted,rest};
+        pendingRound=true;
+        if(current!==undefined)writeRound();
+      }
+      function writeRound(){
         try{
           const raw=JSON.stringify(prior);
-          localStorage.setItem(locker,raw);
-          lastRound=raw;
+          if(raw!==lastRound)localStorage.setItem(locker,raw);
+          lastRound=raw;pendingRound=false;
         }catch{}
       }
       function label(){
@@ -984,10 +998,14 @@ window.iskraTraining=function(env){
       }
       function refresh(){
         const title=prior.seq===18&&!prior.rest?"Зал · Ещё раз":prior.seq?"Зал · Продолжить":"Тренажёрный зал";
-        x("gymMoscow").textContent=x("gymMap").textContent=title;
-        x("gymTalk").textContent=label();
-        x("gymMoscow").disabled=!env.canTrain(true);
-        x("gymMap").disabled=!env.canTrain(false);
+        // Changes to shaker progress and rep counts rarely change the menu.
+        for(const city of [true,false]){
+          const button=x(city?"gymMoscow":"gymMap"),disabled=!env.canTrain(city);
+          if(button.textContent!==title)button.textContent=title;
+          if(button.disabled!==disabled)button.disabled=disabled;
+        }
+        const talk=x("gymTalk"),caption=label();
+        if(talk.textContent!==caption)talk.textContent=caption;
       }
       function progress(){
         x("gymStatus").textContent=stage>=4?"Квест пройден":"Зал  /  "+(stage+1)+" из 4";
@@ -1459,7 +1477,7 @@ window.iskraTraining=function(env){
         x("gymLift").hidden=!env.canTrain(moscow);
         paused=false;state.hop=fx=0;state.side=1;
         document.body.classList.add("isTraining");
-        if(roundChanged())prior=load();
+        refreshRound();
         startWorkout(!samePlace);
       }
       function startWorkout(first){
@@ -1480,6 +1498,7 @@ window.iskraTraining=function(env){
       function exit(){
         if(env.mode!=="gym")return;
         lift?.dispose();lift=null;
+        if(pendingRound)refreshRound();
         walk?.enable(false);practice=false;
         change("off");paused=false;root.hidden=true;x("gymRest").hidden=true;
         dismiss();room.leave();document.body.classList.remove("isTraining");
@@ -1493,10 +1512,14 @@ window.iskraTraining=function(env){
         pauseNote.textContent="Тренировка продолжилась в другой вкладке. Загрузим последний шаг.";
       }
       window.addEventListener("storage",event=>{
-        if((event.key===locker||event.key===null)&&roundChanged()){
-          if(env.mode==="gym")pauseForUpdate();
-          else{prior=load();refresh()}
-        }
+        if(event.key!==locker&&event.key!==null)return;
+        if(env.mode==="gym"){
+          const raw=readRound();
+          if(raw!==undefined&&raw!==lastRound)pauseForUpdate();
+        }else if(refreshRound())refresh();
+      });
+      window.addEventListener("pagehide",()=>{
+        if(pendingRound&&readRound()===lastRound)writeRound();
       });
       function pause(value=true){
         if(env.mode!=="gym"||value===paused)return;
@@ -1506,8 +1529,8 @@ window.iskraTraining=function(env){
         x("gymRest").querySelector("strong").textContent="Передышка";
         x("gymBoard").hidden=value;x("gymPause").hidden=value;
         pauseNote.textContent=usualNote;
-        if(!value&&roundChanged()){
-          prior=load();dismiss();startWorkout(false);return;
+        if(!value&&refreshRound()){
+          dismiss();startWorkout(false);return;
         }
         if(value)x("gymResume").focus({preventScroll:true});else focusAction();env.resetClock();
       }

@@ -79,7 +79,9 @@ function deck({from,north=false,onSelect,suggested,limited=false,mission=false})
 // office template above it, without duplicating IDs or office input handlers.
 let activeUI;
 window.addEventListener('keydown',e=>{
-  if(!activeUI||e.ctrlKey||e.altKey||e.metaKey||!activeUI.dialog.matches(':modal'))return;
+  // Backrooms can hide the focused action and leave focus on body.
+  // The lift below it is still modal, but must not consume those keys.
+  if(!activeUI||activeUI.nested||e.ctrlKey||e.altKey||e.metaKey||!activeUI.dialog.matches(':modal'))return;
   if(document.activeElement!==document.body&&!activeUI.dialog.contains(document.activeElement))return;
   e.stopImmediatePropagation();
   if(e.code==='Tab')return;
@@ -102,7 +104,7 @@ function mount(){
   id('inside').hidden=id('eSkip').hidden=id('callActions').hidden=id('eEnter').hidden=true;
   id('deckswitch').replaceChildren();
   dialog.append(root);document.body.append(dialog);
-  const ui={dialog,root,id,key(){},dispose(){
+  const ui={dialog,root,id,nested:false,key(){},dispose(){
     if(activeUI!==ui)return;
     activeUI=null;dialog.close();dialog.remove();marker.replaceWith(original);
   }};
@@ -113,10 +115,10 @@ function mount(){
 function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackrooms,extra,suggested,mission}){
   const ui=mount(),{dialog,root,id}=ui;
   const notice=id('eNotice'),pause=id('ePause'),enter=id('eEnter'),inside=id('inside');
-  let held=false,nested=false,time=0,stamp=performance.now(),entered=null;
+  let held=false,time=0,stamp=performance.now(),entered=null;
   function clock(){
     const t=performance.now();
-    if(!held&&!nested&&!document.hidden)time+=(t-stamp)/1000;
+    if(!held&&!ui.nested&&!document.hidden)time+=(t-stamp)/1000;
     stamp=t;return time;
   }
   function resetClock(){stamp=performance.now()}
@@ -126,7 +128,7 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
     ui.dispose();
   }
   function finish(fn){
-    if(held||nested||activeUI!==ui)return;
+    if(held||ui.nested||activeUI!==ui)return;
     dispose();fn();
   }
   // Pointer activation can focus Pause before its click fires. Remember
@@ -166,9 +168,9 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
   const secret=id('eStrange');
   secret.hidden=!onBackrooms;
   secret.onclick=()=>{
-    if(held||nested)return;
-    clock();nested=true;
-    onBackrooms(()=>{resetClock();nested=false;secret.focus({preventScroll:true})});
+    if(held||ui.nested)return;
+    clock();ui.nested=true;
+    onBackrooms(()=>{resetClock();ui.nested=false;secret.focus({preventScroll:true})});
   };
   if(extra){
     const button=document.createElement('button');button.textContent=extra.label;
@@ -177,7 +179,7 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
   const list=deck({from,north,limited,suggested,mission,onSelect:n=>finish(()=>onSelect(n))});
   const first=()=>list.querySelector('.nextStop:enabled')||list.querySelector('#deck'+(from===1?17:1)+':enabled')||list.querySelector('button:enabled');
   ui.key=code=>{
-    if(nested)return;
+    if(ui.nested)return;
     if(code==='KeyP'||(held&&code==='Escape'))return hold(!held);
     if(held)return;
     if(code==='Escape')return finish(onCancel);
@@ -196,7 +198,7 @@ function panel({from,north=false,limited=false,onEnter,onSelect,onCancel,onBackr
   };
   dialog.showModal();dialog.focus({preventScroll:true});
   return {dispose,get elapsed(){return clock()},get entered(){return entered===null?-1:clock()-entered},
-    get paused(){return held||nested},
+    get paused(){return held||ui.nested},
     ready(){
       enter.hidden=false;notice.textContent='Можно войти';
       if(!held)enter.focus({preventScroll:true});
