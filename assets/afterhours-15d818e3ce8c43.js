@@ -57,7 +57,10 @@ window.iskraAfterhours=(()=>{
     const events=new AbortController(),on=(o,name,fn)=>o.addEventListener(name,fn,{capture:true,signal:events.signal});
     const bg=document.createElement('canvas'),point=e=>[e.clientX,e.clientY];
     const dt=1/120;
-    let W,H,scale,game,frame,previous=0,state,time=0,dirty=true,particles=[];
+    let W,H,scale,game,frame,previous=0,state,time=0,particles=[];
+    function repaint(){
+      if(frame==null)frame=requestAnimationFrame(loop);
+    }
     function disk(x,y,r,c,h=r){
       g.beginPath();g.ellipse(x,y,r,h,0,0,tau);g.fillStyle=c;g.fill();
     }
@@ -87,7 +90,7 @@ window.iskraAfterhours=(()=>{
     function phase(value){
       state=dialog.dataset.state=value;
       pause.hidden=value!=='play';hint.hidden=value!=='play';panel.hidden=value==='play';
-      dirty=true;
+      repaint();
     }
     function show(value,name,text,button){
       phase(value);el('h2').textContent=name;el('p').textContent=text;main.textContent=button;
@@ -581,7 +584,7 @@ window.iskraAfterhours=(()=>{
       game.cancel();W=w;H=h;scale=ratio;
       canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
       g.setTransform(scale,0,0,scale,0,0);
-      city();game.resize?.();dirty=true;
+      city();game.resize?.();repaint();
     }
     game=runner?runGame():throwGame();
     const watch=new ResizeObserver(resize);
@@ -603,32 +606,34 @@ window.iskraAfterhours=(()=>{
     on(window,'keydown',e=>{
       if(e.altKey||e.ctrlKey||e.metaKey||e.code==='Tab')return;
       e.stopImmediatePropagation();
-      if(['Enter','Space'].includes(e.code)&&document.activeElement?.tagName==='BUTTON'&&
+      const code=e.code==='NumpadEnter'?'Enter':e.code;
+      if(['Enter','Space'].includes(code)&&document.activeElement?.tagName==='BUTTON'&&
         dialog.contains(document.activeElement)&&document.activeElement!==main)return;
       e.preventDefault();
-      if(e.repeat&&(runner||!/^Arrow|^Key[AWSD]$/.test(e.code)))return;
-      if(e.code==='Escape')shutdown();
-      else if(e.code==='KeyP'&&state==='play')suspend();
-      else if(state==='play'){game.key(e.code);dirty=true}
-      else if(['Space','Enter','KeyP'].includes(e.code))begin();
+      if(e.repeat&&(runner||!/^Arrow|^Key[AWSD]$/.test(code)))return;
+      if(code==='Escape')shutdown();
+      else if(code==='KeyP'&&state==='play')suspend();
+      else if(state==='play'){game.key(code);repaint()}
+      else if(['Space','Enter','KeyP'].includes(code))begin();
     });
     on(canvas,'pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return;
       e.preventDefault();
       if(state!=='play'){if(state==='ready')begin();return}
-      canvas.setPointerCapture(e.pointerId);game.down(...point(e));dirty=true;
+      canvas.setPointerCapture(e.pointerId);game.down(...point(e));repaint();
     });
     // Touch implicitly captures even a pointer ignored by pointerdown.
     const controlsGame=e=>e.isPrimary&&state==='play'&&canvas.hasPointerCapture(e.pointerId);
-    on(canvas,'pointermove',e=>{if(controlsGame(e)){game.move(...point(e));dirty=true}});
-    on(canvas,'pointerup',e=>{if(controlsGame(e)){game.up(...point(e));dirty=true}});
-    on(canvas,'lostpointercapture',e=>{if(e.isPrimary){game.cancel();dirty=true}});
-    on(canvas,'pointercancel',e=>{if(e.isPrimary){game.cancel();dirty=true}});
+    on(canvas,'pointermove',e=>{if(controlsGame(e)){game.move(...point(e));repaint()}});
+    on(canvas,'pointerup',e=>{if(controlsGame(e)){game.up(...point(e));repaint()}});
+    on(canvas,'lostpointercapture',e=>{if(e.isPrimary){game.cancel();repaint()}});
+    on(canvas,'pointercancel',e=>{if(e.isPrimary){game.cancel();repaint()}});
     let remaining=0;
+    const moving=()=>state==='play'&&(runner||game.moving||particles.length);
     function loop(now){
       const elapsed=previous?min((now-previous)/1000,.065):0;
       previous=now;
-      if(state==='play'&&(runner||game.moving||particles.length)){
+      if(moving()){
         remaining+=elapsed;
         while(remaining>=dt&&state==='play'){
           remaining-=dt;time+=dt;game.step(dt);
@@ -637,16 +642,15 @@ window.iskraAfterhours=(()=>{
             return p.t>0;
           });
         }
-        dirty=true;
       }
-      if(dirty){
-        g.drawImage(bg,0,0,W,H);game.paint();
-        for(const p of particles){g.globalAlpha=min(1,p.t*4);rect(p.x,p.y,p.r,p.r,p.color)}
-        g.globalAlpha=1;dirty=false;
-      }
-      frame=requestAnimationFrame(loop);
+      g.drawImage(bg,0,0,W,H);game.paint();
+      for(const p of particles){g.globalAlpha=min(1,p.t*4);rect(p.x,p.y,p.r,p.r,p.color)}
+      g.globalAlpha=1;
+      // Sleep on static screens and while aiming. The next input or resize
+      // requests one fresh frame without advancing physics by the idle time.
+      frame=null;
+      if(moving())repaint();else previous=0;
     }
-    frame=requestAnimationFrame(loop);
   }
   return {open};
 })();

@@ -38,14 +38,18 @@
     }
     length+=hypot(last.x-path[0].x,last.z-path[0].z);
     path.push({...path[0],s:length});
+    // Index the original spline by whole metre, then refine within that
+    // metre. No resampling, so even a replay from an earlier build agrees.
+    const byMetre=new Uint16Array(Math.ceil(length));
+    for(let m=0,i=0;m<byMetre.length;m++){
+      while(path[i+1].s<=m)i++;
+      byMetre[m]=i;
+    }
     function pos(s){
       s=(s%length+length)%length;
-      let a=0,b=path.length-1;
-      while(b-a>1){
-        const m=(a+b)>>1;
-        if(path[m].s>s)b=m;else a=m;
-      }
-      const p=path[a],q=path[b],f=(s-p.s)/(q.s-p.s);
+      let a=byMetre[floor(s)];
+      while(path[a+1].s<=s)a++;
+      const p=path[a],q=path[a+1],f=(s-p.s)/(q.s-p.s);
       return {x:mix(p.x,q.x,f),z:mix(p.z,q.z,f)};
     }
     function yaw(s){
@@ -1906,7 +1910,7 @@
   #drift .dModal .dActions{display:grid;grid-template-columns:1fr;gap:3px}
   #drift .dModal .dActions button{justify-content:flex-start;min-width:11em}
 }
-@media(min-aspect-ratio:82/100) and (max-height:560px){
+@media(aspect-ratio > 82/100) and (max-height:560px){
   #drift .dBrief{display:none}
   #drift .dSpeak{font-size:14px;bottom:106px;width:40vw}
   #drift .dSpeaker{height:72vh;bottom:18%}
@@ -1961,7 +1965,7 @@
   #drift .dGear{bottom:calc(var(--bot) + 68px)}
   #drift .dGain{top:calc(var(--top) + 129px);left:50%;transform:translateX(-50%);font-size:17px}
 }
-@media(min-width:501px) and (max-width:760px) and (min-aspect-ratio:82/100){
+@media(min-width:501px) and (max-width:760px) and (aspect-ratio > 82/100){
   #drift .dHint{width:34%;min-width:0}
   #drift .dLap{font-size:13px;right:calc(var(--end) + 49px)}
 }
@@ -1992,14 +1996,21 @@
   #drift .dGarage .dActions{gap:6px}
   #drift .dGarage .dActions button{padding:6px 3px;font-size:14px}
 }
-@media(max-width:640px) and (min-aspect-ratio:82/100){
+@media(max-width:640px) and (aspect-ratio > 82/100){
   #drift .dGarage{gap:7px}
   #drift .dGarage .dActions{display:grid;grid-template-columns:1fr 1fr}
   #drift .dGarage .primary{grid-column:1/-1}
   #drift .dSpeak{bottom:94px;width:calc(100% - 240px)}
   #drift .dLap{font-size:12px}
 }
-@media(max-width:640px) and (min-aspect-ratio:82/100) and (min-height:480px){
+@media(max-width:380px) and (aspect-ratio > 82/100){
+  #drift .dGarage .dLevels{gap:2px}
+  #drift .dGarage .dLevels button{padding-inline:4px}
+  #drift .dGarage .dRecord{display:block;margin-left:0}
+  #drift .dGarage .dActions{grid-template-columns:auto auto;gap:4px}
+  #drift .dGarage .dActions button{padding-inline:0;font-size:13px}
+}
+@media(max-width:640px) and (aspect-ratio > 82/100) and (min-height:480px){
   #drift .dSpeak{left:43%;right:var(--end);bottom:calc(var(--bot) + 120px);width:auto}
 }
 @media(max-aspect-ratio:82/100) and (max-width:420px){
@@ -2009,7 +2020,7 @@
 @media(max-aspect-ratio:82/100){
   #drift .dSpeak{bottom:max(31%,calc(var(--bot) + 143px))}
 }
-@media(min-aspect-ratio:82/100) and (max-width:420px) and (max-height:479px){
+@media(aspect-ratio > 82/100) and (max-width:420px) and (max-height:479px){
   #drift .dSpeak{left:auto;right:var(--end);width:max(49%,155px);bottom:calc(var(--bot) + 112px)}
 }
 </style>
