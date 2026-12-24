@@ -1,6 +1,32 @@
 /* A lunch rush at the third-floor counter. The real order stays on the floor. */
+(()=>{
+'use strict';
+const artwork=new WeakMap();
+const bestKey='iskra.trays.best.v1';
+const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000;
+const read=key=>{try{return localStorage.getItem(key)}catch{return undefined}};
+let best=0,pending=false;
+// Replay replaces the finished board. Keep a failed record in memory and
+// check for a better result in another tab before retrying the write.
+function syncBest(score){
+  const raw=read(bestKey);
+  if(raw!==undefined){
+    let saved;
+    try{saved=JSON.parse(raw)}catch{}
+    if(!valid(saved)||saved<6)saved=0;
+    if(!pending||saved&&saved<=best){best=saved;pending=false}
+  }
+  if(valid(score)&&score>=6&&(!best||score<best)){best=score;pending=true}
+  if(pending&&raw!==undefined){
+    try{
+      localStorage.setItem(bestKey,String(best));
+      pending=false;
+    }catch{}
+  }
+}
+function retryBest(){if(pending)syncBest()}
+window.addEventListener('pagehide',retryBest);
 window.iskraTrays=function(drawDish,sound,done){
-  'use strict';
   const friends=['Павел','Маша','Лена'],food=['Суп','Паста','Сырники','Салат'];
   // Pairs are unordered. The three shortest solutions take 1, 2 and 3 swaps.
   const rounds=[
@@ -8,24 +34,21 @@ window.iskraTrays=function(drawDish,sound,done){
     {start:'230213',goal:['03','12','23'],orders:['Салат и суп','Пасту и десерт','Салат и сырники']},
     {start:'220013',goal:['01','23','02'],orders:['Суп, потом пасту','Салат и десерт','К супу сырники']}
   ];
-  const slotKey='iskra.trays.v1',bestKey='iskra.trays.best.v1';
-  // A missing entry is writable. A failed read may conceal a newer game.
-  const read=key=>{try{return localStorage.getItem(key)}catch{return undefined}};
-  function write(key,value){
-    if(key===slotKey&&!roundReadable)return;
+  const slotKey='iskra.trays.v1';
+  function saveRound(){
+    if(!roundReadable)return;
     try{
-      const raw=JSON.stringify(value);
-      localStorage.setItem(key,raw);
-      if(key===slotKey)lastRead=raw;
+      const raw=JSON.stringify(state);
+      localStorage.setItem(slotKey,raw);
+      lastRead=raw;
     }catch{}
   }
   const sorted=s=>[...s].sort().join('');
-  const valid=n=>Number.isSafeInteger(n)&&n>=0&&n<1000000;
   const fresh=(round=0,previous=0)=>({round,previous,moves:0,slots:rounds[round].start});
   const validSave=saved=>saved&&valid(saved.round)&&saved.round<rounds.length&&valid(saved.previous)&&
     saved.previous>=[0,1,3][saved.round]&&valid(saved.moves)&&typeof saved.slots==='string'&&
     saved.slots.length===6&&sorted(saved.slots)===sorted(rounds[saved.round].start);
-  let state=fresh(),selected=-1,lastRead=null,roundReadable=false,best=null;
+  let state=fresh(),selected=-1,lastRead=null,roundReadable=false;
   function restore(){
     const raw=read(slotKey);
     roundReadable=raw!==undefined;
@@ -103,13 +126,18 @@ window.iskraTrays=function(drawDish,sound,done){
     row.innerHTML='<div class="ltWish"><b>'+name+'</b><span></span></div><div class="ltPair"><button></button><button></button></div>';
     el('.ltBoard').append(row);return row;
   });
-  // Reuse the existing counter artwork. Only the small plates live for the whole round.
-  const images=food.map((_,i)=>{
-    const full=document.createElement('canvas'),img=document.createElement('canvas');
-    drawDish(full,i);img.width=img.height=192;
-    img.getContext('2d').drawImage(full,0,0,192,192);
-    full.width=0;return img;
-  });
+  // Share only the four downscaled plates during this visit to the floor.
+  const floor=document.getElementById('floors');
+  let images=artwork.get(floor);
+  if(!images){
+    images=food.map((_,i)=>{
+      const full=document.createElement('canvas'),img=document.createElement('canvas');
+      drawDish(full,i);img.width=img.height=192;
+      img.getContext('2d').drawImage(full,0,0,192,192);
+      full.width=0;return img;
+    });
+    if(floor)artwork.set(floor,images);
+  }
   const buttons=Array.from(game.querySelectorAll('.ltPair button'));
   const calm=matchMedia('(prefers-reduced-motion: reduce)');
   buttons.forEach((button,i)=>{
@@ -153,7 +181,7 @@ window.iskraTrays=function(drawDish,sound,done){
       if(slots[i]!==slots[selected]){
         [slots[i],slots[selected]]=[slots[selected],slots[i]];
         state.slots=slots.join('');state.moves++;
-        write(slotKey,state);sound('slide');
+        saveRound();sound('slide');
         selected=-1;render();exchange(i,other);return;
       }
       selected=-1;
@@ -189,12 +217,7 @@ window.iskraTrays=function(drawDish,sound,done){
     hint.classList.toggle('ltSolved',solved);
     hint.textContent=finished?(total===6?'Все за столом! Меньше обменов не бывает.':'Все за столом! Попробуй за 6 обменов.') :
       solved?'Три заказа готовы!':pickHint();
-    const raw=read(bestKey);
-    if(raw!==undefined){
-      try{best=JSON.parse(raw)}catch{best=null}
-      if(!valid(best)||best<6)best=null;
-      if(finished&&total>=6&&(!best||total<best)){best=total;write(bestKey,best)}
-    }
+    syncBest(finished?total:0);
     el('.ltFoot strong').textContent='Обменов · '+total;
     el('.ltFoot small').textContent=best?'Рекорд · '+best:'Цель · 6 за три раунда';
     next.hidden=!solved;reset.hidden=solved;
@@ -208,11 +231,11 @@ window.iskraTrays=function(drawDish,sound,done){
   }
   function start(value){
     if(syncRound())return;
-    state=value;write(slotKey,state);showRound();
+    state=value;saveRound();showRound();
   }
   reset.onclick=()=>start(fresh(state.round,state.previous));
   next.onclick=()=>start(state.round===rounds.length-1?fresh():fresh(state.round+1,state.previous+state.moves));
-  function close(){if(game.open){game.close();game.remove();done()}}
+  function close(){if(game.open){retryBest();game.close();game.remove();done()}}
   el('.ltExit').onclick=close;
   game.oncancel=e=>{e.preventDefault();close()};
   game.onkeydown=e=>{
@@ -234,3 +257,4 @@ window.iskraTrays=function(drawDish,sound,done){
   render();document.body.append(game);game.showModal();
   (next.hidden?buttons[0]:next).focus({preventScroll:true});
 };
+})();

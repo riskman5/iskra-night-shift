@@ -1970,6 +1970,16 @@
   #drift .dHint b{font-size:18px}
   #drift .dGain{top:calc(var(--top) + 104px);font-size:15px}
 }
+/* On short landscape screens keep the launch lights above the road and
+   leave room for the speedometer between steering and the wider pedals. */
+@media(min-width:360px) and (max-width:500px) and (orientation:landscape){
+  #drift .dHint{top:var(--top);left:46%;width:35%}
+  #drift .dHint b{font-size:clamp(16px,4vw,20px)}
+  #drift .dLap{right:calc(var(--end) + 46px);max-width:calc(36% - var(--end) - 46px)}
+  #drift .dGain{top:calc(var(--top) + 65px);left:var(--pad);transform:none;font-size:14px}
+  #drift .dGear{bottom:var(--bot);left:46%}
+  #drift .dPad :is([data-input=nitro],[data-input=drift]){width:18vw}
+}
 @media(max-height:400px){
   #drift .dModal .dActions button{padding:6px;min-height:44px}
   #drift .dFilm{padding-block:8px}
