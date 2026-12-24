@@ -158,16 +158,24 @@ const circuits=[
   {w:4,path:[0,4,5,1,2,3,7,6,10,9,8,12,13,14,15,11],scramble:'0132021011130311'}
 ];
 const circuitKey='iskra.arcade.circuit.1';
-let circuitBest=0;
+let circuitBest=0,circuitPending=false;
 function circuitRecord(score){
-  try{
-    const saved=Number(localStorage.getItem(circuitKey));
-    if(Number.isSafeInteger(saved)&&saved>0&&(!circuitBest||saved<circuitBest))circuitBest=saved;
-  }catch{}
   if(score&&(!circuitBest||score<circuitBest)){
     circuitBest=score;
-    try{localStorage.setItem(circuitKey,String(score))}catch{}
+    circuitPending=true;
   }
+  // On exit or replay, retry a failed save only after checking for
+  // a better run from another tab. Never write after a failed read.
+  try{
+    const saved=Number(localStorage.getItem(circuitKey));
+    if(Number.isSafeInteger(saved)&&saved>0&&(!circuitBest||saved<=circuitBest)){
+      circuitBest=saved;
+      circuitPending=false;
+    }else if(circuitPending){
+      localStorage.setItem(circuitKey,String(circuitBest));
+      circuitPending=false;
+    }
+  }catch{}
   return circuitBest;
 }
 function open(floor,leave,sound,wire=false){
@@ -288,9 +296,13 @@ function open(floor,leave,sound,wire=false){
       if(matchMedia('(pointer:fine)').matches)text.textContent+=' Стрелки — выбор, Enter — поворот.';
       board.className='faCircuit';board.replaceChildren();
       board.style.setProperty('--cols',w);
-      let hint=-1,lastLit=null,solved=false;
+      let hint=-1,lastLit=null,solved=false,active=-1;
       function focus(i){
-        tiles.forEach((t,j)=>t.tabIndex=i===j?0:-1);
+        if(i!==active){
+          if(active>=0)tiles[active].tabIndex=-1;
+          tiles[i].tabIndex=0;
+          active=i;
+        }
         tiles[i].focus({preventScroll:true});
       }
       function trace(){
@@ -307,15 +319,17 @@ function open(floor,leave,sound,wire=false){
         }
         return lit;
       }
-      function paint(){
+      function paint(rotated=-1){
         const lit=trace();
         tiles.forEach((tile,i)=>{
-          const [a,b]=sockets[i].map(d=>(d+turns[i])%4);
-          const live=lit.has(i);
-          tile.classList.toggle('live',live);
           tile.classList.toggle('hint',i===hint);
+          const live=lit.has(i),turned=lastLit===null||i===rotated;
+          if(!turned&&live===tile.classList.contains('live'))return;
+          tile.classList.toggle('live',live);
+          const [a,b]=sockets[i].map(d=>(d+turns[i])%4);
           tile.setAttribute('aria-label',(i===0?'Вход, ':i===end?'Звезда, ':'')+'ряд '+(1+Math.floor(i/w))+
             ', столбец '+(1+i%w)+', '+names[a]+' и '+names[b]+(live?', горит':''));
+          if(!turned)return;
           const angle=(a+((b-a+4)%4===3?-1:0))*90;
           tile.querySelector('g').setAttribute('transform','rotate('+angle+' 50 50)');
         });
@@ -344,7 +358,7 @@ function open(floor,leave,sound,wire=false){
         if(solved)return;
         if(syncRound()){build();notice();return}
         hint=-1;turns[i]=(turns[i]+1)%4;moves++;
-        focus(i);paint();checkpoint();
+        focus(i);paint(i);checkpoint();
       }
       function suggest(){
         hint=path.find(i=>turns[i]%(Math.abs(sockets[i][0]-sockets[i][1])===2?2:4));
@@ -352,6 +366,7 @@ function open(floor,leave,sound,wire=false){
       }
       sockets.forEach(([a,b],i)=>{
         const t=button(board,'',()=>rotate(i));
+        t.tabIndex=-1;
         const wire=Math.abs(a-b)===2?'M100 50H0':'M100 50H70Q50 50 50 70V100';
         t.innerHTML='<svg viewBox="0 0 100 100" aria-hidden="true"><g><path d="'+wire+'"/><path d="'+wire+'"/></g><circle cx="50" cy="50" r="11"/><circle cx="50" cy="50" r="5"/></svg>';
         if(i===0||i===end){

@@ -2073,6 +2073,7 @@
     function flag(node,key,value){if(node.hasAttribute(key)!==value)node.toggleAttribute(key,value)}
     const film=el('.dFilm'),replay=el('.dReplay'),seek=el('.dFilmBar input');
     const roll=el('.dFilmPlay'),angle=el('.dFilmAngle'),rate=el('.dFilmSpeed'),save=el('.dFilmSave');
+    const filmInfo=el('.dFilmTitle small'),rollIcon=roll.querySelector('path');
     let record,take,playing=false,clock=0,cam=1,tempo=.5,side=-1;
     const ruPoints=new Intl.PluralRules('ru');
     function racePoints(n){
@@ -2084,17 +2085,21 @@
       sample.camera=cam;sample.side=side;
       view.draw(sample,false,sample.braking);
       seek.value=String(clock-take.from);
-      seek.setAttribute('aria-valuetext',(clock-take.from).toFixed(1).replace('.',',')+' с');
-      el('.dFilmTitle small').textContent=round(sample.speed*3.6)+' км/ч   ·   '+(car.trial?seconds(sample.time*1000):racePoints(floor(sample.score)));
+      const position=(clock-take.from).toFixed(1).replace('.',',')+' с';
+      if(seek.getAttribute('aria-valuetext')!==position)seek.setAttribute('aria-valuetext',position);
+      text(filmInfo,round(sample.speed*3.6)+' км/ч   ·   '+(car.trial?seconds(sample.time*1000):racePoints(floor(sample.score))));
       if(playing&&sound())audio?.update({...sample,speed:sample.speed*tempo});
     }
     function runFilm(on){
-      playing=on;last=performance.now();
-      animate(on);
-      if(on&&clock>=take.to)clock=take.from;
-      roll.querySelector('path').setAttribute('d',on?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3l15 9-15 9z');
-      roll.setAttribute('aria-label',on?'Пауза повтора':clock>=take.to?'Ещё раз':'Воспроизвести');
-      if(!on)audio?.update(null);
+      if(playing!==on||!rollIcon.hasAttribute('d')){
+        playing=on;last=performance.now();
+        animate(on);
+        if(on&&clock>=take.to)clock=take.from;
+        rollIcon.setAttribute('d',on?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 3l15 9-15 9z');
+        if(!on)audio?.update(null);
+      }
+      const label=on?'Пауза повтора':clock>=take.to?'Ещё раз':'Воспроизвести';
+      if(roll.getAttribute('aria-label')!==label)roll.setAttribute('aria-label',label);
     }
     function watchFilm(){
       if(status!=='finish')return;
@@ -2115,6 +2120,8 @@
     replay.onclick=watchFilm;
     el('.dFilmDone').onclick=closeFilm;
     roll.onclick=()=>runFilm(!playing);
+    // Grabbing the moving thumb need not fire input until the first drag.
+    seek.onpointerdown=e=>{if(e.button===0&&playing)runFilm(false)};
     seek.oninput=()=>{
       clock=min(take.to,take.from+Number(seek.value));
       runFilm(false);project();
