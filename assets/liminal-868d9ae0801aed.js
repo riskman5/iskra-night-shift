@@ -6,6 +6,8 @@ window.iskraLiminal=(()=>{
   const cx=i=>(i%N-(N>>1))*size,cz=i=>(floor(i/N)-(N>>1))*size;
   const cell=(x,z)=>start+round(x/size)+N*round(z/size);
   const clamp=(n,lo,hi)=>max(lo,min(hi,n));
+  // Limit the input itself so reversing a swipe moves the lens immediately.
+  const lookPitch=(n,first)=>first?clamp(n,-1.1,1.1):clamp(n,-.64,.24);
   function randomFrom(seed){
     return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   }
@@ -240,37 +242,41 @@ window.iskraLiminal=(()=>{
     return map;
   }
   function surfaces(T){
-    const random=randomFrom(1877);
-    function grain(g,w,h,amount){
-      const image=g.getImageData(0,0,w,h),a=image.data;
-      for(let i=0;i<a.length;i+=4){
-        const d=(random()-.5)*amount;
-        a[i]+=d;a[i+1]+=d;a[i+2]+=d;
+    // Each felt panel sits between pairs of ash battens. Bake the
+    // grazing light, contact shadows and fibres without reading pixels back.
+    const wall=art(T,256,112,(g,w,h)=>{
+      const sheet=g.createImageData(w,h),a=sheet.data;
+      const value=new Float32Array(w),light=new Float32Array(w);
+      const rib=[-86,-36,19,5,2,0,0,0,0,0,0,0,0,0,-5,-19];
+      for(let x=0;x<w;x++){
+        const u=x%64,v=x%128-63.5;
+        value[x]=rib[u%16]-(u<16||u>=48?11:0)+(u===0?-32:0);
+        light[x]=1/(1+v*v*.00165);
       }
-      g.putImageData(image,0,0);
-    }
-    const wall=art(T,256,160,(g,w,h)=>{
-      const wash=g.createLinearGradient(0,0,0,h);
-      for(const [p,c] of [[0,'#777c84'],[.15,'#eeeef2'],[.4,'#fffef8'],[1,'#9a9690']])wash.addColorStop(p,c);
-      g.fillStyle=wash;g.fillRect(0,0,w,h);
-      for(let x=0;x<w;x+=16){
-        // Recessed acoustic battens with slotted insets at the skirting
-        // and grazing light across the bevels.
-        const bevel=g.createLinearGradient(x,0,x+16,0);
-        for(const [u,c] of [[0,'#20243381'],[.09,'#1b263c50'],[.16,'#fdf7dc40'],[.35,'#fff4db0c'],[1,'#1a243316']])
-          bevel.addColorStop(u,c);
-        g.fillStyle=bevel;g.fillRect(x,0,16,h);
-        for(let y=h-26;y<h-11;y+=4){
-          g.fillStyle='#2321325e';g.fillRect(x+5,y,8,1);
-          g.fillStyle='#fff4c645';g.fillRect(x+5,y+1,8,1);
-        }
-        if(x%64===0){
-          g.fillStyle='#28324450';g.fillRect(x,0,1,h);
-          for(const y of [13,h-14])g.fillRect(x+3,y,1,1);
+      const fibre=randomFrom(214);
+      for(let y=0,i=0;y<h;y++){
+        const t=y/h,pool=125/(1+.022*(y-12)**2)+17;
+        const base=209-51*t*t-105/(1+.032*y*y)-70/(1+.027*(y-h)**2);
+        for(let x=0;x<w;x++){
+          // Identical outer edges hide joins where the wall boxes overlap by 16 cm.
+          const edge=x<8||x>=w-8;
+          const spill=pool*(edge?.15:light[x]),v=base+(edge?-26:value[x]+fibre()*16-8);
+          a[i++]=v+spill+4;a[i++]=v+.9*spill;a[i++]=v+.68*spill-8;a[i++]=255;
         }
       }
-      grain(g,w,h,12);
+      g.putImageData(sheet,0,0);
+      // Shadow gap, a recessed amber strip and a brushed aluminium kick plate.
+      g.fillStyle='#2c3038';g.fillRect(0,91,w,4);
+      g.fillStyle='#ffdf92';g.fillRect(0,93,w,1);
+      for(let x=0;x<w;x+=64){
+        for(let j=0;j<5;j++){
+          g.fillStyle='#414956';g.fillRect(x+j*10+11,98,1,6);
+          g.fillStyle='#e3dac8';g.fillRect(x+j*10+12,98,1,6);
+        }
+      }
     });
+    // Keep floor knots and seams independent of wall resolution.
+    const random=randomFrom(544450389);
     // Oak in the aisles, acoustic carpet under the desk banks. Each bay
     // is 5.4 m square. Quarter-turn the pile on alternate 48 × 45 cm tiles.
     const boards=art(T,360,336,(g,w,h)=>{
@@ -332,37 +338,37 @@ window.iskraLiminal=(()=>{
       }
       g.putImageData(sheet,0,0);
     });
-    // Suspended acoustic cassettes. Bake the service channels, return
-    // grilles and pools of light from the two strips into a single map.
-    const tiles=art(T,192,192,(g,w,h)=>{
-      g.fillStyle='#495160';g.fillRect(0,0,w,h);
-      const metal=g.createLinearGradient(0,0,44,0);
-      for(const [t,c] of [[0,'#4c5665'],[.06,'#858f99'],[.1,'#c1c8c9'],[.82,'#adb6bf'],[.95,'#8e99a4'],[1,'#515b6a']])
+    // Suspended acoustic cassettes. The lamp rows are 2.7 m apart.
+    // Bake shadows at the four fin positions and the warm spill in between.
+    const tiles=art(T,144,160,(g,w,h)=>{
+      g.fillStyle='#252e3e';g.fillRect(0,0,w,h);
+      const metal=g.createLinearGradient(0,0,33,0);
+      for(const [t,c] of [[0,'#4a5566'],[.06,'#c6cdd6'],[.1,'#eef1ec'],[.25,'#b1bac4'],[.85,'#95a1af'],[1,'#535e71']])
         metal.addColorStop(t,c);
-      for(let x=0;x<w;x+=48){
+      for(let x=0;x<w;x+=36){
         g.save();g.translate(x,0);
-        g.fillStyle=metal;g.fillRect(0,0,44,h);
-        g.fillStyle='#38425250';
-        for(let j=7;j<=38;j+=3)g.fillRect(j,0,1,h);
-        g.fillStyle='#dfe2db';g.fillRect(47,0,1,h);
-        // One recessed louvred vent between adjacent runs of desks.
-        const y=x%96?108:12;
-        g.fillStyle='#d8dfe0';g.fillRect(4,y,36,28);
-        g.fillStyle='#3b4453';g.fillRect(4,y,36,26);
-        g.fillStyle='#8f99a4';g.fillRect(5,y+1,34,24);
-        g.fillStyle='#313849';
-        for(let v=3;v<24;v+=3)g.fillRect(8,y+v,28,2);
-        g.fillStyle='#ffd456';g.fillRect(35,y+23,4,2);
+        g.fillStyle=metal;g.fillRect(0,0,33,h);
+        g.fillStyle='#3e465633';
+        for(let j=5;j<=28;j+=3)g.fillRect(j,0,1,h);
+        g.fillStyle='#c8cdd5';g.fillRect(35,0,1,h);
+        // Return vents set into folded metal frames.
+        const y=x%72?88:8;
+        g.fillStyle='#d2d8d9';g.fillRect(3,y,28,28);
+        g.fillStyle='#151f31';g.fillRect(3,y,28,26);
+        g.fillStyle='#5f6877';g.fillRect(4,y+1,26,24);
+        g.fillStyle='#252e3e';
+        for(let v=3;v<24;v+=3)g.fillRect(6,y+v,22,2);
+        g.fillStyle='#ffc84a';g.fillRect(24,y+23,5,2);
         g.restore();
       }
-      for(let y=0;y<h;y+=96){
-        const spill=g.createLinearGradient(0,y,0,y+96);
-        for(const [t,c] of [[0,'#1d273862'],[.31,'#31364910'],[.5,'#fff5cf52'],[.69,'#31364910'],[1,'#1d273862']])
+      for(let y=0;y<h;y+=80){
+        const spill=g.createLinearGradient(0,y,0,y+80);
+        for(const [t,c] of [[0,'#0e172d91'],[.1,'#1e304a91'],[.23,'#1f253628'],[.3,'#0c1c3191'],[.44,'#fff1c488'],[.5,'#ffedb8f0'],[.56,'#fff1c488'],[.7,'#0c1c3191'],[.77,'#1f253628'],[.9,'#1e304a91'],[1,'#0e172d91']])
           spill.addColorStop(t,c);
-        g.fillStyle=spill;g.fillRect(0,y,w,96);
-        g.fillStyle='#414654';g.fillRect(0,y,w,3);
-        g.fillStyle='#afb8c4';g.fillRect(0,y,w,1);
-        for(let x=0;x<w;x+=48)g.fillRect(x+43,y,5,5);
+        g.fillStyle=spill;g.fillRect(0,y,w,80);
+        g.fillStyle='#253042';g.fillRect(0,y,w,4);
+        g.fillStyle='#aab4c3';g.fillRect(0,y,w,1);
+        for(let x=0;x<w;x+=36)g.fillRect(x+31,y,5,5);
       }
     });
     const halo=art(T,128,128,g=>{
@@ -2030,7 +2036,7 @@ window.iskraLiminal=(()=>{
       camera.updateProjectionMatrix();
       cullFurniture();
     }
-    function follow(p,yaw,pitch,age,stride,depth,skin,dt,reduce){
+    function follow(p,yaw,pitch,age,stride,depth,skin,dt,reduce,first){
       if(projecting){
         if(abs(p.x-cx(orbitRoom))<8&&abs(p.z-cz(orbitRoom))<9&&lobby(previous)){
           if(!planets)makeProjection();
@@ -2039,7 +2045,7 @@ window.iskraLiminal=(()=>{
           moon.position.set(1.29*cos(t),.49*sin(t+.52),.77*sin(t));
         }else if(planets)planets.visible=false;
       }
-      hero.visible=true;
+      hero.visible=!first;
       const height=gallery.steps(p.x,p.z),wet=height?0:depth;
       const s=sin(yaw),c=cos(yaw),lift=height-wet*.51;
       // Only draw the walker in the water mirror while in the gallery.
@@ -2051,7 +2057,15 @@ window.iskraLiminal=(()=>{
       hero.rotation.set(0,PI-yaw,0);
       hero.position.set(p.x,lift+.01,p.z);
       kit.poseWalker(hero,age,stride*(1-.5*wet),skin);
-      foot.position.set(p.x,height+.008,p.z);foot.visible=!wet;foot.rotation.z=yaw;
+      foot.position.set(p.x,height+.008,p.z);foot.visible=!first&&!wet;foot.rotation.z=yaw;
+      if(first){
+        // Stay on the collision-tested path, independent of the walk cycle.
+        // Keep the walker posed for an immediate switch to a portrait.
+        camera.position.set(p.x,1.42+lift,p.z);
+        camera.rotation.set(pitch-.075,-yaw,0,'YXZ');
+        cullFurniture();
+        return;
+      }
       // Stop before glass, tall furniture or an arch. In tight spaces
       // raise the sight line above the monitors and look down at Искра.
       let arm=clearance(p,s,c);
@@ -2059,7 +2073,7 @@ window.iskraLiminal=(()=>{
       arm=reach=min(arm,reach+dt*5.8);
       const tilt=atan2(1.52,arm)-min(.278,arm*.265);
       camera.position.set(p.x-s*arm,1.92+lift+min(.35,height),p.z+c*arm);
-      camera.rotation.set(-tilt+clamp(pitch,-.64,.24)*min(.7,.36*arm),-yaw,0,'YXZ');
+      camera.rotation.set(-tilt+lookPitch(pitch,false)*min(.7,.36*arm),-yaw,0,'YXZ');
       head.worldToLocal(eye.copy(camera.position));
       rearView(!reflect&&eye.z< -3&&abs(eye.x)<-.24*eye.z&&eye.y>=0&&eye.y<-.50*eye.z);
       cullFurniture();
@@ -2196,6 +2210,7 @@ window.iskraLiminal=(()=>{
 #liminal header,#liminal footer{position:absolute;left:var(--edge);right:var(--edge);display:flex;align-items:center;
   justify-content:space-between;pointer-events:none;gap:14px}
 #liminal header{top:var(--top)}
+#liminal header button{flex:none}
 #liminal footer{bottom:var(--foot);align-items:end}
 #liminal p{font:inherit;margin:0;text-wrap:balance;max-width:37em}
 #liminal button{pointer-events:auto;border:0;padding:0;background:none;color:white;margin:0;font:inherit;min-height:44px;
@@ -2203,15 +2218,21 @@ window.iskraLiminal=(()=>{
 #liminal button:focus-visible{outline:2px solid #fff9da;outline-offset:3px}
 #liminal button:hover{color:#ffdc94;filter:none}
 #liminal .lAbort{white-space:nowrap;margin-left:auto}
-#liminal .lPhoto{display:flex;align-items:center;justify-content:center;gap:7px;margin-left:auto;white-space:nowrap}
-#liminal .lPhoto svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;filter:drop-shadow(0 1px 2px #111)}
+#liminal :is(.lView,.lPhoto){display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+#liminal .lView{margin-left:auto}
+#liminal :is(.lView,.lPhoto) svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.8;filter:drop-shadow(0 1px 2px #111)}
 #liminal .lPhoto:disabled{opacity:.5;cursor:progress}
 #liminal .lPhoto + .lAbort{margin-left:0}
+@media(min-width:701px) and (max-width:899px){#liminal .lView span{display:none}}
 @media(max-width:700px){
- #liminal .lPhoto{position:absolute;right:0;top:47px;border-radius:50%;background:#09111ebb}
- #liminal .lPhoto span{display:none}
+ #liminal :is(.lView,.lPhoto){position:absolute;right:0;top:47px;border-radius:50%;background:#09111ebb}
+ #liminal .lView{right:50px}
+ #liminal :is(.lView,.lPhoto) span{display:none}
+ #liminal header p{max-width:calc(100% - 104px)}
  #liminal .lPhoto + .lAbort{margin-left:auto;align-self:flex-start}
 }
+#liminal .lView[aria-pressed=true]{color:#ffda46}
+#liminal .lView[aria-pressed=true] circle{fill:currentColor}
 #liminal nav{margin-left:auto;display:flex;gap:1.55em}
 #liminal .lPath[aria-pressed=true]{color:#ffe49d}
 #liminal .lSearch{color:#ffde65;display:flex;align-items:center;gap:.5em;font-weight:640}
@@ -2264,6 +2285,9 @@ window.iskraLiminal=(()=>{
 </style>
 <header><div class="lMeter" hidden><b></b><span></span><i></i></div>
 <p role="status">T-Space · Этаж без конца. Найди освещённую дверь.</p>
+<button class="lView" aria-label="Глазами Искры" aria-keyshortcuts="V" title="Вид от первого лица">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12-4 22.5 12Q12 28 1.5 12Z"/><circle cx="12" cy="12" r="3.6"/></svg>
+<span>Глазами Искры</span></button>
 <button class="lPhoto" aria-label="Фоторежим" aria-keyshortcuts="C" title="Фоторежим">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h4L9 3h6l2 3.5h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1v-12q0-1 1-1Z"/><circle cx="12" cy="13" r="4.2"/></svg>
 <span>Фото</span></button><button class="lAbort">Прервать</button></header>
@@ -2285,10 +2309,24 @@ window.iskraLiminal=(()=>{
     if(returned)view.midnight();
     let frame,last=0,age=0,travel=0,closed=false,escaped=false,fade=0,where=-1,show=false;
     let yaw=0,pitch=gallery.depthZone(p)?.113:0,look=null,stick=null,ax=0,ay=0,aligning=false,pace=0;
-    const photo=q('.lPhoto');
+    const photo=q('.lPhoto'),eyes=q('.lView'),viewKey='iskra.liminal.view.1';
+    let first=false;
+    try{first=localStorage.getItem(viewKey)==='first'}catch{}
+    eyes.setAttribute('aria-pressed',first);
+    function changeView(){
+      if(chapter||escaped)return;
+      first=!first;
+      pitch=0;mirrorAt=-1;
+      eyes.setAttribute('aria-pressed',first);
+      try{localStorage.setItem(viewKey,first?'first':'third')}catch{}
+      root.focus({preventScroll:true});
+    }
     // Photos and Camera 17 share the still-frame controls and pause walking.
     let studio;
-    if(!touch)photo.lastElementChild.textContent+=' · C';
+    if(!touch){
+      photo.lastElementChild.textContent+=' · C';
+      eyes.lastElementChild.textContent+=' · V';
+    }
     pad.hidden=!touch;
     help.textContent=touch?'':'WASD · Идти     Мышь · Обзор';
     if(!touch){
@@ -2857,7 +2895,7 @@ window.iskraLiminal=(()=>{
       if(star)return switchStar(star);
       if(gallery.landing(p)){
         // The stair at the far end of this doorway is on the ceiling.
-        reset();p.x=7.21;p.z=-33.3;yaw=0;pitch=.47;place();
+        reset();p.x=7.21;p.z=-33.3;yaw=0;pitch=lookPitch(.47,first);place();
         audio.chime(1);baths.ripple(p);
         if(!reduce)root.style.setProperty('--fade',1);
         return;
@@ -2914,7 +2952,7 @@ window.iskraLiminal=(()=>{
         if(baths.depth(p)>0&&!gallery.steps(p.x,p.z))baths.ripple(p);
       }
       place();
-      view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt,reduce);
+      view.follow(p,yaw,pitch,age,pace,baths.depth(p),skin,dt,reduce,first);
       if(lost&&!lobby(where))cancelSearch();
       if(lost)scan();
       const hideSearch=show||!lost&&!entrance();
@@ -3028,6 +3066,7 @@ window.iskraLiminal=(()=>{
       if(e.code==='Escape')close();
       else if(e.code==='KeyF')toggle();
       else if(e.code==='KeyC')takePhoto();
+      else if(e.code==='KeyV')changeView();
       else if(e.code==='KeyR')startSearch();
       else if(e.code==='Space')orient();
       else if(e.code==='KeyE'||e.code==='Enter'||e.code==='NumpadEnter')exit();
@@ -3046,6 +3085,7 @@ window.iskraLiminal=(()=>{
       studio?.resize();
     });
     on(photo,'click',takePhoto);
+    on(eyes,'click',changeView);
     on(root,'cancel',e=>{e.preventDefault();if(studio)studio.back();else close()});
     on(root,'pointerdown',audio.unlock);
     on(search,'click',startSearch);
@@ -3074,7 +3114,7 @@ window.iskraLiminal=(()=>{
     on(canvas,'pointermove',e=>{
       if(chapter||e.pointerId!==look?.id)return;
       yaw+=(e.clientX-look.x)*4.3/max(360,root.clientWidth);
-      pitch=clamp(pitch-(e.clientY-look.y)*2.1/root.clientHeight,-1.1,1.1);
+      pitch=lookPitch(pitch-(e.clientY-look.y)*2.1/root.clientHeight,first);
       look.x=e.clientX;look.y=e.clientY;
     });
     on(canvas,'lostpointercapture',e=>{if(e.pointerId===look?.id)look=null});

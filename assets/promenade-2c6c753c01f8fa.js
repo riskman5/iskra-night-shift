@@ -541,7 +541,7 @@ window.iskraPromenade=async function(opts){
   }
   function changeFloor(next){
     const fleet=layout?.takeFleet?.();
-    disposePlace(!!fleet);level=next;floor=-2-level;reset();
+    disposePlace(!!fleet);level=next;floor=-2-level;reset();cornerCache.clear();
     scene=new T.Scene();
     layout=garage?window.iskraDrift.parking({T,scene,level,fleet}):window.iskraWinter({T,scene,padelOnly:direct&&!curling});
     if(!direct){
@@ -620,8 +620,12 @@ window.iskraPromenade=async function(opts){
   const clearance=.3;
   function inside(x,z,pad=clearance,walls=layout.walls){
     const [l,r,n,s]=layout.bounds;
-    return x>l+pad&&x<r-pad&&z>n+pad&&z<s-pad&&
-      !walls.some(([a,b,c,d])=>x>a-pad&&x<b+pad&&z>c-pad&&z<d+pad);
+    if(!(x>l+pad&&x<r-pad&&z>n+pad&&z<s-pad))return false;
+    for(let i=0;i<walls.length;i++){
+      const wall=walls[i];
+      if(x>wall[0]-pad&&x<wall[1]+pad&&z>wall[2]-pad&&z<wall[3]+pad)return false;
+    }
+    return true;
   }
   // Endpoints are inside the rectangular map. Intersect the whole segment
   // with each padded wall instead of sampling every few centimetres.
@@ -636,6 +640,9 @@ window.iskraPromenade=async function(opts){
     }
     return true;
   }
+  // Obstacles stay fixed until we change floors. Keep only the two corner
+  // lists for this floor. A tap or a moving player still gets a fresh path.
+  const cornerCache=new Map();
   let approach;
   function go(spot){
     setMode('walk');target=spot;
@@ -648,9 +655,13 @@ window.iskraPromenade=async function(opts){
     // Wide turns first. Between the greenhouse planters a 70 cm gap is
     // walkable, but has no room for the usual 46 cm waypoint margin.
     for(const margin of [.46,clearance+.02]){
-      const corners=[];
-      for(const [a,b,c,d] of layout.walls)for(const x of [a-margin,b+margin])for(const z of [c-margin,d+margin]){
-        if(inside(x,z))corners.push([x,z]);
+      let corners=cornerCache.get(margin);
+      if(!corners){
+        corners=[];
+        for(const [a,b,c,d] of layout.walls)for(const x of [a-margin,b+margin])for(const z of [c-margin,d+margin]){
+          if(inside(x,z))corners.push([x,z]);
+        }
+        cornerCache.set(margin,corners);
       }
       walking=waypoints(player,spot,corners,clearPath)||[];
       if(walking.length)return;

@@ -12,20 +12,38 @@ window.iskraPaper=(()=>{
     ['#eafff7','#83ebd7','#3b9095'],
     ['#fcf4ff','#debafa','#946cb9']
   ];
-  let saved=null,lastRead;
+  let saved=null,source=null,lastRead,pending=false;
+  const same=(a,b)=>a===b||a&&b&&a.every((v,i)=>v===b[i]);
+  function merge(base,current,value){
+    // An older editor cannot remove a new design or revive a removed one.
+    if(same(base,current))return value;
+    if(!value||!current)return current;
+    return value.map((v,i)=>v===(base?.[i]??0)?current[i]:v);
+  }
   function read(){
-    // A failed write still decorates this visit. Only replace the in-memory
-    // pattern when the underlying entry changes, including removal.
-    try{
-      const raw=localStorage.getItem(key);
-      if(raw!==lastRead){
-        lastRead=raw;saved=null;
-        const a=JSON.parse(raw);
-        if(Array.isArray(a)&&a.length===3&&a.every(i=>[0,1,2].includes(i)))saved=a;
-      }
-    }catch{}
+    // A failed read may hide another tab's edit. Keep the local preview,
+    // and compare again before either writing or removing the shared entry.
+    let raw;
+    try{raw=localStorage.getItem(key)}catch{return saved}
+    if(raw!==lastRead){
+      let a;
+      try{a=JSON.parse(raw)}catch{}
+      const current=Array.isArray(a)&&a.length===3&&a.every(i=>[0,1,2].includes(i))?a:null;
+      saved=pending?merge(source,current,saved):current;
+      lastRead=raw;source=current;
+    }
+    if(pending){
+      if(same(source,saved))pending=false;
+      else try{
+        const next=saved?JSON.stringify(saved):null;
+        if(saved)localStorage.setItem(key,next);
+        else localStorage.removeItem(key);
+        source=saved;lastRead=next;pending=false;
+      }catch{}
+    }
     return saved;
   }
+  window.addEventListener('pagehide',()=>{if(pending)read()});
 
   // One folded sector. Cut through both halves, then repeat around the pin.
   function draw(canvas,[tip,hole,hue]){
@@ -120,19 +138,15 @@ window.iskraPaper=(()=>{
       let note='';
       // If a second editor hung a new design, keep its untouched details.
       // A stale remove must never discard it, nor undo a remote removal.
-      if(current!==original){
+      if(!same(current,original)){
         note=current?'Снежинка изменена в другой вкладке':'Снежинку сняли в другой вкладке';
-        value=value&&current?value.map((v,i)=>v===base[i]?current[i]:v):undefined;
+        value=value&&current?merge(original,current,value):undefined;
       }
       if(value!==undefined){
-        saved=value;
+        saved=value;pending=true;
+        read();
         note=value?'Снежинка над столом':'Снежинка снята';
-        try{
-          const raw=value?JSON.stringify(value):null;
-          if(value)localStorage.setItem(key,raw);
-          else localStorage.removeItem(key);
-          lastRead=raw;
-        }catch{note+=' · до перезагрузки'}
+        if(pending)note+=' · до перезагрузки';
         sound('slide');
       }
       dlg.close();dlg.remove();finish(note);
