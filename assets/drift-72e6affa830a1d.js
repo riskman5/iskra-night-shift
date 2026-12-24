@@ -2363,7 +2363,9 @@
         text(sub,(go?'':armed?'Держи ':'Зажми ')+brakeLabel);flag(sub,'hidden',false);
       }else if(countdown>0){
         text(hint,'Старт через '+Math.ceil(countdown));
-        if(!car.school&&!car.trial)text(sub,car.launchUntil?'Быстрый старт!':car.missed||'Обгони Никиту и набери '+car.track.goal+' очков');
+        text(sub,car.trial?(car.best?'Обгони свою тень':'Задай время круга'):car.school?'Один круг':
+          car.launchUntil?'Быстрый старт!':car.missed||'Обгони Никиту и набери '+car.track.goal+' очков');
+        flag(sub,'hidden',false);
       }
     }
     function show(drawMap=true){
@@ -2397,19 +2399,22 @@
         text(gap,school?track.name:rival>=car.finish?'Никита на финише':abs(s-rival)<.5?'Бок о бок':(s>rival?'Впереди ':'До Никиты ')+round(abs(s-rival))+' м');
       }
       flag(gap,'data-ahead',delta<0);flag(gap,'data-behind',delta>0);
-      text(hint,countdown>0?'Старт через '+Math.ceil(countdown):bend?(curve>0?'Направо  →':'←  Налево'):speed<5?'Старт!':'Прямо');
-      text(sub,countdown>0?(car.trial?(car.best?'Обгони свою тень':'Задай время круга'):school?'Один круг':'Обгони Никиту и набери '+track.goal+' очков'):
-        gate?(touch?'Занос':'Пробел')+' под аркой · '+Math.ceil(distance)+' м':
-        bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):braking?'Отпусти тормоз':
-        pressed('drift')?'Отпусти ручник':impact>0?'Вернись на трассу':
-        !disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Занос заряжает нитро');
+      // With reduced motion the car is moving while the lights are on.
+      // Don't replace both launch prompts with driving hints every frame.
+      if(countdown||greenAt||!lights.hidden)startLights(last);
       flag(sub,'data-gate',gate);
-      flag(sub,'hidden',countdown<=0&&!gate&&!bend&&(car.boost>0||disabled&&!school||!!startResult));
+      if(!greenAt&&!countdown){
+        text(hint,bend?(curve>0?'Направо  →':'←  Налево'):speed<5?'Старт!':'Прямо');
+        text(sub,gate?(touch?'Занос':'Пробел')+' под аркой · '+Math.ceil(distance)+' м':
+          bend?(touch?'Руль '+side+' и «Занос»':side+' и пробел'):braking?'Отпусти тормоз':
+          pressed('drift')?'Отпусти ручник':impact>0?'Вернись на трассу':
+          !disabled?(touch?'Нажми «Нитро»':'Нитро · Shift'):'Занос заряжает нитро');
+        flag(sub,'hidden',!gate&&!bend&&(car.boost>0||disabled&&!school||!!startResult));
+      }
       flag(gain,'data-gate',startResult?!!car.launchUntil:feedback&&car.streak>0&&!impact);
       if(startResult)text(gain,car.launchUntil?'Быстрый старт!':car.missed+' · обычный старт');
       else text(gain,impact>0?'Борт!':car.trial?(feedback&&car.streak?'Арка в заносе':drifting?'Занос':''):feedback?(car.streak?'Арка +'+gateValue(car.streak)+(car.streak>1?'  ·  Серия '+car.streak:''):'Мимо · нужен занос'):
         drifting?'Занос ×'+(1+min(2,chain*.66)).toFixed(1).replace('.',','):'');
-      if(greenAt||!lights.hidden)startLights(last);
       if(!drawMap)return;
       if(mapped!==track)traceRoute(track);
       map.clearRect(0,0,300,300);map.drawImage(route,0,0);map.save();map.translate(150,150);map.scale(3.1,3.1);

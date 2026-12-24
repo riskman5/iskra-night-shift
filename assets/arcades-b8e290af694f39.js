@@ -3,19 +3,33 @@
 'use strict';
 const titles={4:'Ровный счёт',5:'Пульс касс'};
 // Records are local to this browser and independent of both campaigns.
-const records={};
-function bestScore(floor,score=0){
-  const key='iskra.arcade.'+(floor===4?'split':'pulse')+'.1';
-  const better=(a,b)=>a>0&&(!b||(floor===4?a<b:a>b));
-  let saved=0;
-  try{saved=Number(localStorage.getItem(key))}catch{}
-  if(!Number.isSafeInteger(saved)||(floor===4?saved<3:saved<1||saved>16))saved=0;
-  if(better(saved,records[floor]))records[floor]=saved;
-  if(better(score,records[floor])){
-    records[floor]=score;
-    try{localStorage.setItem(key,String(score))}catch{}
-  }
-  return records[floor]||0;
+function localBest(key,valid,better){
+  let best=0,pending=false;
+  return (score=0)=>{
+    if(score&&(!best||better(score,best))){
+      best=score;
+      pending=true;
+    }
+    // On exit or replay, retry a failed save only after checking for
+    // a better run from another tab. Never write after a failed read.
+    try{
+      const saved=Number(localStorage.getItem(key));
+      if(Number.isSafeInteger(saved)&&valid(saved)&&(!best||saved===best||better(saved,best))){
+        best=saved;
+        pending=false;
+      }else if(pending){
+        localStorage.setItem(key,String(best));
+        pending=false;
+      }
+    }catch{}
+    return best;
+  };
+}
+const fewer=(a,b)=>a<b;
+const splitRecord=localBest('iskra.arcade.split.1',n=>n>=3,fewer);
+const pulseRecord=localBest('iskra.arcade.pulse.1',n=>n>=1&&n<=16,(a,b)=>a>b);
+function bestScore(floor,score){
+  return floor===4?splitRecord(score):pulseRecord(score);
 }
 function movesLabel(n){
   const suffix={one:'ход',few:'хода',many:'ходов'};
@@ -158,26 +172,7 @@ const circuits=[
   {w:4,path:[0,4,5,1,2,3,7,6,10,9,8,12,13,14,15,11],scramble:'0132021011130311'}
 ];
 const circuitKey='iskra.arcade.circuit.1';
-let circuitBest=0,circuitPending=false;
-function circuitRecord(score){
-  if(score&&(!circuitBest||score<circuitBest)){
-    circuitBest=score;
-    circuitPending=true;
-  }
-  // On exit or replay, retry a failed save only after checking for
-  // a better run from another tab. Never write after a failed read.
-  try{
-    const saved=Number(localStorage.getItem(circuitKey));
-    if(Number.isSafeInteger(saved)&&saved>0&&(!circuitBest||saved<=circuitBest)){
-      circuitBest=saved;
-      circuitPending=false;
-    }else if(circuitPending){
-      localStorage.setItem(circuitKey,String(circuitBest));
-      circuitPending=false;
-    }
-  }catch{}
-  return circuitBest;
-}
+const circuitRecord=localBest(circuitKey,n=>n>0,fewer);
 function open(floor,leave,sound,wire=false){
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const dlg=document.createElement('dialog');
@@ -215,7 +210,6 @@ function open(floor,leave,sound,wire=false){
     const result=value&&floor===4?movesLabel(value):value+' из 16';
     el('Record').textContent=value?' / Рекорд · '+result:' / Игра';
   }
-  if(!wire)record();
   function finish(msg,retry,score){
     record(score);
     stop();shortcuts=pause=()=>{};
@@ -225,6 +219,7 @@ function open(floor,leave,sound,wire=false){
   }
   function close(){
     if(!dlg.open)return;
+    if(!wire)bestScore(floor);
     stop();
     document.removeEventListener('visibilitychange',hide);
     window.removeEventListener('blur',hide);
@@ -394,6 +389,7 @@ function open(floor,leave,sound,wire=false){
     build();
   }
   function split(){
+    record();
     const target=[400,500,600,700][Math.floor(Math.random()*4)];
     // Start with four balanced pairs and rotate their second halves.
     // Every arrangement is solvable in at most three exchanges.
@@ -438,23 +434,26 @@ function open(floor,leave,sound,wire=false){
     }
     controls([['Подсказка',hint],['Отменить ход',undo]]);
     function refresh(){
-      const moves=history.length;
-      actions.lastChild.disabled=!moves;
+      const moves=history.length,noMoves=moves===0;
+      if(actions.lastChild.disabled!==noMoves)actions.lastChild.disabled=noMoves;
       let correct=0;
       chips.forEach((chip,n)=>{
         chip.classList.toggle('faSuggested',suggested.includes(n)&&n!==selected);
         const label=numbers[n]+' ₽';
         if(chip.textContent!==label)chip.textContent=label;
-        chip.setAttribute('aria-pressed',String(n===selected));
+        const pressed=String(n===selected);
+        if(chip.getAttribute('aria-pressed')!==pressed)chip.setAttribute('aria-pressed',pressed);
       });
       sums.forEach((sum,i)=>{
         const value=numbers[i*2]+numbers[i*2+1],ok=value===target;
-        sum.textContent=(ok?'✓ ':'')+value+' ₽';
+        const label=(ok?'✓ ':'')+value+' ₽';
+        if(sum.textContent!==label)sum.textContent=label;
         sum.parentElement.classList.toggle('faBalanced',ok);
         if(ok)correct++;
       });
-      status.textContent='Собрано '+correct+' / 4　·　Ходов '+moves;
-      if(suggested.length)status.textContent='Обменяй '+numbers[suggested[0]]+' и '+numbers[suggested[1]]+' ₽';
+      const message=suggested.length?'Обменяй '+numbers[suggested[0]]+' и '+numbers[suggested[1]]+' ₽':
+        'Собрано '+correct+' / 4　·　Ходов '+moves;
+      if(status.textContent!==message)status.textContent=message;
       if(correct===4){
         finished=true;chips.forEach(btn=>btn.disabled=true);
         sound('arcadeWin');window.iskraMilestone?.('split');
@@ -484,6 +483,7 @@ function open(floor,leave,sound,wire=false){
     refresh();chips[0].focus({preventScroll:true});
   }
   function pulse(){
+    record();
     const goal=12,count=16,delay=reduced?1280:880,lead=reduced?680:1490,windowMs=reduced?490:252;
     let hits=0,chain=0,best=0,index=0,elapsed=0,prev=0,frame=0,mode='intro';
     text.textContent='Поймай 12 из 16 платежей. Загорится кольцо — жми на дорожку или цифру 1–3.';
