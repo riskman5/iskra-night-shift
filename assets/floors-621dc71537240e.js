@@ -305,7 +305,7 @@ function open(opts={}){
     probe?.getExtension('WEBGL_lose_context')?.loseContext();
     probe=null;
   }
-  let view=null,dirty=true,frame=0,last=0,painted=0,closed=false,ready=false,nested=false;
+  let view=null,dirty=true,frame=null,last=0,painted=0,closed=false,ready=false,nested=false;
   let floor=[4,5].includes(opts.floor)?opts.floor:3,here='',route=null,order=opts.order;
   let paid=wallet.pending||null,tray=!!paid,fork=!!paid,cart=paid?.cart||0,goal='',choices=[];
   let joystick=null,look=null,axisX=0,axisY=0;
@@ -344,7 +344,10 @@ function open(opts={}){
     dlg.dataset.mode='loading';loading.hidden=false;
   }
   showDestination(floor,opts.entry);
-  function refresh(){dirty=true}
+  function requestFrame(){
+    if(frame===null&&view&&!closed&&!nested&&!document.hidden)frame=requestAnimationFrame(tick);
+  }
+  function refresh(){dirty=true;requestFrame()}
   const layout=matchMedia('(orientation: landscape)');
   function clearGesture(){
     joystick=look=null;axisX=axisY=0;
@@ -356,7 +359,7 @@ function open(opts={}){
   }
   function hidden(){
     last=performance.now();
-    if(document.hidden)pause();
+    if(document.hidden)pause();else requestFrame();
   }
   function pause(){
     stop();
@@ -401,7 +404,7 @@ function open(opts={}){
   }
   function resume(){
     p.speaking=false;p.cup=null;p.paperFlight=null;choices=[];reply.hidden=true;dlg.dataset.mode='walk';
-    dirty=true;if(ready)update(true);
+    refresh();if(ready)update(true);
   }
   function cancel(){
     if(pending)return cancelDestination();
@@ -1259,10 +1262,7 @@ function open(opts={}){
       view.fit();
       // Resizing clears the drawing buffer even while the simulation is paused.
       if(ride)ride.trip.redraw();
-      else if(ready&&panel?.paused){
-        if(liftPhase==='inside'&&sceneFloor==='cabin')paintCabin(painted);
-        else view.render(p,reduced?0:painted/1000);
-      }
+      else if(ready&&panel?.paused&&sceneFloor!=='cabin')view.render(p,reduced?0:painted/1000);
     }else if(ready)still(here);
     refresh();
   }
@@ -1432,24 +1432,26 @@ function open(opts={}){
     view.ride({x:.22,z:.25,angle:pi,stride:0,skin:p.skin},reduced?0:now/1000,floor,0,.94,0,floor);
   }
   function tick(now){
-    if(closed)return;
-    frame=requestAnimationFrame(tick);
+    frame=null;
+    // Nested activities have their own animation clocks. Their return
+    // handlers call refresh(), as do late resources and viewport changes.
+    if(closed||nested||document.hidden||!view)return;
+    if(liftPhase==='inside'&&sceneFloor==='cabin'){
+      if(dirty){
+        dirty=false;
+        if(!panel?.paused)painted=now;
+        paintCabin(painted);
+      }
+      return;
+    }
+    requestFrame();
     const dt=clamp((now-last)/1000,0,ride ? .2 : .09);last=now;
-    if(nested||panel?.paused||document.hidden||!view)return;
+    if(panel?.paused)return;
     if(ride){
       if(ride.trip.tick(dt,loaded))finishTrip();
       return;
     }
     if(!ready)return;
-    if(liftPhase==='inside'&&sceneFloor==='cabin'){
-      // The floor picker covers a stationary cabin. Repaint on entry,
-      // late resources and resize, not continuously behind the panel.
-      if(dirty){
-        paintCabin(now);
-        dirty=false;painted=now;
-      }
-      return;
-    }
     if(liftPhase==='calling'||liftPhase==='entering'){
       liftTime=liftPhase==='entering'?panel.entered:panel.elapsed;
     }
@@ -1567,7 +1569,7 @@ function open(opts={}){
     canvas.addEventListener('webglcontextlost',lostContext,{once:true});
     if(view&&window.iskraCabin&&!reduced&&originFloor&&originFloor!==floor)
       beginTrip(originFloor,floor,()=>enter(floor,opts.entry));
-    frame=requestAnimationFrame(tick);
+    requestFrame();
   });
   Promise.all([rooms,start]).then(async()=>{
     if(closed)return;

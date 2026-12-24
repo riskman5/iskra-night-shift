@@ -3109,8 +3109,7 @@
       const near=clamp((4-hypot(x,z))*.5,0,1);
       const angle=turn(atan2(x,z)-face);
       man.update(t,talking?speech:'',angle*near,near);
-      const arrival=called;
-      doorOpen=mix(doorOpen,arrival?1:0,calm?1:1-exp(-5*clamp(t-last,0,.1)));
+      if(!called)doorOpen=calm?0:doorOpen*exp(-5*clamp(t-last,0,.1));
       doors.forEach((door,i)=>door.position.x=(i?1:-1)*(.676+doorOpen*1.24));
       last=t;
     }
@@ -3122,7 +3121,11 @@
         return {player,ghost,labels,man};
       },
       dispose(){labels.dispose()},
-      setLift(open){called=open;indicator.color.setHex(open?accent:0x5a677b)}};
+      setLift(open,amount=1){
+        called=open;
+        if(open)doorOpen=max(doorOpen,amount);
+        indicator.color.setHex(open?accent:0x5a677b);
+      }};
   }
   function roadCar(T,scene){
     const group=new T.Group();

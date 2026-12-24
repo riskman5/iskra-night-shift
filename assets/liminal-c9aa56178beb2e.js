@@ -33,6 +33,7 @@ window.iskraLiminal=(()=>{
   }
   const wing=20,period=4;
   const bridgeKey='iskra.liminal.telecast.1';
+  const plotKey='iskra.liminal.plot.1';
   function bridgeBest(){
     try{
       const n=Number(localStorage.getItem(bridgeKey));
@@ -47,7 +48,7 @@ window.iskraLiminal=(()=>{
     }catch{return null}
   }
   // A pair of real booths on the central aisle, one on each dry bank.
-  const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2,garden=hall-2,balanceRoom=hall+4;
+  const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2,garden=hall-2,balanceRoom=hall+4,plotRoom=hall-4;
   const gardenKey='iskra.liminal.sakura.1';
   function gardenBest(){
     try{
@@ -100,6 +101,10 @@ window.iskraLiminal=(()=>{
         for(const side of [-1,1]){
           const link=doors[i]&(side===1?2:8);
           for(const row of [-1,1]){
+            if(i===plotRoom&&row<0){
+              if(side===-1)add('plotter',x,z-1.55,1.45,.57);
+              continue;
+            }
             if(first&&(!link||z===0&&row>0))continue;
             const px=x+side*1.96,pz=z+row*1.35,roll=random();
             const booth=abs(px)<2&&z< -10&&row>0||abs(px)>13&&roll<.125;
@@ -458,7 +463,49 @@ window.iskraLiminal=(()=>{
     const angle=hits===limit?0:-.88*.86**hits*cos(PI*phase);
     return {hits,angle,done:hits===limit};
   }
-  function environment(T,map,seed){
+  // The preview, the print in the room and the reward share one drawing.
+  function mail(g,printed){
+    g.save();g.scale(g.canvas.width/384,g.canvas.height/216);
+    const night=g.createLinearGradient(0,0,245,245);
+    night.addColorStop(0,'#17617a');night.addColorStop(1,'#0a1b3b');
+    g.fillStyle=night;g.fillRect(0,0,384,216);
+    function shape(fill,d){
+      g.fillStyle=fill;g.fill(new Path2D(d));
+    }
+    function dot(x,y,r,c){
+      g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*PI);g.fill();
+    }
+    const gold='#ffda62',white='#fff7dd',ink='#152139';
+    g.strokeStyle='#98eae980';g.lineWidth=1;g.strokeRect(8,8,368,200);
+    if(printed){
+      for(let i=0;i<54;i++){
+        const x=15+(i*53)%354,y=16+(i*i*37)%181;
+        if(x<173||y<42||y>174)dot(x,y,i%3+.4,'#b0ecf7aa');
+      }
+      for(const [x,y] of [[39,70],[156,36],[215,174],[309,39],[351,168]]){
+        g.save();g.translate(x,y);shape(gold,'M0 -12 Q1 -1 9 0 Q1 1 0 12 Q-1 1 -9 0 Q-1 -1 0 -12');g.restore();
+      }
+      shape('#e49230','M29 102 97 50 165 102V181H29Z');
+      shape('#ef5c24','M52 92 46 30 81 55 Q97 51 113 55 L148 30 142 92 153 107 97 147 41 107Z');
+      shape(ink,'M50 40 72 59 55 73ZM144 40 122 59 139 73Z');
+      shape(white,'M41 107 Q60 75 97 111 Q134 75 153 107L97 156Z');
+      for(const x of [77,117])dot(x,86,4.4,ink);
+      shape(ink,'M89 107 Q97 103 105 107 Q97 125 89 107');
+      shape(gold,'M29 102 97 148 165 102V181H29Z');
+      shape('#f6ac36','M29 181 97 131 165 181Z');
+      shape('#ffe489','M29 181 97 139 165 181Z');
+      g.font='bold 32px Arial';g.fillStyle=white;
+      g.fillText('С Новым',187,92);g.fillText('годом!',187,129);
+    }else{
+      g.lineWidth=4;g.lineJoin='round';g.strokeStyle=gold;
+      g.stroke(new Path2D('M29 179V92L97 40 165 92V179H29L165 92H29L165 179'));
+      g.font='bold 30px Arial';g.fillStyle=white;
+      g.fillText('Одной',188,92);g.fillText('линией',188,127);
+    }
+    g.fillStyle=gold;g.font='bold 14px Arial';g.fillText('T–SPACE    /    17',189,155);
+    g.restore();
+  }
+  function environment(T,map,seed,eco){
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(73,1,.028,76);
     scene.background=new T.Color(0xa38868);scene.fog=new T.Fog(0xaa8e68,7,24);
     const materials=surfaces(T),batches=[],obj=new T.Object3D(),color=new T.Color();
@@ -865,6 +912,12 @@ window.iskraLiminal=(()=>{
       g.beginPath();g.ellipse(29,24,21,5,-.48,0,2*PI);g.stroke();
       g.font='bold 32px Arial';g.fillText('Орбита',59,35);
     },3);
+    const plotPlate=print('plotSign',192,48,(g,w,h)=>{
+      g.fillStyle='#133457';g.fillRect(0,0,w,h);
+      g.lineWidth=3;g.strokeStyle='#ffdd57';
+      g.stroke(new Path2D('M10 36V17L28 6 46 17V36H10M10 17L28 30 46 17'));
+      g.fillStyle='white';g.font='bold 32px Arial';g.fillText('Плоттер',56,35,128);
+    },2);
     const balancePlate=print('balanceSign',192,48,(g,w,h)=>{
       g.fillStyle='#11313e';g.fillRect(0,0,w,h);
       g.fillStyle=g.strokeStyle='#ffdb68';g.lineWidth=2;
@@ -1182,7 +1235,7 @@ window.iskraLiminal=(()=>{
       g.fillStyle='#f9f6ed';g.beginPath();g.arc(48,48,43,0,2*PI);g.fill();
       g.fillStyle='#13171d';g.font='bold 51px Arial';g.textAlign='center';g.fillText('17',48,66);
     },144,true);
-    const glass=print('glass',160,256,(g,w,h)=>{
+    const glass=print('glass',160,224,(g,w,h)=>{
       // Laminated glass. Both sides and all bays share one translucent map.
       const r=g.createLinearGradient(0,0,148,53);
       for(const [p,c] of [[0,'#e5faff60'],[.27,'#9ce1f01d'],[.28,'#e1ffff47'],
@@ -1199,13 +1252,20 @@ window.iskraLiminal=(()=>{
         g.fillStyle='#0b615e63';g.fillRect(x,0,3,h);
         g.fillStyle='#eaffffb5';g.fillRect(x+1,0,1,h);
       }
-      // A band of opaque and frosted slats with alternating cuts.
-      g.fillStyle='#c1e7ee3b';g.fillRect(0,101,w,36);
-      g.fillStyle='#efffff96';g.fillRect(0,101,w,1);g.fillRect(0,136,w,1);
-      g.transform(1,0,-.29,1,0,106);
-      for(let x=0;x<w+8;x+=8){
-        const y=x%40?5:0;
-        g.fillRect(x,y,4,26-2*y);
+      // Frosted skyline. Leave clear gaps for the view through the doors.
+      g.fillStyle='#daf7ff48';g.fillRect(0,114,w,6);
+      g.fillStyle='#eaffffbf';g.fillRect(0,119,w,2);g.fillRect(0,124,w,1);
+      const towers=[8,14,20,10,15,31,26,11,17,8,12,15,24,36,13,18,11,22,17,8];
+      for(let i=0;i<towers.length;i++){
+        const x=i*8,y=119-towers[i];
+        g.fillStyle='#dcfcff82';g.fillRect(x,y,7,119-y);
+        g.fillStyle='#18647c84';
+        if(i%3)g.fillRect(x+4,y+2,2,117-y);
+        else for(let j=y+2;j<117;j+=4)g.fillRect(x+1,j,5,2);
+        if(towers[i]>=26){
+          g.fillStyle='#efffffd4';g.fillRect(x+3,y-8,1,8);
+          g.fillStyle='#ffdb5a';g.fillRect(x+2,y-9,3,3);
+        }
       }
     },120,true);
     const shadowPatch=print('contact',128,128,g=>{
@@ -1576,6 +1636,45 @@ window.iskraLiminal=(()=>{
       if(!cradle)cradle=makeCradle(x,z);
       cradle.detail(dist<5);
     }
+    let sheet,printed=false;
+    function publish(){
+      if(printed)return;
+      printed=true;
+      mail(materials.mail.image.getContext('2d'),true);materials.mail.needsUpdate=true;
+    }
+    function plotter(x,z,dist){
+      box(x,1.52,z-.86,3.21,3.04,.1,0x254053);
+      if(dist>15)return;
+      if(!sheet){
+        try{printed=localStorage.getItem(plotKey)==='1'}catch{}
+        materials.mail=art(T,eco?288:384,eco?162:216,g=>mail(g,printed));
+        sheet=new T.Mesh(flat,new T.MeshBasicMaterial({map:materials.mail}));
+        sheet.layers.set(1);sheet.position.set(x,1.69,z+.54);
+        sheet.scale.set(2.08,1.17,1);scene.add(sheet);
+      }
+      sheet.visible=true;
+      for(const s of [-1,1]){
+        box(x+s*1.22,1.26,z,.15,2.5,.82,0x29303a);
+        box(x+s*1.22,.1,z,.27,.18,1.11,0x141c2a);
+      }
+      box(x,.77,z,2.83,.52,.94,0xced5df);
+      box(x,1.07,z+.43,2.3,.09,.27,0x273444);
+      if(dist<10){
+        box(x,.79,z+.47,2.24,.24,.034,0x233040);
+        box(x,.81,z+.49,2.09,.14,.02,0x0d1827);
+        box(x,.76,z+.55,1.94,.02,.19,0xfff9e2);
+        box(x,.69,z+.56,2.26,.055,.24,0x566675);
+        for(const s of [-1,1])for(let i=0;i<4;i++)
+          box(x+s*1.27,.71+i*.054,z+.47,.14,.021,.02,0x35495a);
+        for(const [i,c] of [0x16b2de,0xe13d70,0xffd237,0x253046].entries())
+          box(x-1.29+i*.073,2.48,z+.57,.05,.13,.02,c);
+      }
+      box(x,1.68,z+.51,2.17,1.26,.04,0xfff7e4);
+      box(x,2.47,z,2.86,.38,1.14,0xe8e3cf);
+      box(x,2.32,z+.55,2.28,.08,.1,0x141c2a);
+      plotPlate(x,2.49,z+.576,1.07,.2675,1,0xffffff);
+      box(x+1.2,2.49,z+.57,.23,.1,.02,0x51f7ce);
+    }
     function furnish(id,rand){
       const u=cx(previous),v=cz(previous);
       for(const f of map.office(id)){
@@ -1585,6 +1684,8 @@ window.iskraLiminal=(()=>{
         if(dist<15)shadowPatch(x,.005,z,f.w*3.4,f.d*3.7,1,0xffffff,0,-PI/2);
         if(kind==='garden'){
           greenhouse(x,z,dist);
+        }else if(kind==='plotter'){
+          plotter(x,z,dist);
         }else if(kind==='balance'){
           balance(x,z,dist);
         }else if(kind==='meeting'){
@@ -1905,6 +2006,7 @@ window.iskraLiminal=(()=>{
       if(cherry)cherry.visible=false;
       if(cradle)cradle.stage.visible=false;
       if(broadcast)broadcast.visible=false;
+      if(sheet)sheet.visible=false;
       lastView.identity();
       // From the lift aisle all office batches are on this side of the
       // water. Restore them to the mirror as we approach the arch.
@@ -1967,10 +2069,10 @@ window.iskraLiminal=(()=>{
           for(const s of [-1,1])box(x+s*.91,2.87,-2.46,.022,.41,.022,coal);
           flightPlate(x,2.33,-2.42,2.36,.63,1,flightBest>=6?0x85ffda:0xffffff);
         }
-        if(id===start+2-N||id===start-2-N||id===balanceRoom+N){
+        if(id===start+2-N||id===start-2-N||id===balanceRoom+N||id===plotRoom+N){
           // The sign faces the lift aisle, clear of the camera in the room.
           box(x,2.4,z+2.44,1.78,.46,.071,coal);
-          (id===balanceRoom+N?balancePlate:x>0?orbitPlate:gardenPlate)(x,2.4,z+2.48,1.72,.43,1,0xffffff);
+          (id===plotRoom+N?plotPlate:id===balanceRoom+N?balancePlate:x>0?orbitPlate:gardenPlate)(x,2.4,z+2.48,1.72,.43,1,0xffffff);
           for(const s of [-1,1])box(x+s*.68,2.85,z+2.44,.019,.46,.019,coal);
         }
         if(lobby(id)&&z===0&&abs(x)>4&&round(x/size)%period===0)guide(x,.63,PI/2);
@@ -2371,6 +2473,7 @@ window.iskraLiminal=(()=>{
       get design(){return design},showGift,get gifts(){return gifts},gardenView,get gardenBest(){return best},
       fly,get flightBest(){return flightBest},recordFlight(n){flightBest=n},
       tune,get bridgeBest(){return record},
+      publish,get printed(){return printed},
       get cradle(){return cradle},
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
@@ -2461,7 +2564,7 @@ window.iskraLiminal=(()=>{
     let eco=false;
     try{eco=localStorage.getItem('iskra.visual.1')==='0'}catch{}
     const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-    const view=environment(T,map,seed),{scene,camera}=view;
+    const view=environment(T,map,seed,eco),{scene,camera}=view;
     const baths=gallery.open(T,scene,camera,reduce,touch,eco),haze=new T.Color(0x9daab6);
     const root=document.createElement('dialog'),canvas=renderer.domElement;
     root.id='liminal';root.setAttribute('aria-label','Пустой этаж');root.dataset.phase='walk';
@@ -2537,8 +2640,8 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 #liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
-#liminal:is([data-balance],[data-receiver],[data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
-#liminal:is([data-balance],[data-receiver],[data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
+#liminal:is([data-plot],[data-balance],[data-receiver],[data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
+#liminal:is([data-plot],[data-balance],[data-receiver],[data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
 #liminal[data-phase=cradle] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
 #liminal .lCradle{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
   padding:var(--top) var(--edge) var(--foot);background:linear-gradient(#041824de,transparent 27%,transparent 65%,#021326ed)}
@@ -2669,6 +2772,40 @@ window.iskraLiminal=(()=>{
       if(!show||where===map.exit||escaped)return;
       if(reduce){yaw=destination();pitch=0}
       else aligning=true;
+    }
+    const nearPlot=()=>!lost&&where===plotRoom&&p.z<cz(plotRoom)+1.96;
+    let plotHint=false,loadingPlot=false;
+    async function openPlotter(){
+      if(loadingPlot)return;
+      if(!window.iskraPlotter){
+        loadingPlot=true;
+        try{await window.iskraFloors.load(window.iskraFloorFiles.plotter)}
+        catch{
+          if(!closed&&!chapter&&nearPlot()){
+            tip.textContent='Не удалось открыть плоттер. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+4;
+          }
+          return;
+        }finally{loadingPlot=false}
+      }
+      if(closed||chapter||escaped||!nearPlot())return;
+      chapter=true;reset();cancelAnimationFrame(frame);
+      studio=window.iskraPlotter({root,touch,mail,printed:view.printed,resize:drawFrame,
+        finish(){
+          view.publish();
+          let saved=false;
+          try{
+            if(localStorage.getItem(plotKey)!=='1')localStorage.setItem(plotKey,'1');
+            saved=true;
+          }catch{}
+          tip.textContent=saved?'Открытка останется на плоттере.':'Открытка на плоттере до выхода из T-Space.';
+          tip.hidden=false;hintUntil=age+5;
+          return saved;
+        },
+        done(){
+          studio.dispose();studio=null;chapter=false;reset();fit();update();
+          root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+        }
+      });
     }
     const nearCradle=()=>!lost&&where===balanceRoom&&p.z<cz(balanceRoom)+1.96;
     let balanceHint=false;
@@ -3287,6 +3424,7 @@ window.iskraLiminal=(()=>{
       }
       if(atRunway())return launchGlider();
       if(atReceiver())return connect();
+      if(nearPlot())return openPlotter();
       if(nearCradle())return playCradle();
       if(inGarden())return water();
       if(inOrbit())return project();
@@ -3370,7 +3508,12 @@ window.iskraLiminal=(()=>{
       const star=!lost&&!monitor&&!city&&station();
       const pink=atPink(),booth=pink?pinkBooth:boothAt();
       const orbit=inOrbit(),inside=inGarden(),runwayHere=atRunway();
-      const cast=atReceiver(),balance=nearCradle();
+      const cast=atReceiver(),balance=nearCradle(),plot=nearPlot();
+      if(plot!==root.hasAttribute('data-plot'))root.toggleAttribute('data-plot',plot);
+      if(!plotHint&&!lost&&!show&&p.x< -18.4&&p.x> -22.8&&abs(p.z)<2){
+        plotHint=true;tip.hidden=false;hintUntil=age+6;
+        tip.textContent='Плоттер · Напечатай открытку в четвёртом проходе слева.';
+      }
       if(balance!==root.hasAttribute('data-balance'))root.toggleAttribute('data-balance',balance);
       if(!balanceHint&&!lost&&!show&&p.x>18.4&&p.x<22.8&&abs(p.z)<2){
         balanceHint=true;tip.hidden=false;hintUntil=age+6;
@@ -3419,13 +3562,13 @@ window.iskraLiminal=(()=>{
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
         tip.hidden=false;hintUntil=age+6;
       }
-      const hideAction=!balance&&!cast&&!runwayHere&&!desk&&!sign&&!orbit&&!inside&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
+      const hideAction=!plot&&!balance&&!cast&&!runwayHere&&!desk&&!sign&&!orbit&&!inside&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
         const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=balance?'Маятник':cast?'Телемост':runwayHere?'Слалом 17':inside?(view.gardenBest?'Сакура · Ещё раз':'Полить сакуру'):
+        const action=plot?'Плоттер':balance?'Маятник':cast?'Телемост':runwayHere?'Слалом 17':inside?(view.gardenBest?'Сакура · Ещё раз':'Полить сакуру'):
           orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':sign?'Заставка':desk?'Санта · '+['Маша','Никита','Павел'][desk.santa]:pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):

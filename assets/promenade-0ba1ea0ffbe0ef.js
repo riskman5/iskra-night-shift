@@ -513,7 +513,7 @@ window.iskraPromenade=async function(opts){
     camera.updateProjectionMatrix();
     // The loop is idle while the call, panel or trip is paused.
     if(ride?.trip)ride.trip.redraw();
-    else if(lift?.paused||mode==='menu'||mode==='cabin'){
+    else if(lift?.paused||mode==='menu'||mode==='liftReady'||mode==='cabin'){
       if(ride)drawCabin();
       else {view(0);paint()}
     }
@@ -571,10 +571,10 @@ window.iskraPromenade=async function(opts){
   function setMode(next){
     if(next!=='walk'&&next!=='finch')hush();
     if(mode==='finch'&&next!=='finch')releaseLens();
-    // Both pickers keep a static frame. Resize still redraws it. Restart
-    // only when walking or travelling, not under a nested Backrooms visit.
+    // The pickers and the open doors keep a static frame. Resize still
+    // redraws it. Don't restart under a nested Backrooms visit.
     if(next==='menu'||next==='cabin')cancelAnimationFrame(frame);
-    else if(mode==='menu'||mode==='cabin'&&next!=='game'){last=0;frame=requestAnimationFrame(loop)}
+    else if(mode==='menu'||mode==='liftReady'||mode==='cabin'&&next!=='game'){last=0;frame=requestAnimationFrame(loop)}
     reset();mode=panel.dataset.mode=next;
     const walk=mode==='walk';
     menu.hidden=mode!=='menu';nav.setAttribute('aria-expanded',String(!menu.hidden));
@@ -1111,10 +1111,13 @@ window.iskraPromenade=async function(opts){
       return;
     }
     if(mode==='liftCall'){
-      const elapsed=lift.elapsed;
-      if(elapsed>=.16||reduce)layout.setLift(true);
-      if(elapsed>=.7||reduce){
-        setMode('liftReady');lift.ready();
+      // Keep the door leaves and the Enter button on the same clock.
+      // A slow frame can span the entire call despite the physics cap.
+      const openAt=.16,readyAt=.7;
+      const amount=reduce?1:clamp((lift.elapsed-openAt)/(readyAt-openAt),0,1);
+      if(amount>0)layout.setLift(true,amount*(2-amount));
+      if(amount===1){
+        stride=0;setMode('liftReady');lift.ready();
         if(sound())window.iskraBridge.effect('arrival');
       }
     }
@@ -1129,7 +1132,7 @@ window.iskraPromenade=async function(opts){
     if(zoom>=1){play();return}
     step(dt);view(dt,zoom);prompt();
     paint();
-    frame=requestAnimationFrame(loop);
+    if(mode!=='liftReady')frame=requestAnimationFrame(loop);
   }
   const watch=new ResizeObserver(fit);watch.observe(panel);
   function fallback(){
