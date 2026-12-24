@@ -6,7 +6,7 @@ window.iskraSports.paintball=(()=>{
   const gold=0xffce22,rose=0xff385f,team=[gold,rose],ink=0x20324b,teal=0x178ba0;
   const rules=[
     ['Флаг','Трижды принеси флаг на жёлтую базу. Метка выбивает флаг. «Заслон» (4) зовёт напарника прикрыть тебя с флагом. «Эстафета» (3) — пас. Вблизи жми «Передать» или «Мне!».'],
-    ['Зона','Удержи круг 25 с без соперников. «Связка» (3) даёт 7 с на двойной захват. Займи жёлтую метку, напарник — бирюзовую. Секунда вместе даёт +3 с даже при спорном захвате.'],
+    ['Зона','Удержи круг без соперников 25 с. «Связка» (3) даёт +3 с за секунду вдвоём на метках. «Сетка» (4) ловит до 3 шариков с обеих сторон за 7 с. Стреляй сбоку!'],
     ['Метки','Наберите 15 очков краской. За 7 с заработай ещё очко. «Дуплет» (3) — с напарником попадите в разных соперников. «Приманка» (4) — напарник отвлекает. Попади в цель с ромбом!']
   ];
   const pairs=[['Маша','Никита'],['Лена','Павел'],['Никита','Вера']];
@@ -15,6 +15,13 @@ window.iskraSports.paintball=(()=>{
     const V=(...a)=>new T.Vector3(...a);
     let seed=460;
     const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    // Skip unused samples without changing the sequence for the rest of the match.
+    function advance(n){
+      for(let mul=1664525,add=1013904223;n;n>>>=1){
+        if(n&1)seed=(Math.imul(seed,mul)+add)>>>0;
+        add=Math.imul(add,mul+1);mul=Math.imul(mul,mul);
+      }
+    }
     function texture(w,h,draw,scale=eco?.75:1){
       const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;
       const g=c.getContext('2d');g.scale(scale,scale);draw(g,w,h);
@@ -170,36 +177,50 @@ window.iskraSports.paintball=(()=>{
       batch(g);
     }
     crane(-17,-25,13,.5);crane(21,-26,17,2.63);crane(14,32,14,3.6);
-    const banner=new T.MeshLambertMaterial({map:texture(768,192,(g,w,h)=>{
-      g.fillStyle='#19283f';g.fillRect(0,0,w,h);
-      for(let i=0;i<20;i++)paint(g,rnd()*w,rnd()*h,22+rnd()*54,i%2?'#135568':'#613147');
-      g.fillStyle='#ffda47';g.font='900 110px Unbounded, sans-serif';g.textAlign='center';g.fillText('ПОРТ 17',w/2,132,w-60);
-      g.fillRect(26,24,52,9);g.fillRect(w-78,h-33,52,9);
-    })});
-    const siding=new T.MeshLambertMaterial({map:texture(512,256,(g,w,h)=>{
-      g.fillStyle='#718499';g.fillRect(0,0,w,h);
-      for(let i=0;i<w;i+=10){g.fillStyle='#546579';g.fillRect(i,0,2,h);g.fillStyle='#8893a1';g.fillRect(i+2,0,2,h)}
-      // Skylight reflections and the steel framing are baked into the siding.
-      const glass=['#344265','#ba6949'].map((top,i)=>{
-        const tint=g.createLinearGradient(0,28,0,69);
-        tint.addColorStop(0,top);tint.addColorStop(.46,i?'#ffe196':'#cb8780');
-        tint.addColorStop(1,i?'#eb8b49':'#545071');return tint;
+    // A backlit dock number and a pressed steel nameplate. Keep the type
+    // large enough to read from the opposite end of the pitch.
+    const banner=basic(0xffffff,{map:texture(768,192,(g,w,h)=>{
+      const plate=g.createLinearGradient(0,0,0,h);
+      for(const [t,c] of [[0,'#574969'],[.47,'#1b2e4c'],[1,'#101b31']])plate.addColorStop(t,c);
+      g.fillStyle=plate;g.fillRect(0,0,w,h);
+      for(let i=0;i<4;i++)paint(g,rnd()*w,rnd()*h,22+rnd()*54,i%2?'#135568':'#613147');
+      advance(16*(3+21*3)); // Position, radius and 21 flecks per omitted splash.
+      g.fillStyle='#131d35';g.fillRect(0,0,w,9);g.fillRect(0,h-9,w,9);
+      g.fillStyle='#ffbe51';g.fillRect(7,9,w-14,5);g.fillRect(7,h-13,w-14,4);
+      for(const x of [14,w-28])for(let y=27;y<h-30;y+=32){
+        g.fillStyle='#ffd532';g.fillRect(x,y,14,19);
+      }
+      g.fillStyle='#ffcf21';g.fillRect(542,22,184,148);
+      g.font='900 150px Unbounded,sans-serif';
+      g.fillStyle='#0a142c';g.fillText('ПОРТ',48,156,478);g.fillText('17',554,151,160);
+      g.fillStyle='#fff5d9';g.fillText('ПОРТ',48,150,478);
+    },eco?.5:.75)});
+    const siding=new T.MeshLambertMaterial({map:texture(432,224,(g,w,h)=>{
+      // One freight shutter per span between the actual warehouse columns.
+      const zinc=g.createLinearGradient(0,0,0,h);
+      for(const [t,c] of [[0,'#16253e'],[.12,'#647288'],[.32,'#2b354a'],[.48,'#828895'],[1,'#24324a']])zinc.addColorStop(t,c);
+      g.fillStyle=zinc;g.fillRect(0,0,w,h);
+      g.fillStyle='#26364b79';
+      for(let x=0;x<w;x+=8)g.fillRect(x,0,2,h);
+      const glass=['#4e5782','#d9744d'].map((top,i)=>{
+        const tint=g.createLinearGradient(0,14,0,73);
+        tint.addColorStop(0,top);tint.addColorStop(.67,i?'#fff2a2':'#e68977');
+        tint.addColorStop(1,i?'#ffa94a':'#77536b');return tint;
       });
-      g.fillStyle='#24334e9c';g.fillRect(0,0,w,12);g.fillRect(0,75,w,10);
-      g.fillStyle='#dac0a1';g.fillRect(0,12,w,2);g.fillRect(0,72,w,3);
-      for(let i=0;i<12;i++){
-        const x=i*42+6;
-        g.fillStyle='#1b2a43';g.fillRect(x,25,40,47);
-        for(let j=0;j<4;j++){
-          g.fillStyle=glass[rnd()>.5?1:0];g.fillRect(x+2+j*9,28,8,41);
+      g.fillStyle='#18283e';g.fillRect(0,13,w,67);
+      g.fillStyle='#ffc77f';g.fillRect(0,75,w,2);
+      for(let x=0;x<w;x+=144){
+        for(let j=0;j<16;j++){
+          g.fillStyle=glass[rnd()>.5?1:0];g.fillRect(x+9+j%8*16,17+Math.floor(j/8)*28,14,25);
         }
-        g.fillStyle='#1b2a43';g.fillRect(x,40,40,2);g.fillRect(x,57,40,2);
-        g.fillStyle='#ffead49c';g.fillRect(x,69,38,1);
-        g.fillStyle='#263951';g.fillRect(x,115,36,141);
-        for(let y=119;y<256;y+=9){
-          g.fillStyle='#5e7384';g.fillRect(x+2,y,32,6);
-          g.fillStyle='#ad9c98';g.fillRect(x+2,y,32,1);
+        g.fillStyle='#16213a';g.fillRect(x+16,101,112,123);
+        for(let y=108;y<h;y+=10){
+          g.fillStyle='#4b627e';g.fillRect(x+22,y,100,8);
+          g.fillStyle='#b99d93';g.fillRect(x+22,y,100,2);
         }
+        g.fillStyle='#fff0a8';g.fillRect(x+49,95,46,4);
+        g.fillStyle='#ffb23a';
+        for(const i of [16,123])for(let y=110;y<h;y+=18)g.fillRect(x+i,y,5,9);
       }
     })});
     for(const s of [-1,1]){
@@ -300,13 +321,6 @@ window.iskraSports.paintball=(()=>{
         pixels[k]=v;pixels[k+1]=v+9;pixels[k+2]=v+19;pixels[k+3]=a<105?12+a*.38:0;
       }
       // Preserve the original 102k four-sample grain stream for gameplay.
-      // Double the RNG stride each step instead of discarding 342k samples.
-      function advance(n){
-        for(let mul=1664525,add=1013904223;n;n>>>=1){
-          if(n&1)seed=(Math.imul(seed,mul)+add)>>>0;
-          add=Math.imul(add,mul+1);mul=Math.imul(mul,mul);
-        }
-      }
       advance(102000*4-pixels.length/4);
       ctx.putImageData(noise,0,0);
       g.fillStyle=g.createPattern(grain,'repeat');g.fillRect(0,0,w,h);
@@ -717,6 +731,62 @@ window.iskraSports.paintball=(()=>{
     });
     const dotMats=team.map(c=>new T.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.22}));
     const splats=team.map((c,i)=>decal(g=>wetPaint(g,128,128,100,i?'#ff215c':'#ffda15')));
+    // A projected net stops paint in either direction. Players and their
+    // routes pass through it. Allocate the single sheet only on first use.
+    const net={x:0,z:-1.95,w:2.32,d:0,h:2.08};
+    let meshNet,charges,stops,netUntil,netNote;
+    function raiseNet(){
+      if(!meshNet){
+        const film=decal(()=>{},192,88);
+        film.side=T.DoubleSide;film.forceSinglePass=true;
+        meshNet=plane(zone,film,0,net.h/2,net.z,net.w*2,net.h);
+      }
+      charges=3;
+      const g=meshNet.material.map.image.getContext('2d');
+      g.clearRect(0,0,192,88);
+      const tint=g.createLinearGradient(0,0,0,88);
+      tint.addColorStop(0,'#052855bd');tint.addColorStop(.48,'#083c5629');tint.addColorStop(1,'#019f9db0');
+      g.fillStyle=tint;g.fillRect(0,0,192,88);
+      g.strokeStyle='#79ffefa6';g.beginPath();
+      for(let x=-88;x<192;x+=12){
+        g.moveTo(x,0);g.lineTo(x+88,88);g.moveTo(x,88);g.lineTo(x+88,0);
+      }
+      g.stroke();
+      g.lineWidth=2;g.strokeStyle='#9fffea';g.strokeRect(1,1,190,86);
+      for(const x of [0,188]){
+        g.fillStyle='#0c2849';g.fillRect(x,0,4,88);
+        g.fillStyle='#ffdb45';
+        for(let y=0;y<88;y+=12)g.fillRect(x,y,4,7);
+      }
+      netBars(g);
+    }
+    function netBars(g){
+      g.fillStyle='#0a2040';g.fillRect(65,0,62,9);
+      for(let i=0;i<3;i++){
+        g.fillStyle=i<charges?'#6affdf':'#47607a';
+        g.fillRect(68+i*19,2,17,5);
+      }
+      meshNet.material.map.needsUpdate=true;
+    }
+    function cutsNet(a,b){
+      if((a.z-net.z)*(b.z-net.z)>0||a.z===b.z)return false;
+      return abs(a.x+(net.z-a.z)*(b.x-a.x)/(b.z-a.z))<=net.w;
+    }
+    function catchPaint(b){
+      const side=b.p.side;
+      if(side)stops++;
+      netUntil=elapsed+1.55;
+      netNote=side?'Сетка ловит краску!':'Своя краска · Обойди сбоку';
+      charges--;
+      if(!charges){
+        netNote=side?'Сетка снята · В укрытие!':'Своя краска сняла сетку';
+        endPlay();
+        return;
+      }
+      const g=meshNet.material.map.image.getContext('2d');
+      g.drawImage(splats[side].map.image,80+96*b.x/net.w,72-88*b.y/net.h,32,32);
+      netBars(g);
+    }
     // Ring buffers bound the paint marks and flying balls even on a long match.
     const pool=Array.from({length:42},()=>{
       const m=mesh(scene,sphere,dotMats[0],0,0,0,.081,.081,.081);
@@ -847,6 +917,7 @@ window.iskraSports.paintball=(()=>{
       <g fill="none" stroke-width=".44"><circle r="2.4" stroke="white"/><circle cy="12.3" r="2.12" stroke="#ffda38"/><circle cy="-12.3" r="2.12" stroke="#ff5771"/></g>
       <g id="pbPaths" fill="none" stroke="#ffe879" stroke-width=".47" stroke-dasharray=".9 .65"><path/><path/></g>
       <path id="pbLink" fill="none" stroke="#8cfbeb" stroke-width=".57" stroke-dasharray=".73 .43"/>
+      <path id="pbNet" stroke="#8cfbeb" stroke-width="1" d="M${-net.w} ${net.z}h${2*net.w}" display="none"/>
       <g id="pbDiscs" fill="none" stroke-width=".44" display="none">
         <circle r="1.16" stroke="#ffdf44"/><circle r="1.16" stroke="#75fff3"/>
       </g>
@@ -856,7 +927,7 @@ window.iskraSports.paintball=(()=>{
       <path id="pbMarker" d="M0-1.7 1.42 0 0 1.7 -1.42 0Z" fill="#80ffef" stroke="#0a534d" stroke-width=".3"/>`;
     ui.prepend(radar);
     const icons=el('Team').children,arrow=el('Self'),marker=el('Marker'),center=radar.querySelector('circle');
-    const relay=el('Relay'),link=el('Link'),screenBtn=el('Screen');
+    const relay=el('Relay'),link=el('Link'),screenBtn=el('Screen'),netLine=el('Net');
     const marks=el('Discs'),help=el('Help'),outText=el('Out'),flashFx=el('Flash');
     const wipeTime=.5;
     let helper,helpUsed,savedBy,wipe,helpUntil;
@@ -946,6 +1017,7 @@ window.iskraSports.paintball=(()=>{
     }
     function reset(){
       formation('');screens=screenUntil=0;
+      stops=charges=netUntil=0;
       endHelp();helpUsed=false;savedBy='';helpUntil=0;
       receiver=flight=null;linked=ready=false;relays=catchTime=0;
       together=combos=bonusUntil=duets=traps=trapUntil=0;relay.disabled=false;
@@ -1015,6 +1087,7 @@ window.iskraSports.paintball=(()=>{
       if(active&&!p.switched){p.wait=max(p.wait,1.15);p.switched=true}
     }
     function formation(next){
+      if(play==='net')netLine.setAttribute('display','none');
       if(decoy){
         decoy.tag.classList.remove('aid');decoy=null;
         for(const p of roster)if(p.side){distract(p,false);p.switched=false}
@@ -1033,8 +1106,13 @@ window.iskraSports.paintball=(()=>{
       if(result||reload>0||me.out||spawnDelay>0)return;
       if(next==='screen'&&flag.owner!==me)return;
       const mate=next==='screen'?(nearestHelper()||partner()):roster.find(available);
-      if(!mate){say('Подожди напарников',1);return}
+      if(!mate&&next!=='net'){say('Подожди напарников',1);return}
       setReceiver(null);formation(next);remaining=duration;reload=duration+rest;
+      if(next==='net'){
+        raiseNet();netLine.removeAttribute('display');
+        say('В круг! Сетка ловит и свою краску',2.5);
+        tacticsHud();relayHud();return;
+      }
       if(next==='bait'){
         decoy=mate;mate.tag.classList.add('aid');
         say(mate.name+' · Жди ромб и бей краской!');
@@ -1068,7 +1146,7 @@ window.iskraSports.paintball=(()=>{
       tone(next==='push'?740:494,.14,'triangle');
       tacticsHud();
     }
-    function callPartner(){signal(rule===2?'bait':'screen')}
+    function callPartner(){signal(rule===1?'net':rule===2?'bait':'screen')}
     for(const [button,action] of [[push,()=>signal('push')],[cover,()=>signal('cover')],[screenBtn,callPartner]]){
       button.onpointerdown=e=>{if(e.button===0){e.preventDefault();action()}};
       button.onclick=e=>{if(!e.detail)action()};
@@ -1079,9 +1157,15 @@ window.iskraSports.paintball=(()=>{
       const state=String(Math.round(bar*100)/100);
       if(plays.style.getPropertyValue('--ready')!==state)plays.style.setProperty('--ready',state);
       if(push.disabled!==disabled)push.disabled=cover.disabled=disabled;
-      const hide=rule===2?!!me.out:flag.owner!==me;
+      const hide=rule?!!me.out:flag.owner!==me;
       if(screenBtn.hidden!==hide)screenBtn.hidden=hide;
-      if(!hide&&rule===2){
+      if(!hide&&rule===1){
+        const active=play==='net';
+        if(screenBtn.disabled!==disabled)screenBtn.disabled=disabled;
+        screenBtn.toggleAttribute('data-ready',active);
+        put(screenBtn.firstChild,active?'Сетка · '+charges+'/3':(touch?'':'4 · ')+(reload>0?'Сетка':'Зона'));
+        put(screenBtn.lastChild,reload>0?Math.ceil(active?remaining:reload)+' с':'Сетка');
+      }else if(!hide&&rule===2){
         if(screenBtn.disabled!==disabled)screenBtn.disabled=disabled;
         screenBtn.toggleAttribute('data-ready',!!decoy);
         put(screenBtn.firstChild,decoy?decoy.name:(touch?'':'4 · ')+(reload>0?'Приманка':'Метки'));
@@ -1167,13 +1251,23 @@ window.iskraSports.paintball=(()=>{
     }
     const corners=blocks.flatMap(b=>[-1,1].flatMap(a=>[-1,1].map(s=>[b.x+a*(b.w+.58),b.z+s*(b.d+.58)])));
     const dist=(a,b)=>hypot(a.x-b.x,a.z-b.z);
-    const clear=(a,b,r=0)=>!blocks.some(o=>{
-      const dx=b.x-a.x,dz=b.z-a.z,t=crossing(o,a.x,a.z,dx,dz,r);
-      if(t>1)return false;
-      if(!o.tunnel||r>.1||a!==me&&b!==me)return true;
-      const end=1-crossing(o,b.x,b.z,-dx,-dz,r);
-      return max(abs(a.x+t*dx-o.x),abs(a.x+end*dx-o.x))>.8;
-    });
+    function clear(a,b,r=0){
+      // Most checks are short links in a bot route. Reject whole
+      // obstacles against the padded segment bounds before clipping.
+      const x=a.x,z=a.z,X=b.x,Z=b.z,dx=X-x,dz=Z-z;
+      const pad=r+1e-8; // Rounded tangencies still go through the precise test.
+      const left=min(x,X)-pad,right=max(x,X)+pad,near=min(z,Z)-pad,far=max(z,Z)+pad;
+      for(let i=0;i<blocks.length;i++){
+        const o=blocks[i];
+        if(right<o.x-o.w||left>o.x+o.w||far<o.z-o.d||near>o.z+o.d)continue;
+        const t=crossing(o,x,z,dx,dz,r);
+        if(t>1)continue;
+        if(!o.tunnel||r>.1||a!==me&&b!==me)return false;
+        const end=1-crossing(o,X,Z,-dx,-dz,r);
+        if(max(abs(x+t*dx-o.x),abs(x+end*dx-o.x))>.8)return false;
+      }
+      return true;
+    }
     // When the goat drops a flag under a low beam, or a guard spot
     // would be inside a container, use its nearest walkable edge.
     function walkable(x,z){
@@ -1327,6 +1421,7 @@ window.iskraSports.paintball=(()=>{
       const sx=angle&&sin(yaw),cz=angle&&cos(yaw);
       for(const q of roster){
         if(p.side===q.side||q.out||q.safe>0)continue;
+        if(play==='net'&&!p.side&&cutsNet(p,q))continue;
         const d=dist(q,p),front=angle&&((q.x-p.x)*sx-(q.z-p.z)*cz)/max(d,.001);
         if(angle&&front<cos(angle+min(.25,.36/(d+.1))))continue;
         const guard=play==='cover'&&available(p);
@@ -1347,7 +1442,7 @@ window.iskraSports.paintball=(()=>{
       p.actor.muzzle.getWorldPosition(tip);
       // A turn can arrive between two draws. Start on the near side of any wall.
       let angle=q?atan2(q.x-p.x,p.z-q.z):yaw;
-      if(hypot(tip.x-p.x,tip.z-p.z)>1.24||cos(p.facing+angle)>-.8||!clear(p,tip,.06))
+      if(hypot(tip.x-p.x,tip.z-p.z)>1.24||cos(p.facing+angle)>-.8||!clear(p,tip,.06)||play==='net'&&cutsNet(p,tip))
         tip.set(p.x,p===me?.76:1.32,p.z);
       let vy;
       if(q){
@@ -1442,15 +1537,27 @@ window.iskraSports.paintball=(()=>{
         if(o.tunnel&&y<1.46&&abs(b.x+t*dx-o.x)<.8)continue;
         if(y<=o.h){nearest=t;wall=o}
       }
+      if(play==='net'&&dz){
+        const t=(net.z-b.z)/dz;
+        if(t>=0&&t<=nearest&&abs(b.x+t*dx)<=net.w&&b.y+t*b.vy*dt<=net.h){
+          nearest=t;wall=net;
+        }
+      }
       for(const q of roster){
         if(q.side===b.p.side||q.safe>0||q.out)continue;
+        if(wall===net&&(q.z-net.z)*dz>=0)continue;
         const t=clamp(((q.x-b.x)*dx+(q.z-b.z)*dz)/(dx*dx+dz*dz||1),0,nearest);
         if(t>=ground||b.y+b.vy*dt*t>(q===me?1.09:1.87))continue;
-        if(hypot(q.x-b.x-t*dx,q.z-b.z-t*dz)<(q===me?.391:.46)){victim=q;nearest=t}
+        if(hypot(q.x-b.x-t*dx,q.z-b.z-t*dz)>=(q===me?.391:.46))continue;
+        // A target's hit radius can stick through the net a frame before
+        // the ball reaches the sheet. Test from the closest point of flight.
+        if(play==='net'&&cutsNet({x:b.x+t*dx,z:b.z+t*dz},q))continue;
+        victim=q;nearest=t;
       }
       b.x+=dx*nearest;b.z+=dz*nearest;b.y+=b.vy*dt*nearest;b.vy-=dt*4;
       b.m.position.set(b.x,b.y,b.z);
       if(victim)tag(b,victim);
+      else if(wall===net)catchPaint(b);
       else if(wall){
         const X=b.x-wall.x,Z=b.z-wall.z;
         const end=abs(X)-wall.w>abs(Z)-wall.d;
@@ -1664,8 +1771,8 @@ window.iskraSports.paintball=(()=>{
         rule===1?(control===0?'Удерживаем · '+(25-points[0])+' с':control===1?'Вытесни розовых':'Займи круг · '+(25-points[0])+' с'):flight?'Передача':receiver?receiver.name:flag.owner===me?'На базу':flag.owner?.side===0?'Прикрой своих':flag.owner?'Верни флаг':'Забери флаг';
       const helped=!me.out&&elapsed<helpUntil;
       const screened=flag.owner===me&&elapsed<screenUntil;
-      order.classList.toggle('aid',!!(helped||screened||decoy||elapsed<trapUntil));
-      put(order,helped?savedBy+' рядом · Снова в игре!':elapsed<trapUntil?'Приманка · +1 очко':elapsed<bonusUntil?(rule===2?'Дуплет · +1 очко':'Двойной захват · +3 с'):
+      order.classList.toggle('aid',!!(helped||screened||decoy||elapsed<trapUntil||elapsed<netUntil));
+      put(order,helped?savedBy+' рядом · Снова в игре!':elapsed<netUntil?netNote:elapsed<trapUntil?'Приманка · +1 очко':elapsed<bonusUntil?(rule===2?'Дуплет · +1 очко':'Двойной захват · +3 с'):
         (screened?'Заслон! · ':flag.owner===me&&me.safe>0?'Щит · ':'')+msg+(rule===2||d<=(wing?stationRadius:1)?'':'   '+arrow+' '+Math.round(d)+' м'));
       put(outText,me.out?(helper?'Жди · ':'На базу · ')+Math.ceil(me.out):'');
       helpHud();
@@ -1690,6 +1797,7 @@ window.iskraSports.paintball=(()=>{
           if(wing)say('Связка · Не успели',1.6);
           if(escort)say('Заслон · Время вышло',1.6);
           if(decoy)say('Приманка · Время вышло',1.6);
+          if(play==='net')say('Сетка снята · Время вышло',1.6);
           if(play==='duet')say('Дуплет · Время вышло',1.6);
           formation('');
         }
@@ -1724,7 +1832,7 @@ window.iskraSports.paintball=(()=>{
       if(clock<=0||Math.max(...points)>=[3,25,15][rule]){
         result=true;cancel();
         finish({won:points[0]>points[1],title:points[0]>points[1]?'Победа жёлтых':points[0]===points[1]?'Ничья':'Розовые впереди',
-          detail:'Твои попадания · '+hits+(rule===0?'  /  Флаги · '+deliveries:'')+(screens?'  /  Заслоны · '+screens:'')+(relays?'  /  Эстафеты · '+relays:'')+(combos?'  /  Двойные захваты · '+combos:'')+(traps?'  /  Приманки · '+traps:'')+(duets?'  /  Дуплеты · '+duets:'')+(savedBy?'  /  Снятие метки · '+savedBy:'')+(assists?'  /  Метки по команде · '+assists:'. Маша собирает всех для фото.'),
+          detail:'Твои попадания · '+hits+(rule===0?'  /  Флаги · '+deliveries:'')+(screens?'  /  Заслоны · '+screens:'')+(relays?'  /  Эстафеты · '+relays:'')+(combos?'  /  Двойные захваты · '+combos:'')+(stops?'  /  Перехвачено сеткой · '+stops:'')+(traps?'  /  Приманки · '+traps:'')+(duets?'  /  Дуплеты · '+duets:'')+(savedBy?'  /  Снятие метки · '+savedBy:'')+(assists?'  /  Метки по команде · '+assists:'. Маша собирает всех для фото.'),
           value:hits,unit:n=>({one:'метка',few:'метки',many:'меток'})[new Intl.PluralRules('ru').select(n)]});
       }
     }
@@ -1781,6 +1889,10 @@ window.iskraSports.paintball=(()=>{
       if(pennant.visible&&!reduce)ripple(elapsed);
       flagMat.color.setHex(flight?gold:owner?team[owner.side]:0xd7fffd);
       zone.visible=!photo&&rule!==2;
+      if(meshNet){
+        meshNet.visible=play==='net';
+        meshNet.material.opacity=cutsNet(me,camera.position)?.14:1;
+      }
       discs[0].visible=discs[1].visible=!!wing;
       const dx=camera.position.x-me.x,dz=camera.position.z-me.z;
       const boomSq=dx*dx+dz*dz||1;

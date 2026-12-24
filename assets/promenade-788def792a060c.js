@@ -874,14 +874,17 @@ window.iskraPromenade=async function(opts){
     // While steering, the other hand controls the camera. A short drag
     // must not start an auto-walk and release the stick or held keys.
     const tap=stickId==null&&!steering.some(code=>keys.has(code));
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch,tap};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,tap};
   };
   canvas.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
     // Looking around and returning to the starting point is still a drag.
     if(!nearPress(e))drag.tap=false;
-    yaw=drag.yaw+(drag.x-e.clientX)*.006;
-    pitch=clamp(drag.pitch+(e.clientY-drag.y)*.003,-.27,.45);
+    // Keep the press point for tap detection. Apply only the new delta so
+    // reversing at a tilt limit works immediately and preserves key turns.
+    yaw+=(drag.lastX-e.clientX)*.006;
+    pitch=clamp(pitch+(e.clientY-drag.lastY)*.003,-.27,.45);
+    drag.lastX=e.clientX;drag.lastY=e.clientY;
   };
   canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
     if(drag?.id!==e.pointerId)return;

@@ -134,12 +134,15 @@ window.iskraHorns=function(a,floor){
   for(let i=0;i<pop.count;i++)pop.setColorAt(i,new T.Color([gold,pearl,trim,0xff5532][i%4]));
   pop.frustumCulled=false;lane.add(pop);
   let phase='',age=0,angle=0,round=0,offset=0,cheer=-1,sound,quiet;
+  let targetX,targetZ;
   const spin={};
   const radius=rise*.5;
   function reset(){
     age=0;cheer=-1;pop.visible=false;
     const side=paper?-1:1;
     offset=side*[.41,-.5,.04,.57,-.28][round%5];
+    // Routes sample the floor every 8 cm. The stack only moves between rounds.
+    [targetX,targetZ]=point(offset,-distance);
     angle=side*[-.166,.152,-.248,-.112,.198][round%5];
     Object.assign(spin,{x:0,z:0,vx:0,vz:0,turn:0,swivel:0,roll:0});
     for(const v of gifts){
@@ -300,8 +303,8 @@ window.iskraHorns=function(a,floor){
     return spin.x<offset?'Чуть правее':'Чуть левее';
   }
   function blocks(u,v){
-    const [sx,sz]=point(offset,-distance);
-    return hypot(x-u,z-v)<.72||hypot(sx-u,sz-v)<.93;
+    const dx=x-u,dz=z-v,tx=targetX-u,tz=targetZ-v;
+    return dx*dx+dz*dz<.72*.72||tx*tx+tz*tz<.93*.93;
   }
   function end(p){
     phase='';p.x=stop[1];p.z=stop[2];p.facing=p.yaw=yaw;p.pitch=-.085;reset();
