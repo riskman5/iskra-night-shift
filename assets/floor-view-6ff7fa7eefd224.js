@@ -320,9 +320,9 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       const m=new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,alphaTest:.02,forceSinglePass:true});
       return shape('plane',()=>new T.PlaneGeometry(1,1),m,x,y,z,w,h,1,ry);
     }
-    function surface(w,h){
+    function surface(w,h,wayfinding){
       const c=document.createElement('canvas');
-      const scale=eco?Math.min(672/w,336/h,310):Math.min(1024/w,512/h,440);
+      const scale=wayfinding?(eco?174:252):eco?Math.min(672/w,336/h,310):Math.min(1024/w,512/h,440);
       c.width=Math.max(16,Math.round(w*scale));c.height=Math.max(16,Math.round(h*scale));
       return c.getContext('2d');
     }
@@ -330,11 +330,34 @@ window.iskraFloorView = function(canvas, kit, files, repaint) {
       if(img.complete&&img.naturalWidth)fn();
       else img.addEventListener('load',()=>{if(!disposed&&id===version){fn();repaint()}},{once:true});
     }
+    // Full-height gold arrow tabs remain visible from the far side of the hall.
+    // Vector artwork can be rasterised directly into a smaller sign map.
+    function wayfinder(g,text,arrow,fg,bg){
+      const H=g.canvas.height,W=g.canvas.width;
+      const ink=bg==='transparent'?'#172236':bg;
+      const gold=g.createLinearGradient(0,0,.24*H,H);
+      gold.addColorStop(0,'#fff09a');gold.addColorStop(1,'#ffbb32');
+      g.fillStyle=ink;g.fillRect(0,0,W,H);
+      const left=text.startsWith(arrow),label=text.replace(arrow,'').trim();
+      const x=left?.53*H:W-.53*H;
+      g.fillStyle=gold;g.fillRect(x-.53*H,0,1.06*H,H);
+      g.fillStyle=fg;g.textBaseline='middle';g.textAlign='center';
+      g.font='bold '+Math.round(.8*H)+'px Onest, sans-serif';
+      g.fillText(label,W*.5+(left?.53:-.53)*H,.51*H,W-1.38*H);
+      g.save();g.translate(x,H*.5);g.scale(H,H);
+      g.rotate(arrow==='↑'?0:arrow==='←'?-Math.PI/2:Math.PI/2);
+      g.strokeStyle=ink;g.lineWidth=.13;g.lineJoin=g.lineCap='round';
+      g.beginPath();g.moveTo(0,.28);g.lineTo(0,-.28);
+      g.moveTo(-.26,-.015);g.lineTo(0,-.28);g.lineTo(.26,-.015);g.stroke();
+      g.restore();
+    }
     function sign(x,y,z,w,h,text,fg,bg,ry){
-      const g=surface(w,h),W=g.canvas.width,H=g.canvas.height;
-      if(bg&&bg!=='transparent'){g.fillStyle=bg;g.fillRect(0,0,W,H)}
+      const arrow=/[А-Яа-я]/.test(text)&&text.match(/[↑←→]/)?.[0];
+      const g=surface(w,h,arrow),W=g.canvas.width,H=g.canvas.height;
+      if(!arrow&&bg&&bg!=='transparent'){g.fillStyle=bg;g.fillRect(0,0,W,H)}
       const mesh=plane(x,y,z,w,h,g.canvas,ry);
-      if(text==='Долями'){
+      if(arrow)wayfinder(g,text,arrow,fg,bg);
+      else if(text==='Долями'){
         paintLater(logo,()=>{
           const lw=Math.min(W*.94,H*5.28);
           g.drawImage(logo,(W-lw)/2,(H-lw/5.28)/2,lw,lw/5.28);mesh.material.map.needsUpdate=true;

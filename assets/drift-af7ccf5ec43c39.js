@@ -831,7 +831,7 @@
     const plates=racers?.plates||T.trafficPlates();
     const passenger=garage?.passenger||new T.Group();
     if(!garage)passenger.add(runner);
-    let scene,road,player,ghost,prints,smoke,trailIndex=0,previous,paint,exhaust;
+    let scene,road,player,ghost,prints,smoke,trailIndex=0,previous,paint,exhaust,portrait;
     const strip=new T.Object3D(),frustum=new T.Frustum(),projection=new T.Matrix4();
     // In the car the individual fur fibres project to less than a pixel.
     // Draw the coloured undercoat, retaining the articulated driver and scarf.
@@ -1366,7 +1366,6 @@
       runner.userData.torso.rotation.x=-.44;
       runner.userData.head.rotation.x+=.44;
       runner.userData.head.rotation.y+=steer*.32;
-      const portrait=camera.aspect<.82;
       // Colour the existing moving light instead of adding dynamic light sources.
       const lapS=s%road.length;
       let spill=0;
@@ -1417,6 +1416,9 @@
         const ratio=scale(w,h,1.6,1360000);
         if(renderer.getPixelRatio()!==ratio||canvas.width!==floor(w*ratio)||canvas.height!==floor(h*ratio))
           renderer.setDrawingBufferSize(w,h,ratio);
+        // Match the inclusive CSS breakpoint even when setViewOffset
+        // replaces the camera aspect with a rounded Eco buffer ratio.
+        portrait=w*100<=h*82;
         camera.aspect=w/h;
       },
       dispose(){hologram?.dispose();release();if(!garage){plates.dispose();runner.removeFromParent();renderer.dispose()}}

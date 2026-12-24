@@ -481,20 +481,26 @@ window.iskraLiminal=(()=>{
       lastView.copy(vp);
       clip.setFromProjectionMatrix(vp);
       for(const group of furniture){
-        const {mesh,bounds,matrices,indices}=group;
-        let visible=0,changed=false;
+        const {mesh,bounds,matrices,indices,tints}=group;
+        if(tints&&!wingView)continue;
+        let visible=group.base||0,changed=false;
         for(let j=0;j<group.count;j++){
           if(!clip.intersectsSphere(bounds[j]))continue;
           if(indices[visible]!==j){
             indices[visible]=j;changed=true;
             mesh.setMatrixAt(visible,matrices[j]);
+            if(tints)mesh.setColorAt(visible,tints[j]);
           }
           visible++;
         }
-        if(changed||visible>mesh.count)upload(mesh.instanceMatrix,visible);
+        if(changed||visible>mesh.count){
+          upload(mesh.instanceMatrix,visible);
+          if(tints)upload(mesh.instanceColor,visible);
+        }
         mesh.count=visible;
       }
     }
+    let wingView=false;
     // The same small palette is repeated on thousands of office fixtures.
     const palette=new Map();
     function batch(geometry,n,map,shaded=false,transparent=false){
@@ -503,8 +509,13 @@ window.iskraLiminal=(()=>{
       if(transparent)Object.assign(params,{transparent:true,depthWrite:false});
       const mat=shaded?new T.MeshLambertMaterial(params):new T.MeshBasicMaterial(params);
       const mesh=new T.InstancedMesh(geometry,mat,n);
-      mesh.frustumCulled=false;scene.add(mesh);mesh.count=0;
+      // Let each camera reject entire out-of-view signs and screens.
+      mesh.frustumCulled=geometry===flat&&!transparent&&n<=64;
+      scene.add(mesh);mesh.count=0;
       batches.push(mesh);
+      const bank=geometry===boxGeo&&!map?
+        {mesh,bounds:[],matrices:[],tints:[],indices:[]}:null;
+      if(bank)furniture.push(bank);
       return (x,y,z,w,h,d,c,ry=0,rx=0,rz=0)=>{
         if(mesh.count>=n)return;
         if(rx||ry||rz){
@@ -512,6 +523,15 @@ window.iskraLiminal=(()=>{
         }else obj.matrix.makeScale(w,h,d).setPosition(x,y,z);
         let tint=palette.get(c);
         if(!tint){tint=new T.Color().setHex(c);palette.set(c,tint)}
+        if(bank&&wingView){
+          if(bank.count+bank.base>=n)return;
+          const j=bank.count++;
+          (bank.matrices[j]??=new T.Matrix4()).copy(obj.matrix);
+          const bound=bank.bounds[j]??={center:new T.Vector3()};
+          bound.center.set(x,y,z);bound.radius=.5*Math.sqrt(w*w+h*h+d*d)+.001;
+          bank.tints[j]=tint;
+          return;
+        }
         mesh.setMatrixAt(mesh.count,obj.matrix);mesh.setColorAt(mesh.count++,tint);
       };
     }
@@ -1890,7 +1910,14 @@ window.iskraLiminal=(()=>{
       // water. Restore them to the mirror as we approach the arch.
       const layer=lobby(i)&&cz(i)===0?1:0;
       batches.forEach((o,j)=>{o.count=reserved[j];o.layers.set(layer)});
-      for(const group of furniture){group.count=0;group.indices.fill(-1)}
+      // Far down either wing the camera stays outside the 8 m mirror
+      // corridor. Cull lamps and partitions against the main view only
+      // there. The two lift terminals keep their fixed slots up front.
+      wingView=lobby(i)&&abs(cx(i))>=3*size;
+      for(const group of furniture){
+        if(group.tints)group.base=group.mesh.count;
+        group.count=0;group.indices.fill(-1);
+      }
       // In flight the camera always looks along +X, one bay behind the nose.
       for(let v=-5;v<=5;v++)for(let u=flight?-1:-5;u<=5;u++){
         if(i%N+u<0||i%N+u>=N||floor(i/N)+v<0||floor(i/N)+v>=N)continue;
@@ -1979,6 +2006,7 @@ window.iskraLiminal=(()=>{
       // Only upload the live prefix. A rapid turn or a short trip can
       // rebuild several rooms before the next render consumes the ranges.
       for(const mesh of batches)if(mesh.count){
+        if(mesh.frustumCulled)mesh.boundingSphere=null;
         upload(mesh.instanceMatrix,mesh.count);
         if(mesh.instanceColor)upload(mesh.instanceColor,mesh.count);
       }

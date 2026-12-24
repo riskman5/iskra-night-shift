@@ -571,10 +571,10 @@ window.iskraPromenade=async function(opts){
   function setMode(next){
     if(next!=='walk'&&next!=='finch')hush();
     if(mode==='finch'&&next!=='finch')releaseLens();
-    // Route choices freeze simulation. Keep the composited frame and
-    // restart the clock on dismissal, including a tap outside the list.
-    if(next==='menu')cancelAnimationFrame(frame);
-    else if(mode==='menu'){last=0;frame=requestAnimationFrame(loop)}
+    // Both pickers keep a static frame. Resize still redraws it. Restart
+    // only when walking or travelling, not under a nested Backrooms visit.
+    if(next==='menu'||next==='cabin')cancelAnimationFrame(frame);
+    else if(mode==='menu'||mode==='cabin'&&next!=='game'){last=0;frame=requestAnimationFrame(loop)}
     reset();mode=panel.dataset.mode=next;
     const walk=mode==='walk';
     menu.hidden=mode!=='menu';nav.setAttribute('aria-expanded',String(!menu.hidden));
@@ -678,7 +678,7 @@ window.iskraPromenade=async function(opts){
         setMode('game');cancelAnimationFrame(frame);
         opts.backrooms(()=>{
           if(renderer.getContext().isContextLost()){fallback();return}
-          last=0;setMode('cabin');fit();after();frame=requestAnimationFrame(loop);
+          last=0;setMode('cabin');fit();after();
         });
       }
     });
@@ -1121,7 +1121,7 @@ window.iskraPromenade=async function(opts){
     if(mode==='liftEnter'){
       const amount=reduce?1:clamp(lift.entered/.45,0,1);
       player.z=14.42+1.93*amount;stride=1;
-      if(amount===1){chooseInside();frame=requestAnimationFrame(loop);return}
+      if(amount===1){chooseInside();return}
     }
     // The camera push is timed independently of the 65 ms physics cap.
     // Hand off before drawing another costly garage frame when it finishes.
