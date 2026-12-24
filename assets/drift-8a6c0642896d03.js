@@ -2350,6 +2350,13 @@
         paintLights();
       }
     }
+    function cancelGrip(){
+      // Rotating the screen or losing a pointer only releases that input.
+      // A held Space or another thumb can still launch the car.
+      if(heldSince===null||pressed('drift',false))return;
+      heldSince=null;
+      show(false);
+    }
     function releaseStart(e){
       if(heldSince===null||pressed('drift',false))return;
       const now=startTime(e);
@@ -2548,14 +2555,15 @@
         // Normal pointerup also causes lostpointercapture. Keep completed taps.
         if(pointers.delete(e.pointerId)){
           taps.delete(e.pointerId);
-          if(b.dataset.input==='drift')heldSince=null;
+          if(b.dataset.input==='drift')cancelGrip();
         }
       };
     }
     listen(window,'blur',e=>{if(e.target===window)pause()});
     listen(matchMedia('(orientation: landscape)'),'change',()=>{
-      pointers.clear();heldSince=null;
+      pointers.clear();
       for(const id of taps.keys())if(typeof id==='number')taps.delete(id);
+      cancelGrip();
     });
     listen(document,'visibilitychange',()=>{if(document.hidden)pause()});
     function escape(){

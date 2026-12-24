@@ -38,15 +38,20 @@ const input=new Set(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLef
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const point=k=>({x:stations[k][1],z:stations[k][2]});
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+// Keep the camera's wall list unchanged. The walking clearance is constant
+// across all visibility checks, including thousands of samples per route.
+const walkingWalls=walls.map(([l,r,b,f])=>({left:l-.33,right:r+.33,back:b-.33,front:f+.33}));
 function free(f,x,z){
   if(f===3){
     if(z>19.47||z< -18.3||Math.abs(x)>6.99)return false;
     if(z> -2.46 && (x< -2.22||x>3.55||(x>1&&z<14.5&&z>5.5)))return false;
     return !(Math.abs(x)<4.68&&z< -6.31&&z> -15.68);
   }
-  if(z < -7.74) return Math.abs(x)<7.46 && z> -18.68 &&
-    !walls.some(([l,r,b,f])=>x>l-.33&&x<r+.33&&z>b-.33&&z<f+.33) &&
-    !(x>4.18&&z> -8.42);
+  if(z < -7.74){
+    if(Math.abs(x)>=7.46||z<=-18.68||x>4.18&&z> -8.42)return false;
+    for(const w of walkingWalls)if(z>w.back&&z<w.front&&x>w.left&&x<w.right)return false;
+    return true;
+  }
   return Math.abs(x)<7.04&&Math.abs(z)<8.38&&
     !(Math.abs(x)>2.58&&z>.5&&z<3.53)&&!(x< -2.5&&z< -3.48&&z> -7.5)&&
     !(Math.abs(x)<.57&&Math.abs(z+5.7)<.68)&&!(x>4.18&&z< -6.94);
@@ -1034,6 +1039,7 @@ function open(opts={}){
     delete dlg.dataset.horns;delete dlg.dataset.strike;
     displayMode();update(true);
   }
+  let coffeeSide=false;
   function update(force=false){
     const h=view?.horns;
     if(h?.phase){
@@ -1048,9 +1054,14 @@ function open(opts={}){
       go.hidden=false;go.textContent='Отойти';
       return;
     }
-    bump.hidden=!canBump();
+    const hideBump=!canBump();
+    if(bump.hidden!==hideBump)bump.hidden=hideBump;
     const k=nearest(),location=p.z< -9&&floor!==3?'Лаунж':floor===5?'T-Pay':floor===4?'Долями':p.z< -2?'Столовая':'Переход между башнями';
-    if(k===here&&!force&&el('Place').textContent===location)return;
+    // The opposite side of the bridge bypasses the café's interaction zone.
+    // Crossing its midpoint still changes the next stop and the route hint.
+    const beforeCafe=floor===3&&p.z>12;
+    if(k===here&&!force&&coffeeSide===beforeCafe&&el('Place').textContent===location)return;
+    coffeeSide=beforeCafe;
     const atRegister=k==='till'&&here!=='till'&&cart&&!paid;
     here=k;dlg.dataset.station=k;
     placeTray();
@@ -1072,11 +1083,11 @@ function open(opts={}){
       go.hidden=reached;go.textContent=where;
       return;
     }
-    const suggested=floor===5?payGoal():floor===4?projectGoal():!tray&&p.z>12?'drinkit':canteenGoal();
+    const suggested=floor===5?payGoal():floor===4?projectGoal():!tray&&beforeCafe?'drinkit':canteenGoal();
     const [label,next]=k?options(k):['',suggested];
     goal=next;act.hidden=!label;act.textContent=label;
     go.hidden=!goal;go.textContent=toLabel[goal]||'';
-    cue.textContent=k==='photoWing'&&view?.booth?.source?view.booth.caption:k?stations[k][0]:floor===5?'Новогодняя ярмарка':floor===4?'Календарь покупок':p.z>12?'Кофейня по пути в столовую':'Линия раздачи';
+    cue.textContent=k==='photoWing'&&view?.booth?.source?view.booth.caption:k?stations[k][0]:floor===5?'Новогодняя ярмарка':floor===4?'Календарь покупок':beforeCafe?'Кофейня по пути в столовую':'Линия раздачи';
     if(atRegister&&ready&&!choices.length)checkout();
   }
   function arrive(k){
