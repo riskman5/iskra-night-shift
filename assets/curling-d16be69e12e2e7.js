@@ -56,7 +56,12 @@ window.iskraCurlingPhysics=(()=>{
     let moving=false;
     for(let n=0;n<count;n++){
       moving=false;
-      for(const s of stones)if(!s.out)glide(s,h,brush&&!s.hit&&s===stones.at(-1));
+      // Most stones in Pavel's trial lines stay still. They can still
+      // receive an impact below, but have no friction or spin to integrate.
+      for(let i=0;i<stones.length;i++){
+        const s=stones[i];
+        if(!s.out&&(s.vx||s.vz))glide(s,h,brush&&!s.hit&&i===stones.length-1);
+      }
       for(let i=0;i<stones.length;i++){
         const s=stones[i];
         if(s.out)continue;
@@ -174,13 +179,21 @@ window.iskraCurlingPhysics=(()=>{
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     g.translate(w/2,h/2);g.scale(w/5.2,w/5.2);
     const base=g.createLinearGradient(-2.6,0,2.6,0);
-    for(const [x,c] of [[0,'#83adc9'],[.12,'#bedbeb'],[.37,'#d7e9f4'],[.62,'#d9effc'],[.87,'#bcdcef'],[1,'#82aace']])base.addColorStop(x,c);
+    for(const [x,c] of [[0,'#5792b5'],[.14,'#bce0ee'],[.37,'#d7e9f4'],[.62,'#d9effc'],[.86,'#b5dcec'],[1,'#578eb8']])base.addColorStop(x,c);
     g.fillStyle=base;g.fillRect(-2.6,-7.8,5.2,15.6);
     function circle(x,z,r,c){
       g.beginPath();g.arc(x,z,r,0,tau);g.fillStyle=c;g.fill();
     }
     // The paint is under the ice. Scratches and glints cross the rings.
-    for(const [r,c] of [[1.8,'#164c9f'],[1.775,'#2665be'],[1.2,'#edf6ff'],[.6,'#d32e41'],[.155,'#fff8e4']])circle(0,-4.65,r,c);
+    function ring(inner,outer,colors){
+      const ink=g.createRadialGradient(0,-4.65,inner,0,-4.65,outer);
+      colors.forEach((c,i)=>ink.addColorStop(i/(colors.length-1),c));
+      circle(0,-4.65,outer,ink);
+    }
+    ring(1.2,1.8,['#154080','#1778ba','#15599b','#102f69']);
+    ring(.6,1.2,['#c7deee','#f8fcff','#eefaff']);
+    ring(.155,.6,['#fc6047','#df2932','#aa1836']);
+    circle(0,-4.65,.155,'#fff8e4');
     g.fillStyle='#153e73b8';g.fillRect(-.012,-7.8,.024,13.65);
     for(const z of [-6.45,-4.65,5.85])g.fillRect(-2.6,z-.011,5.2,.022);
     for(const z of [-1.76,2.92]){
@@ -193,18 +206,22 @@ window.iskraCurlingPhysics=(()=>{
     for(const [r,c] of [[1.71,'#acd9ff99'],[1.12,'#3163995c'],[.54,'#ffe4cc87']]){
       g.beginPath();g.arc(0,0,r,0,tau);g.lineWidth=.018;g.strokeStyle=c;g.stroke();
     }
-    g.fillStyle='#e0faffaa';
+    g.fillStyle='#e0faffe0';
     for(let i=0;i<48;i++){
-      g.fillRect(-.015,1.71-(i%3?.085:.17),.03,i%3?.085:.17);
+      if(i%6===0){
+        g.beginPath();g.moveTo(0,1.31);g.lineTo(-.075,1.56);
+        g.lineTo(0,1.7);g.lineTo(.075,1.56);g.closePath();g.fill();
+      }else g.fillRect(-.016,1.71-(i%3?.085:.19),.032,i%3?.085:.19);
       g.rotate(tau/48);
     }
     g.restore();
     function crystal(x,z,size){
       g.save();g.translate(x,z);g.scale(size,size);
-      g.strokeStyle='#4b94bb69';g.lineWidth=.09;g.beginPath();
+      g.strokeStyle='#3b83ae99';g.lineWidth=.09;g.beginPath();
       for(let j=0;j<6;j++){
         g.moveTo(0,0);g.lineTo(0,1);
         g.moveTo(-.26,.72);g.lineTo(0,.5);g.lineTo(.26,.72);
+        g.moveTo(0,.36);g.lineTo(.31,.18);
         g.rotate(PI/3);
       }
       g.stroke();g.restore();
@@ -216,25 +233,27 @@ window.iskraCurlingPhysics=(()=>{
         const n=j%3===0?.174:.079;
         g.fillStyle='#254d81a1';g.fillRect(side*2.35-(side>0?n:0),-7.2+j*.4,n,.024);
       }
+      crystal(side*1.7,-2.62,.39);
+      crystal(side*1.26,-2.37,.15);
       crystal(side*1.7,1.35,.35);
       crystal(side*1.28,1.7,.137);
       crystal(side*.76,-7.16,.24);
       crystal(side*1.18,-7.16,.122);
       for(const z of lights){
-        pool(g,side*2.48,z,.84,.65,'#fff0c79c');
-        pool(g,side*2.21,z+.03,.44,.048,'#ffeaba9a');
+        pool(g,side*2.48,z,.94,.6,'#fff3c7cb');
+        pool(g,side*2.18,z+.03,.55,.068,'#ffebb4c9');
         pool(g,side*2.58,z,.38,.16,'#ffe9a9d8');
       }
       pool(g,side*2.47,-2.8,.17,6,'#ffffff8e');
       pool(g,side*2.08,4.2,.26,4.9,'#ffffff58');
     }
     // Long resurfacing passes, pebble frost and a few fine curling tracks.
-    for(let i=0;i<(flat?132:580);i++){
+    for(let i=0;i<(flat?96:312);i++){
       const x=rand()*5.2-2.6,z=rand()*19-12;
       g.fillStyle=i%3?'#ffffff1d':'#37689f0e';
       g.fillRect(x,z,.002+rand()*.028,.26+rand()*6.2);
     }
-    for(let i=0;i<(flat?64:470);i++){
+    for(let i=0;i<(flat?36:164);i++){
       const x=rand()*5.2-2.6,z=rand()*16-8;
       g.beginPath();g.moveTo(x,z);
       g.quadraticCurveTo(x+.13,z+.18,x+rand()*.9-.3,z+rand()*1.23);
@@ -245,9 +264,12 @@ window.iskraCurlingPhysics=(()=>{
       g.beginPath();g.moveTo(x*.52,6);g.quadraticCurveTo(x*1.6,.6,x*.65+rand()-.5,-6.8);
       g.lineWidth=.005;g.strokeStyle='#ffffff61';g.stroke();
     }
-    for(let i=0;i<(flat?960:10000);i++){
-      g.fillStyle=i%3?'#ffffff62':'#31577b38';
-      g.fillRect(rand()*5.2-2.6,rand()*15.6-7.8,.007+rand()*.013,.016);
+    for(const color of ['#ffffff80','#31577b38']){
+      g.fillStyle=color;
+      for(let i=0;i<(flat?260:1850);i++){
+        const r=.009+rand()*.016;
+        g.fillRect(rand()*5.2-2.6,rand()*15.6-7.8,r,r);
+      }
     }
     for(const s of [-1,1])for(const axis of [0,1]){
       g.save();g.rotate(axis*PI/2);g.scale(s,1);
@@ -270,7 +292,7 @@ window.iskraRink=function(T,scene){
   function mesh(parent,g,m,x=0,y=0,z=0){
     const o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o;
   }
-  const ice=texture(640,1920,paintIce);
+  const ice=texture(512,1536,paintIce);
   const glaze=new T.MeshStandardMaterial({map:ice,roughness:.37,metalness:.035});
   const sheet=mesh(root,new T.PlaneGeometry(5.2,15.6),glaze,0,iceY);
   sheet.rotation.x=-PI/2;
@@ -441,6 +463,13 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
 #curling .cBrush{display:flex;justify-content:center;align-items:center;margin:auto;gap:12px}
 #curling .cBrush span{font-size:.95em}
 #curling .cBrush button{font-weight:620;color:var(--gold);border-bottom:1px solid currentColor}
+#curling #cTrial{position:absolute;top:calc(var(--ct) + 48px);right:var(--cx);flex-direction:column;
+  justify-content:center;align-items:center;background:#0b1a39df;border:1px solid #ffdf765c;
+  border-radius:12px;padding:.3em .7em;color:var(--gold);font-weight:630}
+#curling #cTrial small{font-size:.78em;font-weight:480;color:white}
+#curling .cReview{display:flex;justify-content:center;gap:.75em;margin-top:.5em}
+#curling .cReview button{background:#0b1a39e8;border-radius:12px;font-weight:630;padding:0 .75em}
+#curling .cReview button:first-child{background:var(--gold);color:#102040;text-shadow:none}
 #curling[data-sweep] .cBrush button{border-bottom-width:3px;color:white}
 #curling header{display:flex;position:absolute;z-index:2;align-items:center;top:var(--ct);left:var(--cx);right:var(--cx)}
 #curling header button{font-size:24px;padding:0;font-weight:400}
@@ -545,10 +574,13 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     <button id="cSpin" aria-label="Подкрутка"></button><button class="cMain">Бросить</button>
   </div>
   <div class="cBrush" hidden><span>Камень пойдёт дальше и прямее</span><button aria-label="Тереть лёд"></button></div>
+  <div class="cReview" hidden><button aria-keyshortcuts="Enter">Засчитать</button><button aria-keyshortcuts="R">Перебросить</button></div>
 </footer>
-<aside><section><div class="cKicker"></div><h2></h2><p></p><button class="cMain"></button><button class="cAlt"><span></span><small></small></button></section></aside>`;
+<aside><section><div class="cKicker"></div><h2></h2><p></p><button class="cMain"></button><button class="cAlt"><span></span><small></small></button></section></aside>
+<button id="cTrial" aria-keyshortcuts="T" hidden>Проба${touch?'':' · T'}<small>1 за партию</small></button>`;
   const el=q=>root.querySelector(q);
-  const [pause,exit,left,right,spinButton,send,brush,start,alt]=root.querySelectorAll('button');
+  const [pause,exit,left,right,spinButton,send,brush,keep,redo,start,alt,trial]=root.querySelectorAll('button');
+  if(!touch){keep.textContent+=' · Enter';redo.textContent+=' · R'}
   const [yellow,blue]=root.querySelectorAll('header b');
   const controls=el('.cControls'),force=el('#cForce'),message=el('.cMessage'),tips=el('.cTips');
   const flatCanvas=el('canvas');
@@ -559,6 +591,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   const events=new AbortController();
   const on=(obj,name,fn)=>obj.addEventListener(name,fn,{capture:true,signal:events.signal});
   let board=sim.create(),aim=0,power=70,curl=0,path=[],target,marker;
+  let original=null,trialUsed=false;
   let mode,paused,side=1,last=0,age=0,time=0,raf,drag,sweep=0,impact;
   let w,h,scale,closed=false,audio,sweeping=false,brushKey=false,brushId=null,needsDraw=true;
   brush.textContent=touch?'Зажми, чтобы тереть лёд':'Удерживай пробел · Щётка';
@@ -633,13 +666,15 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     tone(won?523:392,won?784:330,.44,.05);
   }
   let renders=world?view3d():view2d();
-  function setMode(next){
+  function setMode(next,retainAim=false){
     const resume=mode==='pause';
     mode=root.dataset.phase=next;root.dataset.side=side?'pavel':'iskra';
     drag=brushId=null;brushKey=false;needsDraw=true;
     const overlay=['intro','pause','over'].includes(mode);
     el('aside').hidden=!overlay;el('footer').hidden=overlay;pause.hidden=overlay;
     controls.hidden=tips.hidden=mode!=='aim';
+    trial.hidden=mode!=='aim'||!!task||trialUsed;
+    el('.cReview').hidden=mode!=='review';
     brushIce();
     el('.cBrush').hidden=mode!=='throw'||!!side||!!board.at(-1)?.hit;
     root.toggleAttribute('data-task',!!task);
@@ -658,7 +693,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
         return metres<=2.022?Math.round(metres*100)+' см':'вне кругов';
       }
       el('p').textContent=over?('Жёлтый — '+nearest(0)+' · Синий — '+nearest(1)):
-        intro?'У каждого по три камня. Твои — жёлтые. Подведи камень ближе к центру кругов или выбей синий. Павел начинает.':
+        intro?'Павел начинает. У каждого по три камня. Подведи жёлтый к центру кругов или выбей синий. «Проба» позволяет один раз перебросить камень.':
         'Очки дают камни в кругах, которые ближе к центру, чем лучший камень соперника. Стрелка показывает, куда пойдёт задетый камень. Щётка продлевает скольжение.';
       start.textContent=intro?'Играть':over?'Реванш':'Продолжить';
       alt.hidden=!intro&&!task;
@@ -680,7 +715,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       if(mode==='aim'){
         tips.textContent=touch?'Веди по льду для прицела и силы':
           '← →  Прицел    ·    ↑ ↓  Сила    ·    Q E  Подкрутка    ·    Пробел  Бросок';
-        if(resume)adjust(aim,power,curl,true);else adjust(0,70,0,true);
+        if(resume||retainAim)adjust(aim,power,curl,true);else adjust(0,70,0,true);
       }
       root.focus({preventScroll:true});
     }
@@ -713,17 +748,32 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     const plan=side?sim.plan(board):{aim,power,curl};
     sim.launch(board,side,plan.aim,plan.power,plan.curl);
     sweep=age=0;setMode('throw');
-    message.textContent=side?'Бросает Павел':'Бросает Искра';
+    message.textContent=side?'Бросает Павел':original?'Пробный бросок':'Бросает Искра';
   }
   function play(){
     if(mode==='pause'){toggle();return}
     if(mode!=='intro'&&mode!=='over')return;
     if(task){beginTask();return}
+    trialUsed=false;
     unlock();board=sim.create();impact=null;score();launch(1);
   }
   function shoot(){
     if(mode!=='aim')return;
     unlock();launch(0);
+  }
+  function tryShot(){
+    if(mode!=='aim'||task||trialUsed)return;
+    trialUsed=true;
+    // Play the real shot on copies. Hits can move or remove any stone.
+    original=board;board=board.map(s=>({...s}));
+    shoot();
+  }
+  function decide(accept){
+    if(mode!=='review')return;
+    if(!accept)board=original;
+    original=null;age=0;impact=null;
+    if(!accept){sweep=0;setMode('aim',true);return}
+    score();setMode('view');message.textContent='Бросок засчитан';
   }
   function step(dt){
     if(mode==='pause')return;
@@ -734,6 +784,12 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       if(sweeping&&Math.floor(time*6)!==Math.floor((time-dt)*6))tone(460,166,.14,.017,'triangle');
       sweep=max(sweep,ease((5.85-board.at(-1).z)/10.5));
       if(!moving){
+        if(original){
+          const r=sim.result(board);
+          age=0;setMode('review');
+          message.textContent='Проба · Искра '+(r.side===0?r.points:0)+' : '+(r.side===1?r.points:0)+' Павел';
+          return;
+        }
         const r=score();
         age=0;setMode('view');
         if(task){finishTask();return}
@@ -775,7 +831,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     // A resize clears the drawing buffer even during a still result frame.
     if(needsDraw||!reduced||mode!=='view'){renders.draw(dt);needsDraw=false}
     raf=null;
-    if(mode!=='pause'&&(!reduced||mode==='throw'||mode==='view'))requestDraw();
+    if(mode!=='pause'&&mode!=='review'&&(!reduced||mode==='throw'||mode==='view'))requestDraw();
     else last=0;
   }
   function close(){
@@ -785,7 +841,17 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
     audio?.close().catch(()=>{});
     root.close();root.remove();leave?.(!!world&&canvas===flatCanvas);
   }
-  pause.onclick=toggle;exit.onclick=close;start.onclick=play;send.onclick=shoot;
+  pause.onclick=toggle;exit.onclick=close;start.onclick=play;
+  keep.onclick=()=>decide(true);redo.onclick=()=>decide(false);
+  for(const [button,action] of [[send,shoot],[trial,tryShot]]){
+    button.onclick=action;
+    // Chromium can suppress the first click after a fast swipe. Touch
+    // captures the initial target, so check the release is still inside.
+    // Both actions leave aim immediately, making a trailing click inert.
+    on(button,'pointerup',e=>{
+      if(e.pointerType==='touch'&&e.isPrimary&&button.contains(document.elementFromPoint(e.clientX,e.clientY)))action();
+    });
+  }
   alt.onclick=()=>{
     if(!task){unlock();beginTask();return}
     task=outcome=null;board=sim.create();side=1;age=sweep=0;impact=null;score();setMode('intro');
@@ -806,6 +872,10 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       return;
     }
     if(e.target===force&&k.startsWith('Arrow'))return;
+    if(mode==='review'&&(k==='Enter'||k==='KeyR')){
+      e.preventDefault();if(!e.repeat)decide(k==='Enter');return;
+    }
+    if(mode==='aim'&&k==='KeyT'){e.preventDefault();if(!e.repeat)tryShot();return}
     if(k==='Space'&&mode==='throw'){
       e.preventDefault();
       if(!e.repeat){brushKey=true;brushIce()}
@@ -844,11 +914,16 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
   on(root,'pointerdown',e=>{
     if(e.target!==canvas||mode!=='aim'||drag||e.button!==0)return;
     canvas.setPointerCapture(e.pointerId);
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,aim,power};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dp:0};
   });
   on(root,'pointermove',e=>{
-    if(drag?.id===e.pointerId)adjust(drag.aim+(e.clientX-drag.x)*5/min(w,720),
-        drag.power+(drag.y-e.clientY)*100/max(300,h*.75),curl);
+    if(drag?.id!==e.pointerId)return;
+    // Keep sub-step motion, discard overshoot at either limit. Start each
+    // delta from the current controls in case a key moved them mid-drag.
+    const x=clamp(aim+drag.dx+(e.clientX-drag.x)*5/min(w,720),-2.5,2.5);
+    const p=clamp(power+drag.dp+(drag.y-e.clientY)*100/max(300,h*.75),0,100);
+    adjust(x,p,curl);
+    drag.dx=x-aim;drag.dp=p-power;drag.x=e.clientX;drag.y=e.clientY;
   });
   for(const event of ['pointerup','pointercancel','lostpointercapture']){
     on(root,event,e=>{if(e.pointerId===drag?.id)drag=null});
@@ -1017,12 +1092,12 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       camera.rotation.set(-tilt,0,0,'YXZ');
       const margin=portrait?min(.12,58/h)*(1-travel):0;
       if(offset||margin)camera.setViewOffset(w,h,portrait?0:-w*.19*offset,portrait?h*(offset?.108:margin):0,w,h);
-      if(task&&(waiting||phase==='view'||over)){
+      if(phase==='review'||task&&(waiting||phase==='view'||over)){
         // Frame both the button and the guards above the controls.
         camera.position.set(base.x,8,base.z-1.95);
         camera.rotation.set(-1.31,0,0,'YXZ');
         camera.fov=max(49,2*Math.atan(.36*h/w)*180/PI);
-        const lift=waiting?min(.115,45/h):portrait&&over?.15:0;
+        const lift=waiting||phase==='review'?min(.115,45/h):portrait&&over?.15:0;
         camera.setViewOffset(w,h,portrait?0:-w*.19*offset,h*lift,w,h);
       }
       camera.updateProjectionMatrix();camera.updateMatrixWorld();
@@ -1042,7 +1117,7 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
       });
       mark.visible=dots.visible=waiting;
       direction.visible=waiting&&!!target.obstacle;
-      const r=phase==='view'||over||waiting?sim.result(board):null;
+      const r=phase==='view'||phase==='review'||over||waiting?sim.result(board):null;
       best.visible=!!r?.closest;
       if(best.visible){
         best.position.set(r.closest.x,y+.021,r.closest.z);
@@ -1099,8 +1174,8 @@ window.iskraCurling={open({world,close:leave,sound,skin=0}){
         ctx.moveTo(x+r,y);ctx.arc(x,y,r,0,2*PI);
       }
       ctx.fill();
-      const top=min(58,.125*h),bottom=waiting?(w<=675&&(h>500||w<500)?(h<=500?116:154):h<=500?78:110):68;
-      const close=task&&(waiting||phase==='view'||phase==='over');
+      const top=min(58,.125*h),bottom=waiting?(w<=675&&(h>500||w<500)?(h<=500?116:154):h<=500?78:110):phase==='review'?94:68;
+      const close=phase==='review'||task&&(waiting||phase==='view'||phase==='over');
       const unit=max(8,min((h-top-bottom)/(close?6.55:15.7),w/6));
       ctx.translate(offset?w*.68:w/2,close?top+(h-top-bottom)/2+4.08*unit:top+7.82*unit);
       ctx.scale(unit,unit);

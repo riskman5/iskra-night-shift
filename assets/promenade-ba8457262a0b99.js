@@ -892,12 +892,21 @@ window.iskraPromenade=async function(opts){
     drag=null;
     if(!click)return;
     const x=e.clientX,y=e.clientY;
+    const w=panel.clientWidth,h=panel.clientHeight;
+    // Nearby targets overlap on screen. Aim at Nikita's torso, not the
+    // empty spot where the player stops to talk to him.
+    let hit=null,best=54*54;
     for(const s of layout.spots){
       const point=s.id==='tea'||s.id==='sun'?s.anchor:s;
-      mark.set(point.x,point===s?s.y*.63:s.y,point.z).project(camera);
-      if(mark.z<1&&hypot((mark.x+1)*panel.clientWidth/2-x,(1-mark.y)*panel.clientHeight/2-y)<54){use(s);return}
+      if(s.id==='coach')mark.set(s.eye[0],s.y*.63,s.eye[2]);
+      else mark.set(point.x,point===s?s.y*.63:s.y,point.z);
+      mark.project(camera);
+      if(mark.z>=1)continue;
+      const dx=(mark.x+1)*w/2-x,dy=(1-mark.y)*h/2-y,d=dx*dx+dy*dy;
+      if(d<best){hit=s;best=d}
     }
-    mark.set(x/panel.clientWidth*2-1,1-y/panel.clientHeight*2,.5).unproject(camera).sub(camera.position);
+    if(hit){use(hit);return}
+    mark.set(x/w*2-1,1-y/h*2,.5).unproject(camera).sub(camera.position);
     if(mark.y>=0)return;
     mark.multiplyScalar(-camera.position.y/mark.y).add(camera.position);
     if(inside(mark.x,mark.z)){
@@ -1001,8 +1010,12 @@ window.iskraPromenade=async function(opts){
       rayWalls.push(w);
     }
     let limit=radius;
-    for(let d=.1;d<=end;d+=.1)if(!inside(x+dx*d,z+dz*d,pad,rayWalls)){
-      limit=max(.06,d-.14);break;
+    // A clear segment with both ends inside the rectangular bounds
+    // cannot cross an edge. Only sample near walls or the map boundary.
+    if(rayWalls.length||!inside(x,z,pad,rayWalls)||!inside(ex,ez,pad,rayWalls)){
+      for(let d=.1;d<=end;d+=.1)if(!inside(x+dx*d,z+dz*d,pad,rayWalls)){
+        limit=max(.06,d-.14);break;
+      }
     }
     ray.walls=layout.walls;ray.x=x;ray.z=z;ray.dx=dx;ray.dz=dz;ray.radius=radius;ray.limit=limit;
     return limit;

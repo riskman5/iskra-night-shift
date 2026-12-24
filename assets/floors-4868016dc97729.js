@@ -1382,7 +1382,10 @@ function open(opts={}){
     const angle=Math.atan2(Math.sin(target-p.yaw),Math.cos(target-p.yaw));
     p.yaw+=angle*(1-Math.exp(-11*dt));
   }
-  function move(dt){
+  function move(dt,landed){
+    // The stations and colleague stand still. Once the stride settles,
+    // only landing can change the available actions without movement.
+    if(!route&&!axisX&&!axisY&&!keys.size&&!p.stride&&!landed)return;
     const prevX=p.x,prevZ=p.z;
     if(route){
       const next=route[0],distance=dist(p,next),delta=Math.min(1,dt*5.9/Math.max(.0001,distance));
@@ -1468,9 +1471,10 @@ function open(opts={}){
     if(p.cup!=null&&p.cup<1){
       p.cup=Math.min(1,p.cup+dt/.84);refresh();
     }
+    let landed=false;
     if(p.tumble){
       p.tumble.age+=dt;
-      if(p.tumble.age>=1.2)p.tumble=null;
+      if(p.tumble.age>=1.2){p.tumble=null;landed=true}
       refresh();
     }
     if(view.booth?.playing){
@@ -1482,7 +1486,7 @@ function open(opts={}){
       const axis=axisX+Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
       if(h.tick(p,dt,axis))refresh();
       if(dlg.dataset.horns!==h.phase||dlg.dataset.strike!==String(h.win))update(true);
-    }else if(!choices.length&&!liftPhase)move(dt);
+    }else if(!choices.length&&!liftPhase)move(dt,landed);
     if(dirty||(!reduced&&now-painted>85)){
       dirty=false;painted=now;view.render(p,reduced?0:now/1000);
     }
