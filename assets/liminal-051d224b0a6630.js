@@ -30,6 +30,13 @@ window.iskraLiminal=(()=>{
     return '';
   }
   const wing=20,period=4;
+  const runway=3*size,flightKey='iskra.liminal.glider.1';
+  function flightRecord(){
+    try{
+      const saved=localStorage.getItem(flightKey);
+      return /^[1-8]$/.test(saved)?Number(saved):0;
+    }catch{return null}
+  }
   // A pair of real booths on the central aisle, one on each dry bank.
   const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2,garden=hall-2;
   const gardenKey='iskra.liminal.sakura.1';
@@ -264,39 +271,60 @@ window.iskraLiminal=(()=>{
       }
       grain(g,w,h,12);
     });
-    // V-grooved oak. The wax catches a broken reflection under each
-    // ceiling strip, strongest on the raised fibres of the grain.
-    const boards=art(T,416,400,(g,w,h)=>{
-      const sheet=g.createImageData(w,h),pixels=sheet.data,rings=new Float32Array(256);
+    // Oak in the aisles, acoustic carpet under the desk banks. Each bay
+    // is 5.4 m square. Quarter-turn the pile on alternate 48 × 45 cm tiles.
+    const boards=art(T,360,336,(g,w,h)=>{
+      const sheet=g.createImageData(w,h),pixels=sheet.data,rings=new Float32Array(224);
       const light=new Float32Array(h);
       for(let y=0;y<h;y++){
-        const t=y%200-100;
-        light[y]=.078*(1+cos(PI*t/100))+.215/(1+t*t*.009);
+        const t=y%168-83.5;
+        light[y]=.1*(1+cos(PI*t/84))+.365/(1+t*t*.028);
       }
-      for(let row=0;row<h;row+=20){
+      let seed=17;
+      for(let row=0;row<h;row+=14){
+        const side=row%168>=28&&row%168<140;
         let left=floor(random()*w);
         for(let j=0,remaining=w;j<3;j++){
-          const length=j===2?remaining:116+floor(random()*42);
-          const tone=82+random()*30,warm=random()*7,phase=random()*6;
-          const knot=random()<.4,kx=22+random()*(length-44),ky=4+random()*12;
-          const slope=(random()-.5)*.034;
+          const length=j===2?remaining:99+floor(random()*40);
+          const tone=86+random()*32,warm=random()*9,phase=random()*6;
+          const knot=random()<.44,kx=20+random()*(length-40),ky=3+random()*8;
+          const slope=(random()-.5)*.028;
           for(let k=0;k<rings.length;k++){
             const t=k/8-6;
-            rings[k]=9*sin(1.72*t+phase+1.32*sin(.59*t))+.61*warm*sin(3.71*t+phase)+5*sin(.48*t+phase);
+            rings[k]=10*sin(1.72*t+phase+1.32*sin(.59*t))+.61*warm*sin(3.71*t+phase)+5*sin(.48*t+phase);
           }
           for(let x=0;x<length;x++){
+            const col=(left+x)%w,edge=min(col,w-1-col);
+            let i=4*(row*w+col);
+            if(side&&edge<128){
+              const a=col<128?col:col-w,turn=(floor(a/32)+floor(row/28))&1;
+              for(let y=row;y<row+14;y++,i+=4*w){
+                seed=Math.imul(seed,1664525)+1013904223|0;
+                const seam=min(127-edge,y%168-28,139-y%168);
+                // Flush brass trim and a narrow rubber channel at the join.
+                if(seam<2){
+                  pixels[i]=seam?196:39;pixels[i+1]=seam?163:32;pixels[i+2]=seam?105:34;
+                }else{
+                  const pile=((turn?a:y)&3)===0?9:0;
+                  const c=39+(seed>>>27)+pile+turn*10+light[y]*35;
+                  pixels[i]=c;pixels[i+1]=c+14;pixels[i+2]=c+29;
+                }
+                pixels[i+3]=255;
+              }
+              continue;
+            }
             const dx=(x-kx)*(.29+.04*warm),bow=x*slope+1.16*sin(x*.043+phase)+.26*sin(x*.144);
-            let i=4*(row*w+(left+x)%w);
-            for(let y=0;y<20;y++,i+=4*w){
+            for(let y=0;y<14;y++,i+=4*w){
               const dy=y-ky,r=dx*dx+dy*dy,flow=knot?1/(1+r*.072):0;
-              const v=y+bow*(1-flow)-dy*flow,noise=(random()-.5)*15;
-              const grain=rings[round((v+6)*8)]-39*flow*flow;
+              const v=y+bow*(1-flow)-dy*flow,grain=rings[round((v+6)*8)]-39*flow*flow;
+              seed=Math.imul(seed,1664525)+1013904223|0;
+              const noise=(seed>>>28)-7;
               let c=tone+noise+grain;
-              if(!y||!x)c-=34;
-              else if(y===1||x===1)c+=16;
-              else if(y===19||x===length-1)c-=9;
-              const sheen=light[row+y]*(1+.012*grain+.014*noise);
-              pixels[i]=c+warm+sheen*92;pixels[i+1]=c-15+sheen*125;pixels[i+2]=c-24-warm+sheen*163;pixels[i+3]=255;
+              if(!y||!x)c-=36;
+              else if(y===1||x===1)c+=19;
+              else if(y===13||x===length-1)c-=9;
+              const sheen=light[row+y]*(1+.014*grain+.016*noise);
+              pixels[i]=c+warm+sheen*113;pixels[i+1]=c-17+sheen*138;pixels[i+2]=c-31-warm+sheen*178;pixels[i+3]=255;
             }
           }
           left+=length;remaining-=length;
@@ -713,6 +741,13 @@ window.iskraLiminal=(()=>{
       g.beginPath();g.ellipse(29,24,21,5,-.48,0,2*PI);g.stroke();
       g.font='bold 32px Arial';g.fillText('Орбита',59,35);
     },3);
+    const flightPlate=print('flightSign',240,64,(g,w,h)=>{
+      g.fillStyle='#102238';g.fillRect(0,0,w,h);
+      g.fillStyle='#ffdd34';
+      g.beginPath();g.moveTo(9,27);g.lineTo(62,10);g.lineTo(49,54);g.lineTo(32,38);g.lineTo(54,17);
+      g.lineTo(26,34);g.fill();
+      g.fillStyle='white';g.font='bold 29px Arial';g.fillText('Слалом 17',74,42);
+    },1);
     const gardenPlate=print('gardenSign',192,48,(g,w,h)=>{
       g.fillStyle='#193e3c';g.fillRect(0,0,w,h);
       g.fillStyle='#ffafbf';
@@ -1598,8 +1633,10 @@ window.iskraLiminal=(()=>{
     }
     let previous=-1,lights=0,staged=null,hasCup=bestScore()===3;
     let gifts=savedGifts()||0,previewCounts;
-    function build(i,state,objects=null){
-      if(previous===i&&lights===state&&staged===objects)return;
+    let flying=false,flightBest=flightRecord()||0;
+    function build(i,state,objects=null,flight=false){
+      if(previous===i&&lights===state&&staged===objects&&flying===flight)return;
+      flying=flight;
       previous=i;lights=state;staged=objects;
       if(cherry)cherry.visible=false;
       lastView.identity();
@@ -1608,7 +1645,8 @@ window.iskraLiminal=(()=>{
       const layer=lobby(i)&&cz(i)===0?1:0;
       batches.forEach((o,j)=>{o.count=reserved[j];o.layers.set(layer)});
       for(const group of furniture){group.count=0;group.indices.fill(-1)}
-      for(let v=-5;v<=5;v++)for(let u=-5;u<=5;u++){
+      // In flight the camera always looks along +X, one bay behind the nose.
+      for(let v=-5;v<=5;v++)for(let u=flight?-1:-5;u<=5;u++){
         if(i%N+u<0||i%N+u>=N||floor(i/N)+v<0||floor(i/N)+v>=N)continue;
         const id=i+u+N*v,x=cx(id),z=cz(id),random=randomFrom(seed+Math.imul(pattern(id),163819));
         if(abs(x)<gallery.span&&z<gallery.near&&z>gallery.far)continue;
@@ -1645,6 +1683,11 @@ window.iskraLiminal=(()=>{
           for(const s of [-1,1])box(x+s*.54,2.99,-2.82,.03,.18,.03,coal);
           if(id===start-1)signScreen(x,2.47,-2.775,1.55,.87,1,0xffffff);
           else santaPlate(x,2.47,-2.775,1.55,.87,1,gifts===7?0x70ffce:0xffdb52);
+        }
+        if(id===start+3){
+          box(x,2.33,-2.46,2.44,.69,.075,coal);
+          for(const s of [-1,1])box(x+s*.91,2.87,-2.46,.022,.41,.022,coal);
+          flightPlate(x,2.33,-2.42,2.36,.63,1,flightBest>=6?0x85ffda:0xffffff);
         }
         if(id===start+2-N||id===start-2-N){
           // The sign faces the lift aisle, clear of the camera in the room.
@@ -1959,6 +2002,13 @@ window.iskraLiminal=(()=>{
       camera.fov=2*atan2(max(.74,.665/camera.aspect),1)*180/PI;
       camera.updateProjectionMatrix();cullFurniture();
     }
+    function fly(x,z){
+      build(cell(x-1,0),lights,null,true);
+      if(planets)planets.visible=false;
+      hero.visible=false;foot.visible=true;
+      foot.position.set(x,.008,z);foot.rotation.z=PI/2;
+      cullFurniture();
+    }
     function photograph(p,yaw,tilt,portrait){
       const s=sin(yaw),c=cos(yaw),base=hero.position.y;
       rearView(false);
@@ -2031,6 +2081,7 @@ window.iskraLiminal=(()=>{
     }
     return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,planetarium,showSign,
       get design(){return design},showGift,get gifts(){return gifts},gardenView,get gardenBest(){return best},
+      fly,get flightBest(){return flightBest},recordFlight(n){flightBest=n},
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -2189,8 +2240,8 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 #liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
-#liminal:is([data-garden],[data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
-#liminal:is([data-garden],[data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
+#liminal:is([data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
+#liminal:is([data-runway],[data-garden],[data-orbit],[data-sign],[data-present]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
 #liminal .lLine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
   padding:var(--top) var(--edge) var(--foot);text-align:center;
   background:linear-gradient(#091520cb,transparent 22%,transparent 54%,#071626dd 81%,#061120)}
@@ -2670,6 +2721,47 @@ window.iskraLiminal=(()=>{
       if(lost||p.x<size-.88||p.x>size+1)return;
       return desks.find(d=>abs(p.z-d.z-1.57)<=size/4);
     }
+    const atRunway=()=>!lost&&where===start+3&&abs(p.x-runway)<1.96;
+    let loadingGlider=false,flightHint=false;
+    async function launchGlider(){
+      if(loadingGlider)return;
+      if(!window.iskraGlider){
+        loadingGlider=true;
+        try{await window.iskraFloors.load(window.iskraFloorFiles.glider)}
+        catch{
+          if(!closed&&!chapter&&atRunway()){
+            tip.textContent='Не удалось запустить слалом. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+4;
+          }
+          return;
+        }finally{loadingGlider=false}
+      }
+      if(closed||chapter||escaped||!atRunway())return;
+      chapter=true;reset();cancelAnimationFrame(frame);view.thread(where,false,p);
+      studio=window.iskraGlider({root,T,scene,camera,touch,reduce,best:view.flightBest,
+        // Wrap the plane and all gates together. Keep the walker's coordinates
+        // and the lift route intact, even beyond the repeating section.
+        position(m){
+          const pos={x:runway+m,z:0};
+          repeatWing(pos);return pos.x;
+        },
+        draw(x,z){view.fly(x,z);renderer.render(scene,camera)},
+        finish(score){
+          const prior=flightRecord(),best=max(prior||0,view.flightBest,score);
+          view.recordFlight(best);
+          let saved=false;
+          if(prior!==null)try{
+            if(prior!==best)localStorage.setItem(flightKey,String(best));
+            saved=true;
+          }catch{}
+          return {best,saved};
+        },
+        done(){
+          studio.dispose();studio=null;chapter=false;reset();fit();
+          view.build(where,litMask());update();
+          root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+        }
+      });
+    }
     const inGarden=()=>!lost&&where===garden&&p.z<cz(garden)+1.96;
     let loadingGarden=false,gardenHint=false;
     async function water(){
@@ -2749,6 +2841,7 @@ window.iskraLiminal=(()=>{
         if(inReach())findPass();
         return;
       }
+      if(atRunway())return launchGlider();
       if(inGarden())return water();
       if(inOrbit())return project();
       if(atWatch())return inspect();
@@ -2830,7 +2923,12 @@ window.iskraLiminal=(()=>{
       const found=inReach(),watch=!lost&&atWatch(),monitor=!lost&&!watch&&atClock(),city=!lost&&!monitor&&atScreen();
       const star=!lost&&!monitor&&!city&&station();
       const pink=atPink(),booth=pink?pinkBooth:boothAt();
-      const orbit=inOrbit(),inside=inGarden();
+      const orbit=inOrbit(),inside=inGarden(),runwayHere=atRunway();
+      if(runwayHere!==root.hasAttribute('data-runway'))root.toggleAttribute('data-runway',runwayHere);
+      if(!flightHint&&!lost&&!show&&p.x>11.8&&p.x<18&&abs(p.z)<2){
+        flightHint=true;tip.hidden=false;hintUntil=age+6;
+        tip.textContent='Слалом 17 · Запусти бумажный самолётик у третьего прохода справа от лифта.';
+      }
       const sign=atSign();
       const desk=giftDesk();
       if(!!desk!==root.hasAttribute('data-present')){
@@ -2863,13 +2961,13 @@ window.iskraLiminal=(()=>{
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
         tip.hidden=false;hintUntil=age+6;
       }
-      const hideAction=!desk&&!sign&&!orbit&&!inside&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
+      const hideAction=!runwayHere&&!desk&&!sign&&!orbit&&!inside&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
         const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
-        const action=inside?(view.gardenBest?'Сакура · Ещё раз':'Полить сакуру'):
+        const action=runwayHere?'Слалом 17':inside?(view.gardenBest?'Сакура · Ещё раз':'Полить сакуру'):
           orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
           city?'Окно в Москву':sign?'Заставка':desk?'Санта · '+['Маша','Никита','Павел'][desk.santa]:pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
@@ -2936,11 +3034,11 @@ window.iskraLiminal=(()=>{
       else held.add(e.code);
     });
     on(window,'keyup',e=>{if(chapter)return;e.stopImmediatePropagation();held.delete(e.code)});
-    on(window,'blur',e=>{if(e.target===window)reset()});
+    on(window,'blur',e=>{if(e.target===window){reset();studio?.pause?.()}});
     on(document,'visibilitychange',()=>{
       if(chapter&&!studio)return;
       reset();
-      if(document.hidden)audio.hide();
+      if(document.hidden){audio.hide();studio?.pause?.()}
       else{audio.show();studio?.resize()}
     });
     on(window,'resize',()=>{

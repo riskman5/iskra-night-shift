@@ -618,10 +618,10 @@ window.iskraPromenade=async function(opts){
     game.open({sound:opts.sound,skin:opts.skin,floor,direct,world,close:done});
   }
   const clearance=.3;
-  function inside(x,z,pad=clearance){
+  function inside(x,z,pad=clearance,walls=layout.walls){
     const [l,r,n,s]=layout.bounds;
     return x>l+pad&&x<r-pad&&z>n+pad&&z<s-pad&&
-      !layout.walls.some(([a,b,c,d])=>x>a-pad&&x<b+pad&&z>c-pad&&z<d+pad);
+      !walls.some(([a,b,c,d])=>x>a-pad&&x<b+pad&&z>c-pad&&z<d+pad);
   }
   // Endpoints are inside the rectangular map. Intersect the whole segment
   // with each padded wall instead of sampling every few centimetres.
@@ -639,6 +639,9 @@ window.iskraPromenade=async function(opts){
   let approach;
   function go(spot){
     setMode('walk');target=spot;
+    // E can arrive before the next frame updates the proximity prompt.
+    // Don't reopen Nikita's dialogue after choosing to walk to the car.
+    if(near&&spot.id&&near!==spot){near=null;panel.dataset.near=''}
     approach=spot.id==='tea'||spot.id==='sun'?spot.anchor:null;
     if(!inside(spot.x,spot.z))return;
     if(clearPath(player,spot)){walking=[spot];return}
@@ -969,13 +972,22 @@ window.iskraPromenade=async function(opts){
   }
   // Walls are fixed for a whole visit to a deck. Only cache the obstacle
   // distance, never the camera motion or the interpolated boom length.
-  const ray={};
+  const ray={},rayWalls=[];
   function boomLimit(dx,dz,radius){
     const {x,z}=player;
     if(ray.walls===layout.walls&&ray.x===x&&ray.z===z&&ray.dx===dx&&ray.dz===dz&&ray.radius===radius)
       return ray.limit;
+    // Cull distant walls once per camera ray, keeping the same 10 cm
+    // sampling and clearance even for glancing angles at a corner.
+    const end=radius+.12,ex=x+dx*end,ez=z+dz*end,pad=.09;
+    const left=min(x,ex),right=max(x,ex),front=min(z,ez),back=max(z,ez);
+    rayWalls.length=0;
+    for(const w of layout.walls){
+      if(left>=w[1]+pad||right<=w[0]-pad||front>=w[3]+pad||back<=w[2]-pad)continue;
+      rayWalls.push(w);
+    }
     let limit=radius;
-    for(let d=.1;d<=radius+.12;d+=.1)if(!inside(x+dx*d,z+dz*d,.09)){
+    for(let d=.1;d<=end;d+=.1)if(!inside(x+dx*d,z+dz*d,pad,rayWalls)){
       limit=max(.06,d-.14);break;
     }
     ray.walls=layout.walls;ray.x=x;ray.z=z;ray.dx=dx;ray.dz=dz;ray.radius=radius;ray.limit=limit;

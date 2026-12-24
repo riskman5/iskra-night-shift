@@ -5,6 +5,19 @@
 const key='iskra.drinkit.cups.1';
 // Keep a failed write across visits to the counter, until the tab reloads.
 let pending=null;
+function flush(raw){
+  if(!pending||raw===undefined||raw!==(pending.source??null))return raw;
+  const next=JSON.stringify({answers:pending.answers,best:pending.best});
+  try{
+    if(next!==raw)localStorage.setItem(key,next);
+    pending=null;
+    return next;
+  }catch{return raw}
+}
+function retry(){
+  if(pending)try{flush(localStorage.getItem(key))}catch{}
+}
+window.addEventListener('pagehide',retry);
 window.iskraCups=function(root,tone){
   const events=new AbortController();
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -14,33 +27,32 @@ window.iskraCups=function(root,tone){
   const pick=n=>Math.floor(Math.random()*n);
   const points=s=>s.split('1').length-1;
   let saved=pending?.answers||'',best=pending?.best||0,source=pending?.source;
-  function sync(){
+  function sync(answerCard){
     let raw;
-    try{raw=localStorage.getItem(key)}catch{return false}
+    try{raw=localStorage.getItem(key)}catch{}
     const before=saved;
     // A quota failure leaves our *own* previous score on disk. Only an
     // actual change there can supersede the answers held in this tab.
-    if(raw!==source){
+    if(raw!==undefined&&raw!==source){
       source=raw;
       let card;
       try{card=JSON.parse(raw)}catch{}
       if(card&&typeof card.answers==='string'&&/^[01]{0,3}$/.test(card.answers)&&
         Number.isInteger(card.best)&&card.best>=0&&card.best<=3){
         saved=card.answers;best=Math.max(best,card.best);
-        if(best===card.best)pending=null;
+        pending=best===card.best?null:{answers:saved,best,source};
       }
     }
-    if(pending)save(saved);
-    return saved!==before;
-  }
-  function save(answers){
-    saved=answers;
-    if(saved.length===3)best=Math.max(best,points(saved));
-    const raw=JSON.stringify({answers,best});
-    try{
-      localStorage.setItem(key,raw);
-      source=raw;pending=null;
-    }catch{pending={answers,best,source}}
+    const changed=saved!==before;
+    // A failed read may hide a newer score. Keep playing in memory,
+    // and retry only the latest answer when the card can be compared.
+    if(answerCard!==undefined&&!changed){
+      saved=answerCard;
+      if(saved.length===3)best=Math.max(best,points(saved));
+      pending={answers:saved,best,source};
+    }
+    if(pending&&raw!==undefined)source=flush(raw);
+    return changed;
   }
 
   const game=document.createElement('section');
@@ -282,9 +294,8 @@ window.iskraCups=function(root,tone){
   }
   function guess(i){
     if(phase!=='guess'||!slots[i])return;
-    if(sync()){prepare('В другой вкладке уже сыграли. Обновили счёт.');return}
     const actual=cups.indexOf(requested),hit=actual===i;
-    save(saved+(hit?'1':'0'));
+    if(sync(saved+(hit?'1':'0'))){prepare('В другой вкладке уже сыграли. Обновили счёт.');return}
     for(const b of slots)b.disabled=true;
     slots[actual].classList.add('cgRight');
     if(!hit)slots[i].classList.add('cgWrong');
@@ -300,12 +311,9 @@ window.iskraCups=function(root,tone){
     previousClick=event.timeStamp;
     if(phase==='shuffle'){if(calm)exchange();else pause();return}
     if(phase==='paused'){resume();return}
-    if(sync()){prepare('В другой вкладке уже сыграли. Обновили счёт.');return}
+    if(sync(phase==='complete'?'':undefined)){prepare('В другой вкладке уже сыграли. Обновили счёт.');return}
     if(phase==='ready')shuffle();
-    else{
-      if(phase==='complete')save('');
-      prepare();
-    }
+    else prepare();
   };
   const on=(node,name,fn)=>node.addEventListener(name,fn,{capture:true,signal:events.signal});
   on(window,'keydown',e=>{
@@ -332,6 +340,6 @@ window.iskraCups=function(root,tone){
   root.append(game);
   root.querySelector('.sceneCaption').remove();root.querySelector('.n25Place').remove();
   prepare();
-  return ()=>{cancelAnimationFrame(raf);events.abort();game.remove()};
+  return ()=>{cancelAnimationFrame(raf);events.abort();retry();game.remove()};
 };
 })();
