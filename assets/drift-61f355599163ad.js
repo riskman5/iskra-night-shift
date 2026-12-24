@@ -2148,7 +2148,8 @@
       if(!previous||shared.parentElement===previous)return;
       shared.classList.remove('dWorld');previous.prepend(shared);
     }
-    let status='garage',countdown=0,records={},pending=0;
+    let status='garage',countdown=0,records={},pending=0,brakeLights=false;
+    const gripMs=200;
     let greenAt=0,greenShown=0,heldSince=null,signalLeft=0;
     const saveKey='iskra.drift.v1';
     // Keep unsaved records across garage visits, like personal best laps.
@@ -2250,7 +2251,7 @@
         car.best=readLap(car.track).path;
       }
       record=raceFilm();record.take(car);take=null;
-      mode('race');countdown=calm?0:1.4;pending=0;
+      mode('race');countdown=calm?0:1.4;pending=0;brakeLights=false;
       el('.dScore span').textContent=trial?'На время':school?'За занос':'Цель '+car.track.goal;
       view.draw(car,false);audio?.update(sound()?car:null);
       // Start the lights after preparing the grid, even on a cold GPU.
@@ -2263,7 +2264,9 @@
       if(status!=='race')return;
       // The lights also run without a countdown in reduced motion. Freeze
       // the time left at the last frame, but require a fresh handbrake press.
-      signalLeft=max(0,greenAt-last);
+      // A late grip can keep red visible past the countdown. Pausing clears
+      // the grip, so leave a fresh hold window if it was still arming.
+      signalLeft=max(heldSince!==null&&!greenShown?gripMs:0,greenAt-last);
       mode('paused');
       el('.dModal .dEyebrow').textContent='Этаж −'+(level+2)+' · '+car.track.name;
       el('.dModal h2').textContent='Пауза';
@@ -2332,7 +2335,7 @@
       const now=startTime(e);
       if(greenShown&&now>=greenShown&&now<=greenShown+600&&!pressed('slow')){
         car.launchUntil=car.time+1.15;
-      }else car.missed=now<greenAt?'Рано':now-heldSince<200?'Держи дольше':
+      }else car.missed=now<greenAt?'Рано':now-heldSince<gripMs?'Держи дольше':
         !greenShown||now<greenShown?'Рано':now>greenShown+600?'Поздно':'Отпусти тормоз';
       heldSince=null;greenAt=greenShown=0;
     }
@@ -2340,7 +2343,7 @@
       // A slow frame can span the entire signal. Give the player 600 ms
       // from the first green frame without delaying either car.
       const armed=heldSince!==null;
-      if(greenAt&&armed&&!greenShown&&now>=greenAt&&now-heldSince>=200)greenShown=now;
+      if(greenAt&&armed&&!greenShown&&now>=greenAt&&now-heldSince>=gripMs)greenShown=now;
       if(greenAt&&(greenShown&&now>greenShown+600||now>=greenAt&&!armed)){
         if(heldSince!==null)car.missed='Поздно';
         heldSince=null;greenAt=greenShown=0;
@@ -2356,7 +2359,7 @@
         if(!car.school&&!car.trial)text(sub,car.launchUntil?'Быстрый старт!':car.missed||'Обгони Никиту и набери '+car.track.goal+' очков');
       }
     }
-    function show(){
+    function show(drawMap=true){
       const {s,speed,track,school,impact,drifting,chain,rival,score}=car;
       const curve=track.curve(s+speed*.28),side=curve>0?'→':'←';
       const bend=abs(curve)>.0165;
@@ -2400,6 +2403,7 @@
       else text(gain,impact>0?'Борт!':car.trial?(feedback&&car.streak?'Арка в заносе':drifting?'Занос':''):feedback?(car.streak?'Арка +'+gateValue(car.streak)+(car.streak>1?'  ·  Серия '+car.streak:''):'Мимо · нужен занос'):
         drifting?'Занос ×'+(1+min(2,chain*.66)).toFixed(1).replace('.',','):'');
       if(greenAt||!lights.hidden)startLights(last);
+      if(!drawMap)return;
       if(mapped!==track)traceRoute(track);
       map.clearRect(0,0,300,300);map.drawImage(route,0,0);map.save();map.translate(150,150);map.scale(3.1,3.1);
       function marker(d,color){
@@ -2425,7 +2429,7 @@
     function boost(){
       // Keyup and Shift can both arrive before the next HUD refresh.
       if(status!=='race'||!canBoost(pressed('slow')))return;
-      car.charge=0;car.boost=burst;show();
+      car.charge=0;car.boost=burst;show(false);
     }
     // Only driving and playing a replay need a continuous frame loop.
     function animate(active){
@@ -2451,6 +2455,7 @@
       }
       const stopping=pressed('drift')||pressed('slow'),hits=car.hits;
       pending+=clamp(elapsed-countdown,0,.135);countdown=0;
+      const moved=pending>=1/90;
       while(pending>=1/90&&car.s<car.finish){
         const steer=Number(pressed('right'))-Number(pressed('left'));
         const handbrake=pressed('drift'),slow=pressed('slow');
@@ -2459,7 +2464,13 @@
         record.take(car,handbrake||slow);
       }
       if(hits!==car.hits&&sound())audio?.gate(car.streak);
-      audio?.update(sound()?car:null);show();view.draw(car,false,stopping);
+      // On 120/144 Hz screens the 90 Hz simulation sometimes has no new
+      // pose. Keep the signals and controls live without drawing it twice.
+      audio?.update(sound()?car:null);show(moved);
+      if(moved||stopping!==brakeLights){
+        brakeLights=stopping;
+        view.draw(car,false,stopping);
+      }
       if(car.s>=car.finish)finish();
     }
     el('#driftLearn').onclick=()=>start(true);el('#driftRace').onclick=()=>start(false);

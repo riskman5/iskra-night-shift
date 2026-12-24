@@ -19,6 +19,16 @@ window.iskraLiminal=(()=>{
     return sessionScore;
   }
   let gallery;
+  const mosaicKey='iskra.liminal.mosaic.1';
+  const inks=['','#ffda38','#65f6dc','#ff729a','#f4f7ff'];
+  const sample='00000000'+'01100110'+'14111111'+'11111111'+'01111110'+'00111100'+'00011000'+'00000000';
+  function wallpaper(){
+    try{
+      const data=localStorage.getItem(mosaicKey);
+      if(/^[0-4]{64}$/.test(data)&&/[1-4]/.test(data))return data;
+    }catch{}
+    return '';
+  }
   const wing=20,period=4;
   // A pair of real booths on the central aisle, one on each dry bank.
   const hall=start-2*N,farOffice=start-12*N,orbitRoom=hall+2;
@@ -233,42 +243,45 @@ window.iskraLiminal=(()=>{
       }
       grain(g,w,h,12);
     });
-    // Staggered oak. Bend the long fibres around occasional knots, then
-    // wrap each course (including the bevels) across the tile boundary.
-    const boards=art(T,512,480,(g,w,h)=>{
-      const sheet=g.createImageData(w,h),pixels=sheet.data,rings=new Float32Array(320);
-      for(let row=0;row<h;row+=24){
+    // V-grooved oak. The wax catches a broken reflection under each
+    // ceiling strip, strongest on the raised fibres of the grain.
+    const boards=art(T,416,400,(g,w,h)=>{
+      const sheet=g.createImageData(w,h),pixels=sheet.data,rings=new Float32Array(256);
+      const light=new Float32Array(h);
+      for(let y=0;y<h;y++){
+        const t=y%200-100;
+        light[y]=.078*(1+cos(PI*t/100))+.215/(1+t*t*.009);
+      }
+      for(let row=0;row<h;row+=20){
         let left=floor(random()*w);
         for(let j=0,remaining=w;j<3;j++){
-          const length=j===2?remaining:144+floor(random()*52);
-          const tone=88+random()*26,warm=random()*6,phase=random()*6;
-          const knot=random()<.34,kx=24+random()*(length-48),ky=6+random()*12;
-          const slope=(random()-.5)*.049;
-          // Sample the growth rings once per plank. Eight spare rows
-          // either side cover the grain's drift along the longest piece.
+          const length=j===2?remaining:116+floor(random()*42);
+          const tone=82+random()*30,warm=random()*7,phase=random()*6;
+          const knot=random()<.4,kx=22+random()*(length-44),ky=4+random()*12;
+          const slope=(random()-.5)*.034;
           for(let k=0;k<rings.length;k++){
-            const t=k/8-8;
-            rings[k]=7*sin(1.48*t+phase+1.18*sin(.59*t))+.65*warm*sin(3.21*t+phase)+5*sin(.43*t+phase);
+            const t=k/8-6;
+            rings[k]=9*sin(1.72*t+phase+1.32*sin(.59*t))+.61*warm*sin(3.71*t+phase)+5*sin(.48*t+phase);
           }
           for(let x=0;x<length;x++){
-            const dx=(x-kx)*(.28+.04*warm),bow=x*slope+1.14*sin(x*.043+phase)+.27*sin(x*.119);
+            const dx=(x-kx)*(.29+.04*warm),bow=x*slope+1.16*sin(x*.043+phase)+.26*sin(x*.144);
             let i=4*(row*w+(left+x)%w);
-            for(let y=0;y<24;y++,i+=4*w){
-              const dy=y-ky,r=dx*dx+dy*dy,flow=knot?1/(1+r*.055):0;
+            for(let y=0;y<20;y++,i+=4*w){
+              const dy=y-ky,r=dx*dx+dy*dy,flow=knot?1/(1+r*.072):0;
               const v=y+bow*(1-flow)-dy*flow,noise=(random()-.5)*15;
-              let c=tone+noise+rings[round((v+8)*8)]-33*flow*flow;
-              if(!y||!x)c-=28;
-              else if(y===1||x===1)c+=14;
-              pixels[i]=c+warm;pixels[i+1]=c-15;pixels[i+2]=c-24-warm;pixels[i+3]=255;
+              const grain=rings[round((v+6)*8)]-39*flow*flow;
+              let c=tone+noise+grain;
+              if(!y||!x)c-=34;
+              else if(y===1||x===1)c+=16;
+              else if(y===19||x===length-1)c-=9;
+              const sheen=light[row+y]*(1+.012*grain+.014*noise);
+              pixels[i]=c+warm+sheen*92;pixels[i+1]=c-15+sheen*125;pixels[i+2]=c-24-warm+sheen*163;pixels[i+3]=255;
             }
           }
           left+=length;remaining-=length;
         }
       }
       g.putImageData(sheet,0,0);
-      const sheen=g.createLinearGradient(0,0,0,h/2);
-      for(const [p,c] of [[0,'#b9d9ff00'],[.5,'#d4e6ff36'],[1,'#b9d9ff00']])sheen.addColorStop(p,c);
-      g.fillStyle=sheen;g.fillRect(0,0,w,h/2);g.translate(0,h/2);g.fillRect(0,0,w,h/2);
     });
     // Suspended acoustic cassettes. Bake the service channels, return
     // grilles and pools of light from the two strips into a single map.
@@ -800,6 +813,40 @@ window.iskraLiminal=(()=>{
         reflectLights(c);map.needsUpdate=true;
       }
     }
+    // The hanging display and all custom desktops share one small canvas.
+    let design=wallpaper();
+    function paintSign(g){
+      const pixels=design||sample;
+      const sky=g.createRadialGradient(96,48,8,96,48,103);
+      sky.addColorStop(0,'#293e68');sky.addColorStop(1,'#060d22');
+      g.fillStyle=sky;g.fillRect(0,0,192,108);
+      for(let i=0;i<64;i++){
+        g.fillStyle=inks[pixels[i]]||'#48669350';
+        g.fillRect(48+12*(i%8),6+12*(i>>3),11,11);
+      }
+      for(const side of [-1,1]){
+        const x=96+side*66;
+        g.fillStyle='#94bddd';
+        for(let i=0;i<4;i++)g.fillRect(x+side*i*5,52,3,3);
+        g.fillStyle='#ffdf52';
+        for(const y of [17,89])g.fillRect(x-2,y-2,5,5);
+      }
+    }
+    const signScreen=print('mosaic',192,108,paintSign,64);
+    reflectLights(materials.mosaic.image);
+    function showSign(data,state){
+      if(design!==data){
+        design=data;
+        const t=materials.mosaic;
+        paintSign(t.image.getContext('2d'));reflectLights(t.image);t.needsUpdate=true;
+        previous=-1;
+      }
+      build(start-1,state);
+      hero.visible=foot.visible=false;
+      camera.position.set(-size,1.59,.78);camera.lookAt(-size,1.96,-2.76);
+      camera.fov=clamp(74/camera.aspect,40,89);
+      camera.updateProjectionMatrix();cullFurniture();
+    }
     const desktop=print('code',384,216,g=>{
       g.fillStyle='#141f30';g.fillRect(0,0,384,216);
       g.fillStyle='#303c51';g.fillRect(0,0,384,15);g.fillRect(0,17,64,200);
@@ -1072,6 +1119,7 @@ window.iskraLiminal=(()=>{
           }
           if(dist<12||clock){
             const display=watched?(staged?[brand,desktop,litStar][staged[0]]:brand):clock?clockFace:f.star?(lights&f.star?litStar:unlitStar):f.panorama?skyline:
+              design&&lobby(id)&&abs(x)>2&&(cz(id)===0||style<.3)?signScreen:
               polar&&lobby(id)&&(abs(x)<2||style<.55)?polarScreen:style<.13?brand:style<.31?desktop:idle;
             display(x+.045,1.181,z-.10,.737,.407,1,0xffffff);
             number(x-.549,1.18,z-.336,.155,.155,1,0xffffff);
@@ -1349,7 +1397,7 @@ window.iskraLiminal=(()=>{
         const lit=lobby(id)||random()>.12;
         const warm=lights&&lobby(id)&&abs(x)<=2*size&&(lights&(x<0?2:x>0?4:1));
         if(warm){
-          for(const a of [0,PI])festoon(x,2.512,z-1.98,size,1.18,1,0xffffff,a);
+          for(const a of [0,PI])festoon(x,2.512,z-(id===start-1?3.86:1.98),size,1.18,1,0xffffff,a);
           glare(x,.009,z-.85,5.4,3.15,1,0xffb843,0,-PI/2);
         }
         const ribbon=polar&&lobby(id);
@@ -1369,6 +1417,12 @@ window.iskraLiminal=(()=>{
           if(lit&&dist<16&&!ribbon)glare(x,H-.257,line,size*1.6,.81,1,0xe0f5ff,0,PI/2);
         }
         if(id===start-N)guide(0,z-1.51,0);
+        if(id===start-1){
+          // Keep the overhead monitor above the walker and the chase camera.
+          box(x,2.47,-2.82,1.62,.94,.078,coal);
+          for(const s of [-1,1])box(x+s*.54,2.99,-2.82,.03,.18,.03,coal);
+          signScreen(x,2.47,-2.775,1.55,.87,1,0xffffff);
+        }
         if(id===start+2-N){
           // The sign faces the lift aisle, clear of the camera in the room.
           box(x,2.4,z+2.44,1.78,.46,.071,coal);
@@ -1725,7 +1779,8 @@ window.iskraLiminal=(()=>{
       dial(materials.crt.image.getContext('2d'),true);
       materials.crt.needsUpdate=true;
     }
-    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,planetarium,
+    return {scene,camera,clip,build,thread,dispose,door,midnight,follow,photograph,observe,terminalView,city,wearPass,lostPass,lighting,showRows,planetarium,showSign,
+      get design(){return design},
       hidePass(){if(pass)pass.visible=false;if(passShadow)passShadow.visible=false}};
   }
   function hum(sound){
@@ -1884,8 +1939,8 @@ window.iskraLiminal=(()=>{
 }
 @media(max-height:430px){#liminal .lGuide{top:var(--top)}#liminal header p{max-width:36vw}}
 #liminal[data-line] > :is(header,footer,.lGuide,.lExit,.lStick){display:none}
-#liminal[data-orbit] .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
-#liminal[data-orbit] .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
+#liminal:is([data-orbit],[data-sign]) .lStick:not([hidden]) ~ .lExit{left:auto;right:var(--edge);transform:none;bottom:calc(var(--foot) + 54px);background:#12172bea;padding:0 13px;border:1px solid #ffe374;border-radius:24px;color:#ffdf55}
+#liminal:is([data-orbit],[data-sign]) .lGuide:not([hidden]) ~ .lExit{bottom:calc(var(--foot) + 103px)}
 #liminal .lLine{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;
   padding:var(--top) var(--edge) var(--foot);text-align:center;
   background:linear-gradient(#091520cb,transparent 22%,transparent 54%,#071626dd 81%,#061120)}
@@ -2100,11 +2155,13 @@ window.iskraLiminal=(()=>{
     }
     const lightKey='iskra.liminal.lights.1';
     // Low three bits are the discovered stations. Only a completed row can be switched off.
-    let lights=0,hintUntil=7;
-    try{
-      const stored=localStorage.getItem(lightKey);
-      if(/^(?:[0-7]|15)$/.test(stored))lights=Number(stored);
-    }catch{}
+    function savedLights(){
+      try{
+        const stored=localStorage.getItem(lightKey);
+        return /^(?:[0-7]|15)$/.test(stored)?Number(stored):0;
+      }catch{return null}
+    }
+    let lights=savedLights()||0,hintUntil=7;
     const litMask=()=>lights===15?0:lights;
     // The cross aisle and each bay's centre line are always clear, even
     // where a glass partition closes one of the side entrances.
@@ -2173,14 +2230,16 @@ window.iskraLiminal=(()=>{
       return 'Гирлянда 17 · '+collected()+'/3. Звезда '+side+' от лифта.';
     }
     function switchStar(f){
-      const complete=(lights&7)===7;
-      lights=complete?lights^8:lights|f.star;
-      try{localStorage.setItem(lightKey,String(lights))}catch{}
+      // Another tab may already have found a different star. Collecting
+      // merges discoveries, only an explicit switch changes a completed row.
+      const complete=(lights&7)===7,stored=savedLights();
+      lights=complete?lights^8:lights|f.star|(stored||0);
+      if(stored!==null)try{localStorage.setItem(lightKey,String(lights))}catch{}
       view.build(where,litMask());
       audio.chime(litMask()?collected()-1:0);
       tip.hidden=false;hintUntil=age+6;
       tip.textContent=complete?(litMask()?'Гирлянда включена':'Гирлянда выключена'):
-        lights===7?'Гирлянда 17 · 3/3. Весь зал сияет!':clue();
+        lights===15?'Гирлянда 17 · 3/3. Огни выключены.':lights===7?'Гирлянда 17 · 3/3. Весь зал сияет!':clue();
       leave.hidden=true;
     }
     const booths=[hall,farOffice].map(i=>map.office(i).find(f=>f.line));
@@ -2323,6 +2382,38 @@ window.iskraLiminal=(()=>{
         window.iskraAftertime.open({shared:renderer,sound,reduce,done:resume});
       }catch(e){console.warn('23:59',e);resume(false,false,true)}
     }
+    const atSign=()=>!lost&&abs(p.x+size)<1.39&&p.z> -1.8&&p.z<1.8&&!atScreen();
+    let loadingSign=false;
+    async function editSign(){
+      if(loadingSign)return;
+      if(!window.iskraMosaic){
+        loadingSign=true;
+        try{await window.iskraFloors.load(window.iskraFloorFiles.mosaic)}
+        catch{
+          if(!closed&&!chapter){
+            tip.textContent='Нет связи с экраном. Попробуй ещё раз.';tip.hidden=false;hintUntil=age+5;
+          }
+          return;
+        }finally{loadingSign=false}
+      }
+      if(closed||chapter||escaped||!atSign())return;
+      chapter=true;reset();cancelAnimationFrame(frame);
+      view.thread(where,false,p);
+      studio=window.iskraMosaic({root,touch,inks,pixels:view.design||sample,
+        preview(data){view.showSign(data,litMask());drawFrame()},
+        save(data){
+          try{
+            if(data)localStorage.setItem(mosaicKey,data);
+            else localStorage.removeItem(mosaicKey);
+            return true;
+          }catch{return false}
+        },
+        done(){
+          studio.dispose();studio=null;chapter=false;reset();fit();update();
+          root.focus({preventScroll:true});frame=requestAnimationFrame(loop);
+        }
+      });
+    }
     function exit(){
       if(escaped||chapter)return;
       if(lost){
@@ -2333,6 +2424,7 @@ window.iskraLiminal=(()=>{
       if(atWatch())return inspect();
       if(atClock())return readClock();
       if(atScreen())return playCity();
+      if(atSign())return editSign();
       if(atPink())return circuit();
       const booth=boothAt();
       if(booth)return phone(booth);
@@ -2407,6 +2499,14 @@ window.iskraLiminal=(()=>{
       const star=!lost&&!monitor&&!city&&station();
       const pink=atPink(),booth=pink?pinkBooth:boothAt();
       const orbit=inOrbit();
+      const sign=atSign();
+      if(sign!==root.hasAttribute('data-sign')){
+        root.toggleAttribute('data-sign',sign);
+        if(sign&&!show){
+          tip.textContent='Нарисуй заставку для мониторов T-Space.';
+          tip.hidden=false;hintUntil=age+5;
+        }
+      }
       if(orbit!==root.hasAttribute('data-orbit'))root.toggleAttribute('data-orbit',orbit);
       if(!orbitHint&&!lost&&!show&&p.x>3.5&&p.x<11.5&&abs(p.z)<2){
         orbitHint=true;tip.hidden=false;hintUntil=age+6;
@@ -2421,14 +2521,14 @@ window.iskraLiminal=(()=>{
         tip.textContent='Ты у второй кабинки. Открой «Линию 17», чтобы подключить её.';
         tip.hidden=false;hintUntil=age+6;
       }
-      const hideAction=!orbit&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
+      const hideAction=!sign&&!orbit&&!found&&!landing&&!monitor&&!star&&!city&&!watch&&!booth&&where!==map.exit;
       if(leave.hidden!==hideAction)leave.hidden=hideAction;
       if(!leave.hidden){
         const target=found?lost:watch?watched:city?screen:booth||star;
         const left=sin((target?atan2(target.x-p.x,p.z-target.z):toClock())-yaw);
         const arrow=(!monitor&&!target)||abs(left)<.45?'':left<0?'← ':'→ ';
         const action=orbit?(projector?'Погасить':'Планетарий'):found?'Забрать пропуск':watch?'Что изменилось?':monitor?(returned?'Повторить · 23:59':'Монитор · 23:59'):
-          city?'Окно в Москву':pink?'Северное сияние':booth?'Линия 17':
+          city?'Окно в Москву':sign?'Заставка':pink?'Северное сияние':booth?'Линия 17':
           star?(lights===7?'Выключить огни':lights===15?'Включить огни':'Зажечь ★ · '+collected()+'/3'):
           landing?'Шагнуть в свет':'Выйти';
         const label=arrow+action+(touch?'':' · E');
@@ -2513,7 +2613,7 @@ window.iskraLiminal=(()=>{
     let tap;
     on(root,'touchstart',e=>{
       const button=e.target.closest('button');
-      if(button&&(!chapter||studio))tap={button,id:e.changedTouches[0].identifier,label:button.textContent};
+      if(button&&(!chapter||studio)&&!button.closest('.mPixels'))tap={button,id:e.changedTouches[0].identifier,label:button.textContent};
     });
     on(root,'touchcancel',()=>{tap=null});
     on(root,'touchend',e=>{
@@ -2555,7 +2655,7 @@ window.iskraLiminal=(()=>{
     on(pad,'lostpointercapture',releaseStick);
     on(canvas,'webglcontextlost',close);
     if(location.hash==='#poolrooms')tip.textContent='За водой снова офисы. Найди освещённую дверь.'
-    else tip.textContent='Найди выход. Слева «Окно в Москву». Второй стол справа — «Что изменилось?» '+clue();
+    else tip.textContent='Слева «Окно в Москву» и «Заставка», справа «Что изменилось?» '+clue();
     root.prepend(canvas);document.body.append(root);root.showModal();root.focus({preventScroll:true});
     fit();place();frame=requestAnimationFrame(loop);
   }

@@ -7,18 +7,32 @@ window.iskraLatte=function(root,tone){
     {name:'Ёлочка',marks:[.7,.4,.57,.27],width:.08,ms:1850}
   ];
   const key='iskra.latte.v1',best=[0,0,0];
+  let pending=false;
   // Other tabs can finish a recipe during a pour. A saved sequence
   // unlocks recipes only up to the first missing or invalid result.
-  function syncBest(){
-    try{
-      const saved=JSON.parse(localStorage.getItem(key));
-      if(!Array.isArray(saved))return;
+  function syncBest(index,result){
+    let raw,saved;
+    try{raw=localStorage.getItem(key)}catch{}
+    if(raw)try{saved=JSON.parse(raw)}catch{}
+    if(Array.isArray(saved)){
       for(let i=0;i<best.length;i++){
         const score=saved[i];
         if(!Number.isInteger(score)||score<=0||score>100)break;
         best[i]=Math.max(best[i],score);
       }
-    }catch{}
+    }
+    const higher=index!==undefined&&result>best[index];
+    if(higher){best[index]=result;pending=true}
+    // A failed read can hide a newer record. Keep this result in memory
+    // until a retry can merge all three recipes before writing.
+    if(pending&&raw!==undefined){
+      const merged=JSON.stringify(best);
+      try{
+        if(merged!==raw)localStorage.setItem(key,merged);
+        pending=false;
+      }catch{}
+    }
+    return higher;
   }
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const touch=navigator.maxTouchPoints>0||matchMedia('(pointer:coarse)').matches;
@@ -276,19 +290,13 @@ window.iskraLatte=function(root,tone){
     const error=values.reduce((sum,v,i)=>sum+Math.abs(v-recipe.marks[i]),0)/values.length;
     const score=Math.round(100*clamp(1-error*2.4));
     const won=count===values.length;
-    syncBest();
-    const higher=won&&score>best[level];
-    let stored=true;
-    if(higher){
-      best[level]=score;
-      try{localStorage.setItem(key,JSON.stringify(best))}catch{stored=false}
-    }
+    const higher=syncBest(level,won?score:0);
     canvas.setAttribute('aria-label','Рисунок на пенке «'+recipe.name+'»');
     stat.innerHTML='<span class="laScore">'+score+' / 100</span>'+record();
     const target=(level+1)%recipes.length;
     next.textContent=level===2?'К сердцу':'Дальше · '+recipes[target].name;
     next.hidden=!won;again.hidden=false;
-    tip.textContent=won?(!stored?'Получилось! Не удалось сохранить рекорд.':
+    tip.textContent=won?(pending?'Получилось! Не удалось сохранить рекорд.':
       best.every(Boolean)?'Все три рисунка готовы!':higher?'Все слои в цель! Новый рекорд.':'Все слои в цель!'):
       'В цель '+count+' из '+values.length+'. Попади в дугу на каждом слое.';
     draw();(won?next:again).focus({preventScroll:true});
@@ -308,7 +316,8 @@ window.iskraLatte=function(root,tone){
       action.textContent=label;game.toggleAttribute('data-hit',hit);
       if(hit)tone(659,.11,.03);
     }
-    draw(flow);
+    // The cup is unchanged during the initial 120 ms hold.
+    if(flow)draw(flow);
     if(flow<1)frame=requestAnimationFrame(animate);
   }
   function press(id,e){
@@ -383,6 +392,7 @@ window.iskraLatte=function(root,tone){
   on(document,'visibilitychange',()=>{if(document.hidden)cancel()});
   const watch=new ResizeObserver(fit);
   function dispose(){
+    if(pending)syncBest();
     stop();watch.disconnect();listen.abort();base.width=canvas.width=0;game.remove();
   }
   root.append(game);
